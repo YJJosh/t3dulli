@@ -18,6 +18,8 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { discoverFolders } from "../workspace/WorkspaceFolders.ts";
 
 const CACHE_CAPACITY = 512;
+// Git's and Workler's own folders, never members.
+const NOT_MEMBERS = new Set([".git", ".worktrees", ".workspaces"]);
 // Snapshots resolve every project. A finished "Set up on this PC" clone refreshes its entry.
 // A repository cloned or deleted by hand shows within this lifetime.
 const CACHE_TTL = Duration.minutes(1);
@@ -90,16 +92,31 @@ export const make = Effect.gen(function* () {
         return null;
       if (path.dirname(dir) === dir) break;
     }
-    const found = yield* discoverFolders(root).pipe(
+    const discovered = yield* discoverFolders(root).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
+    // Discovery skips dot folders, but a cloned member such as `.github` is a repository too.
+    const hidden = yield* Effect.filter(
+      (yield* fileSystem.readDirectory(root).pipe(Effect.orElseSucceed(() => []))).filter(
+        (entry) => entry.startsWith(".") && !NOT_MEMBERS.has(entry.toLowerCase()),
+      ),
+      (entry) =>
+        fileSystem.stat(path.join(root, entry, ".git")).pipe(
+          Effect.map((info) => info.type === "Directory"),
+          Effect.orElseSucceed(() => false),
+        ),
+    );
+    const found = [
+      ...discovered.map((folder) => folder.path),
+      ...hidden.map((entry) => path.join(root, entry)),
+    ];
     if (found.length === 0) return null;
     return {
       members: yield* Effect.forEach(found, (folder) =>
-        remoteUrl(folder.path).pipe(
+        remoteUrl(folder).pipe(
           Effect.map((url) => ({
-            path: path.relative(root, folder.path).split(path.sep).join("/"),
+            path: path.relative(root, folder).split(path.sep).join("/"),
             remoteUrl: url,
           })),
         ),

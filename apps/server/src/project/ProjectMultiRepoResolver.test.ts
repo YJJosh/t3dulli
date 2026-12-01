@@ -32,7 +32,7 @@ it.layer(TestLayer)("ProjectMultiRepoResolver", (it) => {
       const path = yield* Path.Path;
       const resolver = yield* ProjectMultiRepoResolver.ProjectMultiRepoResolver;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-multi-repo-root-" });
-      for (const member of ["api", "web", "docs"]) {
+      for (const member of ["api", "web", "docs", ".github"]) {
         yield* fileSystem.makeDirectory(path.join(root, member));
         yield* git(path.join(root, member), ["init"]);
       }
@@ -62,6 +62,7 @@ it.layer(TestLayer)("ProjectMultiRepoResolver", (it) => {
       assert.deepEqual(
         [...(resolved?.members ?? [])].sort((left, right) => left.path.localeCompare(right.path)),
         [
+          { path: ".github", remoteUrl: null },
           { path: "api", remoteUrl: "https://github.com/acme/api.git" },
           { path: "docs", remoteUrl: null },
           { path: "web", remoteUrl: null },
