@@ -20,6 +20,7 @@ import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
 import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
 import { chooseIsolatedCheckoutKind } from "./isolatedCheckoutKind.ts";
+import { removeEmptyDirectory } from "./removeEmptyDirectory.ts";
 
 const CHECKPOINT_REFSPECS = [
   "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
@@ -560,15 +561,7 @@ export const withWorklerWorkspaceSupport = (input: {
         detail,
       });
     // Workler clones only into a new folder; restoring can leave the old one there, emptied.
-    if (input.fileSystem) {
-      const fileSystem = input.fileSystem;
-      yield* fileSystem.readDirectory(clone.path).pipe(
-        Effect.flatMap((entries) =>
-          entries.length === 0 ? fileSystem.remove(clone.path) : Effect.void,
-        ),
-        Effect.ignore,
-      );
-    }
+    yield* removeEmptyDirectory(clone.path).pipe(Effect.ignore);
     const workspace = yield* input.workler
       .createWorkspace(
         createInput.newRefName
