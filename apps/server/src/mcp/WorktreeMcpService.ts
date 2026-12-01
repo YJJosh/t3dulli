@@ -286,6 +286,7 @@ const make = Effect.gen(function* () {
                       newRefName: input.branch,
                       baseRefName,
                       path: null,
+                      checkoutKind: input.checkoutKind,
                     })
                     .pipe(Effect.map((created) => ({ ...created.worktree, taskFolder: null })))
                 : taskFolders
@@ -295,6 +296,7 @@ const make = Effect.gen(function* () {
                       projectStart: { refName: worktreeBaseRef, baseRefName },
                       baseBranch: input.baseRef,
                       startFromOrigin,
+                      checkoutKind: input.checkoutKind,
                       projectCommands: projectCommandsNow,
                     })
                     .pipe(

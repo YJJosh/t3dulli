@@ -1,6 +1,7 @@
 import {
   GitCommandError,
   isRuntimeModeAbove,
+  type IsolatedCheckoutKind,
   linkOriginIsFenced,
   managedPolicyDeniedMessage,
   managedRuntimeModeDenial,
@@ -38,6 +39,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
@@ -47,6 +49,7 @@ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { chooseIsolatedCheckoutKind } from "../vcs/isolatedCheckoutKind.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import {
   keepWorklerCloneRefs,
@@ -126,6 +129,8 @@ export class TaskFolders extends Context.Service<
        */
       readonly baseBranch?: string | undefined;
       readonly startFromOrigin: boolean;
+      /** Absent: the server's default kind. */
+      readonly checkoutKind?: IsolatedCheckoutKind | undefined;
       /**
        * Whether the project's own layout command may run for whoever asks. A project that
        * declares one gets no worktree without it: the default layout is not what it asked for.
@@ -602,17 +607,35 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orElseSucceed(() => null));
     return result?.exitCode === 0 && result.stdout.trim() === "true";
   });
-  /** A project that lays its folder out with its own command always gets linked worktrees. */
+  /**
+   * Whether new checkouts are Workler clones. Without a requested kind, a project that lays its
+   * folder out with its own command, or a T3 home inside a work tree, quietly gets linked worktrees;
+   * a request for a workspace there fails instead.
+   */
   const newCheckoutsAreClones = Effect.fnUntraced(function* (
     operation: TaskFolderError["operation"],
     projectRoot: string,
     root: string,
+    requested: IsolatedCheckoutKind | undefined,
   ) {
-    if (Option.isNone(workler) || (yield* worktreeLayout(projectRoot)) !== null) return false;
     const current = yield* settings.getSettings.pipe(
       Effect.mapError(fail(operation, "Could not read settings")),
     );
-    return current.useWorklerForNewWorkspaces && !(yield* insideWorkTree(root));
+    const kind = chooseIsolatedCheckoutKind(current, requested);
+    if (Result.isFailure(kind)) {
+      return yield* new TaskFolderError({ operation, detail: kind.failure });
+    }
+    if (kind.success === "worktree") return false;
+    const refusal = Option.isNone(workler)
+      ? "Workler is not available on this server."
+      : (yield* worktreeLayout(projectRoot)) !== null
+        ? "This project lays out its own worktrees with a command, so it cannot use a workspace."
+        : (yield* insideWorkTree(root))
+          ? "T3's worktree folder is inside a Git work tree, where Workler cannot clone."
+          : null;
+    if (refusal === null) return true;
+    if (requested === undefined) return false;
+    return yield* new TaskFolderError({ operation, detail: refusal });
   });
   // Workler clones nothing inside another work tree, so a checkout nested in one stays a worktree.
   const nestedIn = (worktreePath: string, others: ReadonlyArray<string>) =>
@@ -1400,6 +1423,12 @@ const make = Effect.gen(function* () {
               );
             if (branchMissingIn.has(cwd) && !refused) branchMadeIn.push(cwd);
           });
+      const clones = yield* newCheckoutsAreClones(
+        "create",
+        taskPlan.projectRoot,
+        root,
+        input.checkoutKind,
+      );
       return yield* Effect.gen(function* () {
         yield* fileSystem.makeDirectory(root, { recursive: true });
         // Recorded before any checkout, so an interrupted creation is still found and removed.
@@ -1481,7 +1510,6 @@ const make = Effect.gen(function* () {
             repositoriesStartedFromOrigin: false,
           };
         }
-        const clones = yield* newCheckoutsAreClones("create", taskPlan.projectRoot, root);
         if (taskPlan.projectIsRepository) {
           yield* fileSystem.makeDirectory(path.dirname(empty.projectPath), { recursive: true });
           const checkout = {
@@ -1653,6 +1681,7 @@ const make = Effect.gen(function* () {
       projectStart: { refName: input.refName, baseRefName: input.baseRefName ?? input.refName },
       baseBranch: input.baseRefName ?? input.refName,
       startFromOrigin: yield* startsFromOrigin("create", projectId),
+      checkoutKind: input.checkoutKind,
       projectCommands,
     });
     return { worktree: { path: taskFolder.projectPath, refName: branch } };
@@ -1749,6 +1778,7 @@ const make = Effect.gen(function* () {
                 "add-repository",
                 taskFolder.projectRoot,
                 taskFolder.root,
+                undefined,
               ));
         let cloned: TaskFolderWorklerClone | undefined;
         yield* Effect.gen(function* () {

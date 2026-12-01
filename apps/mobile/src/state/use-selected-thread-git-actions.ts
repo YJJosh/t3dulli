@@ -10,6 +10,7 @@ import {
   type VcsRef,
 } from "@t3tools/client-runtime/state/vcs";
 import {
+  type IsolatedCheckoutKind,
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
@@ -341,6 +342,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
   const onCreateSelectedThreadWorktree = async (nextWorktree: {
     readonly baseBranch: string;
     readonly newBranch: string;
+    readonly checkoutKind?: IsolatedCheckoutKind | undefined;
   }) => {
     // A worktree moves the thread, which a repository beside it never does.
     if (!followsThreadBranch) return null;
@@ -355,6 +357,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
             refName: nextWorktree.baseBranch,
             newRefName: sanitizeFeatureBranchName(nextWorktree.newBranch),
             path: null,
+            ...(nextWorktree.checkoutKind ? { checkoutKind: nextWorktree.checkoutKind } : {}),
           },
         });
         if (AsyncResult.isFailure(result)) {

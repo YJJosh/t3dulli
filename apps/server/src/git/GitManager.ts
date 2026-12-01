@@ -4035,6 +4035,7 @@ export const make = Effect.gen(function* () {
             cwd: input.cwd,
             refName: localPullRequestBranch,
             path: null,
+            checkoutKind: input.checkoutKind,
           },
           {
             ...(onWorktreeClaimed ? { progress: { onWorktreeClaimed } } : {}),

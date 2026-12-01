@@ -10,6 +10,7 @@ import {
   OrchestrationV2CheckpointUnavailableError,
   WS_METHODS,
   type ChatAttachment,
+  type IsolatedCheckoutKind,
   MessageId,
   type ModelSelection,
   type NodeId,
@@ -184,6 +185,8 @@ interface StartThreadBootstrap {
     readonly baseBranch: string;
     readonly branch?: string;
     readonly startFromOrigin?: boolean;
+    /** Absent: the server's default kind. */
+    readonly checkoutKind?: IsolatedCheckoutKind;
     /** Tracked repositories to give a worktree; absent leaves the choice to the server. */
     readonly repositories?: ReadonlyArray<{ readonly path: string }>;
   };
@@ -809,6 +812,9 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
             ...(prepareWorktree.startFromOrigin === undefined
               ? {}
               : { startFromOrigin: prepareWorktree.startFromOrigin }),
+            ...(prepareWorktree.checkoutKind === undefined
+              ? {}
+              : { checkoutKind: prepareWorktree.checkoutKind }),
             ...(prepareWorktree.repositories === undefined
               ? {}
               : { repositories: prepareWorktree.repositories }),

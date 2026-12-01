@@ -21,6 +21,7 @@ import {
   type RuntimeMode,
   type ScheduledTaskId,
   type GitCommandError,
+  type IsolatedCheckoutKind,
   type GitManagerServiceError,
   TaskFolderError,
   TextGenerationError,
@@ -87,6 +88,7 @@ export type ThreadLaunchWorkspaceStrategy =
       readonly baseRef: string;
       readonly branch?: string | undefined;
       readonly startFromOrigin?: boolean | undefined;
+      readonly checkoutKind?: IsolatedCheckoutKind | undefined;
       readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
     };
 
@@ -890,6 +892,7 @@ const make = Effect.gen(function* () {
                     newRefName: branch!,
                     baseRefName,
                     path: null,
+                    checkoutKind: input.workspaceStrategy.checkoutKind,
                   },
                   { progress },
                 )
@@ -916,6 +919,7 @@ const make = Effect.gen(function* () {
                   projectStart: { refName: startRef, baseRefName },
                   baseBranch: input.workspaceStrategy.baseRef,
                   startFromOrigin: input.workspaceStrategy.startFromOrigin === true,
+                  checkoutKind: input.workspaceStrategy.checkoutKind,
                   projectCommands: projectCommandsNow,
                   projectProgress: progress,
                   onClaimed: (taskFolder, claimedBranch) =>

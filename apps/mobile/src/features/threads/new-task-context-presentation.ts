@@ -35,11 +35,14 @@ export function resolveNewTaskWorkspaceLabel(
   input: {
     readonly workspaceMode: WorkspaceMode;
     readonly worktreePath: string | null;
+    readonly checkoutKind?: "worktree" | "workspace";
   },
   resolve: MessageResolver = m,
 ): string {
   if (input.workspaceMode === "worktree") {
-    return resolve(msg("New worktree"));
+    return input.checkoutKind === "workspace"
+      ? resolve(msg("New workspace"))
+      : resolve(msg("New worktree"));
   }
   return input.worktreePath ? resolve(msg("Current worktree")) : resolve(msg("Current checkout"));
 }

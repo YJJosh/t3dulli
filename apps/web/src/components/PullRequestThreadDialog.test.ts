@@ -50,6 +50,10 @@ vi.mock("gt-react", async (importOriginal) => ({
 vi.mock("@tanstack/react-pacer", () => ({
   useDebouncedValue: (value: unknown) => [value, { state: { isPending: false } }],
 }));
+vi.mock("~/state/entities", () => ({
+  useServerConfigs: () => new Map(),
+}));
+
 vi.mock("~/state/session", () => ({
   useEnvironmentScope: (_environmentId: unknown, scope: string) =>
     scope === AuthOrchestrationOperateScope

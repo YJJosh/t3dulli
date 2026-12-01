@@ -11,10 +11,21 @@ import { readLocalApi } from "../localApi";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, IsolatedCheckoutKind, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  effectiveCheckoutKind,
+  resolveEnvironmentIsolatedCheckouts,
+} from "@t3tools/client-runtime/isolated-checkouts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import {
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  FolderTreeIcon,
+  PlusIcon,
+  ScaleIcon,
+} from "lucide-react";
 import {
   type Ref,
   type MouseEvent as ReactMouseEvent,
@@ -28,14 +39,15 @@ import { flushSync } from "react-dom";
 
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
+import { useProject, useServerConfigs, useThreadShellsForProjectRefs } from "../state/entities";
 import {
   ADD_TO_MACHINE_LABEL_CLASS,
   type EnvMode,
   type EnvironmentOption,
   resolveContextStripLabelsCompact,
   resolveCurrentWorkspaceLabel,
-  resolveEnvModeLabel,
+  resolveNewCheckoutLabel,
+  resolveWorkspaceChoice,
   resolveLockedWorkspaceLabel,
   resolvePreviousWorktreeLabel,
   resolvePreviousWorktreeSeed,
@@ -106,8 +118,10 @@ interface BranchToolbarProps {
   /** False when the project folder has no branch of its own to pick. Defaults to `showGitControls`. */
   showBranchControls?: boolean;
   draftId?: DraftId;
-  onEnvModeChange: (mode: EnvMode) => void;
+  onEnvModeChange: (mode: EnvMode, checkoutKind?: IsolatedCheckoutKind) => void;
   envMode: EnvMode;
+  /** The kind of new checkout the user picked; absent uses the environment's default. */
+  checkoutKind?: IsolatedCheckoutKind | undefined;
   activeThreadBranchOverride?: string | null;
   onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
   startFromOrigin: boolean;
@@ -175,7 +189,9 @@ interface RunContextSelectorProps {
   onEnvironmentChange: ((environmentId: EnvironmentId) => void) | undefined;
   effectiveEnvMode: EnvMode;
   activeWorktreePath: string | null;
-  onEnvModeChange: (mode: EnvMode) => void;
+  checkoutKind: IsolatedCheckoutKind;
+  offeredCheckoutKinds: ReadonlyArray<IsolatedCheckoutKind>;
+  onEnvModeChange: (mode: EnvMode, checkoutKind?: IsolatedCheckoutKind) => void;
   previousWorktreeLabel: string | null;
   previousWorktreeBranch: string | null;
   onUsePreviousWorktree: () => void;
@@ -199,6 +215,8 @@ const RunContextSelector = memo(function RunContextSelector({
   onEnvironmentChange,
   effectiveEnvMode: requestedEnvMode,
   activeWorktreePath,
+  checkoutKind,
+  offeredCheckoutKinds,
   onEnvModeChange,
   previousWorktreeLabel,
   previousWorktreeBranch,
@@ -216,16 +234,18 @@ const RunContextSelector = memo(function RunContextSelector({
   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
   const WorkspaceIcon =
     effectiveEnvMode === "worktree"
-      ? FolderGit2Icon
+      ? checkoutKind === "workspace"
+        ? FolderTreeIcon
+        : FolderGit2Icon
       : activeWorktreePath && offersWorkspaceModes
         ? FolderGitIcon
         : FolderIcon;
   const workspaceLabel = forceNewWorktree
-    ? resolveEnvModeLabel("worktree", m)
+    ? resolveNewCheckoutLabel(checkoutKind, m)
     : envModeLocked
-      ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)
+      ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, checkoutKind, m)
       : effectiveEnvMode === "worktree"
-        ? resolveEnvModeLabel("worktree", m)
+        ? resolveNewCheckoutLabel(checkoutKind, m)
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = displayMode === "panel";
   const workspaceModesLocked = envModeLocked || !offersWorkspaceModes;
@@ -245,7 +265,9 @@ const RunContextSelector = memo(function RunContextSelector({
       label={
         isPanel
           ? forceNewWorktree
-            ? gt("Each model starts in its own worktree.")
+            ? checkoutKind === "workspace"
+              ? gt("Each model starts in its own workspace.")
+              : gt("Each model starts in its own worktree.")
             : (workspacePath ?? workspaceLabel)
           : workspaceLabel
       }
@@ -434,16 +456,18 @@ const RunContextSelector = memo(function RunContextSelector({
         {offersWorkspaceModes ? (
           <MenuGroup>
             <MenuGroupLabel>
-              <T>Workspace</T>
+              <T>Checkout</T>
             </MenuGroupLabel>
             <MenuRadioGroup
-              value={effectiveEnvMode}
+              value={resolveWorkspaceChoice(effectiveEnvMode, checkoutKind)}
               onValueChange={(value) => {
                 if (value === "previous-worktree") {
                   onUsePreviousWorktree();
                   return;
                 }
-                onEnvModeChange(value as EnvMode);
+                if (value === "worktree" || value === "workspace")
+                  onEnvModeChange("worktree", value);
+                else onEnvModeChange("local");
               }}
             >
               <MenuRadioItem
@@ -460,12 +484,18 @@ const RunContextSelector = memo(function RunContextSelector({
                   <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
                 </span>
               </MenuRadioItem>
-              <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <FolderGit2Icon className="size-3" />
-                  <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
-                </span>
-              </MenuRadioItem>
+              {offeredCheckoutKinds.map((kind) => (
+                <MenuRadioItem key={kind} disabled={envModeLocked} value={kind} closeOnClick>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {kind === "workspace" ? (
+                      <FolderTreeIcon className="size-3" />
+                    ) : (
+                      <FolderGit2Icon className="size-3" />
+                    )}
+                    <span className="min-w-0 truncate">{resolveNewCheckoutLabel(kind, m)}</span>
+                  </span>
+                </MenuRadioItem>
+              ))}
               {previousWorktreeLabel ? (
                 <MenuRadioItem disabled={envModeLocked} value="previous-worktree" closeOnClick>
                   <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
@@ -655,6 +685,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   draftId,
   onEnvModeChange,
   envMode,
+  checkoutKind,
   activeThreadBranchOverride,
   onActiveThreadBranchOverrideChange,
   startFromOrigin,
@@ -677,6 +708,10 @@ export const BranchToolbar = memo(function BranchToolbar({
   const activeProject = useProject(activeProjectRef);
   const activeWorktreePath = forceNewWorktree ? null : worktreePath;
   const effectiveEnvMode = forceNewWorktree ? "worktree" : envMode;
+  const isolatedCheckouts = resolveEnvironmentIsolatedCheckouts(
+    useServerConfigs().get(environmentId),
+  );
+  const effectiveKind = effectiveCheckoutKind(isolatedCheckouts, checkoutKind);
   const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
 
   const canUsePreviousWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
@@ -780,6 +815,8 @@ export const BranchToolbar = memo(function BranchToolbar({
             onEnvironmentChange={onEnvironmentChange}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
+            checkoutKind={effectiveKind}
+            offeredCheckoutKinds={isolatedCheckouts.offered}
             onEnvModeChange={onEnvModeChange}
             previousWorktreeLabel={previousWorktreeLabel}
             previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
@@ -831,6 +868,8 @@ export const BranchToolbar = memo(function BranchToolbar({
             onEnvironmentChange={onEnvironmentChange}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
+            checkoutKind={effectiveKind}
+            offeredCheckoutKinds={isolatedCheckouts.offered}
             onEnvModeChange={onEnvModeChange}
             previousWorktreeLabel={previousWorktreeLabel}
             previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
@@ -878,6 +917,8 @@ export const BranchToolbar = memo(function BranchToolbar({
               envLocked={envModeLocked}
               effectiveEnvMode={effectiveEnvMode}
               activeWorktreePath={activeWorktreePath}
+              checkoutKind={effectiveKind}
+              offeredCheckoutKinds={isolatedCheckouts.offered}
               onEnvModeChange={onEnvModeChange}
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}

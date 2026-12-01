@@ -6,7 +6,7 @@ The fork keeps upstream's native providers, subagents, schedules, and usage feat
 
 ## What this fork adds
 
-- **Workler workspaces.** New threads get an isolated [Workler](docs/user/source-control.md#workler-workspaces) clone instead of a plain git worktree by default, with safe cleanup and recovery.
+- **Workler workspaces.** New threads can start in an isolated [Workler](docs/user/source-control.md#worktrees-and-workler-workspaces) clone or a plain git worktree, picked per thread, with safe cleanup and recovery.
 - **Multi-repo setup.** Clone a [multi-repo project](docs/user/source-control.md#multi-repository-projects) from Git URLs, or set one up on another connected machine, on web and mobile.
 - **Profiles.** Reusable [prompt parts, skills, MCP servers, and per-provider settings](docs/user/profiles.md) kept in a plain folder, picked beside the composer, and synced to every connected environment. Threads an agent starts keep their parent thread's profile.
 - **Terminals shared with agents.** Agents can [open and use terminals in their thread](docs/user/terminal.md#sharing-terminals-with-agents); you and the agent take turns controlling them, and busy or finished terminals group above the composer.

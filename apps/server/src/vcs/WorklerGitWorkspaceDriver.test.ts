@@ -7,6 +7,7 @@ import type * as Path from "effect/Path";
 import {
   DEFAULT_SERVER_SETTINGS,
   GitCommandError,
+  type IsolatedCheckoutOffer,
   type VcsCreateWorktreeResult,
   type VcsListRefsResult,
   type VcsRef,
@@ -69,11 +70,15 @@ function gitError(detail: string): GitCommandError {
   });
 }
 
-function makeSettings(enabled: boolean): ServerSettingsService["Service"] {
+function makeSettings(
+  enabled: boolean,
+  isolatedCheckouts: IsolatedCheckoutOffer = "both",
+): ServerSettingsService["Service"] {
   return {
     getSettings: Effect.succeed({
       ...DEFAULT_SERVER_SETTINGS,
       useWorklerForNewWorkspaces: enabled,
+      isolatedCheckouts,
     }),
   } as unknown as ServerSettingsService["Service"];
 }
@@ -144,6 +149,7 @@ function makeWorkler(
 function makeDriver(input: {
   readonly calls: Array<string>;
   readonly enabled?: boolean;
+  readonly isolatedCheckouts?: IsolatedCheckoutOffer;
   readonly git?: Partial<GitVcsDriver.GitVcsDriver["Service"]>;
   readonly workler?: Partial<WorklerWorkspaceService.WorklerWorkspaceService["Service"]>;
 }) {
@@ -151,7 +157,9 @@ function makeDriver(input: {
     git: makeGit(input.calls, input.git),
     workler: makeWorkler(input.calls, input.workler),
     path,
-    ...(input.enabled === undefined ? {} : { settings: makeSettings(input.enabled) }),
+    ...(input.enabled === undefined
+      ? {}
+      : { settings: makeSettings(input.enabled, input.isolatedCheckouts) }),
   });
 }
 
@@ -221,6 +229,60 @@ describe("WorklerGitWorkspaceDriver creation", () => {
         assert.equal(created.worktree.path, "/git-worktree");
         assert.deepEqual(calls, ["git.create"]);
       }
+    }),
+  );
+
+  it.effect("makes the kind a caller asks for, whatever the default", () =>
+    Effect.gen(function* () {
+      const worktreeCalls: Array<string> = [];
+      const worktree = yield* makeDriver({ calls: worktreeCalls, enabled: true }).createWorktree({
+        cwd: "/repo",
+        path: null,
+        refName: "main",
+        newRefName: "feature/work",
+        checkoutKind: "worktree",
+      });
+      assert.equal(worktree.worktree.path, "/git-worktree");
+      assert.deepEqual(worktreeCalls, ["git.create"]);
+
+      const workspaceCalls: Array<string> = [];
+      const workspace = yield* makeDriver({ calls: workspaceCalls, enabled: false }).createWorktree(
+        {
+          cwd: "/repo",
+          path: null,
+          refName: "origin/main",
+          newRefName: "feature/work",
+          checkoutKind: "workspace",
+        },
+      );
+      assert.equal(workspace.worktree.path, "/repo/.worktrees/feature-work");
+      assert.include(workspaceCalls, "workler.create:feature-work:feature/work:origin/main");
+    }),
+  );
+
+  it.effect("refuses a kind Settings turned off instead of making the other one", () =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const error = yield* makeDriver({ calls, enabled: true, isolatedCheckouts: "worktree" })
+        .createWorktree({
+          cwd: "/repo",
+          path: null,
+          refName: "main",
+          newRefName: "feature/work",
+          checkoutKind: "workspace",
+        })
+        .pipe(Effect.flip);
+      assert.include(error.detail, "New workspaces are turned off");
+      assert.deepEqual(calls, []);
+
+      // Without a requested kind, the only kind still offered is used.
+      const defaultCalls: Array<string> = [];
+      yield* makeDriver({
+        calls: defaultCalls,
+        enabled: true,
+        isolatedCheckouts: "worktree",
+      }).createWorktree({ cwd: "/repo", path: null, refName: "main", newRefName: "feature/work" });
+      assert.deepEqual(defaultCalls, ["git.create"]);
     }),
   );
 

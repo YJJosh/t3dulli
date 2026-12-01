@@ -78,8 +78,8 @@ describe("settingInheritanceLayers", () => {
     expect(fromFile.map((layer) => [layer.label, layer.value, layer.effective])).toEqual([
       ["Project", "Inherits", false],
       ["Laptop", "Inherits", false],
-      ["t3.json", "New worktree", true],
-      ["Default", "New worktree", false],
+      ["t3.json", "New isolated checkout", true],
+      ["Default", "New isolated checkout", false],
     ]);
     const settings = { ...DEFAULT_SERVER_SETTINGS, defaultThreadEnvMode: "local" as const };
     const fromEnvironment = settingInheritanceLayers(
@@ -96,7 +96,7 @@ describe("settingInheritanceLayers", () => {
       ["Inherits", false],
       ["Current checkout", true],
       ["Inherits", false],
-      ["New worktree", false],
+      ["New isolated checkout", false],
     ]);
   });
 });

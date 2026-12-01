@@ -591,9 +591,37 @@ export function NewTaskDraftScreen(props: {
     {
       workspaceMode: flow.workspaceMode,
       worktreePath: flow.selectedWorktreePath,
+      checkoutKind: flow.checkoutKind,
     },
     m,
   );
+  const currentChoice = flow.workspaceMode === "local" ? "local" : flow.checkoutKind;
+  // Android alerts hold three buttons, so the chooser lists only the other choices.
+  const workspaceChoices = (["local", ...flow.offeredCheckoutKinds] as const)
+    .filter((choice) => choice !== currentChoice)
+    .map((choice) => ({
+      label: resolveNewTaskWorkspaceLabel(
+        choice === "local"
+          ? { workspaceMode: "local", worktreePath: flow.selectedWorktreePath }
+          : { workspaceMode: "worktree", worktreePath: null, checkoutKind: choice },
+        m,
+      ),
+      select: () =>
+        choice === "local"
+          ? flow.setWorkspaceMode("local")
+          : flow.setWorkspaceMode("worktree", choice),
+    }));
+  const chooseWorkspace = () => {
+    // One kind on: a tap flips between the checkout and a new one, as before.
+    if (flow.offeredCheckoutKinds.length < 2) {
+      flow.setWorkspaceMode(flow.workspaceMode === "local" ? "worktree" : "local");
+      return;
+    }
+    Dialog.alert(gt("Checkout"), workspaceLabel, [
+      ...workspaceChoices.map((choice) => ({ text: choice.label, onPress: choice.select })),
+      { text: gt("Cancel"), style: "cancel" as const },
+    ]);
+  };
   const showBranchLoading =
     environmentConnected && flow.branchesLoading && flow.availableBranches.length === 0;
 
@@ -945,9 +973,13 @@ export function NewTaskDraftScreen(props: {
     <View className="flex-row flex-wrap items-center gap-x-1 px-2">
       <ComposerInlineControl
         accessibilityHint={
-          flow.workspaceMode === "local"
-            ? gt("Switches to a new worktree")
-            : gt("Switches to the current checkout")
+          flow.offeredCheckoutKinds.length > 1
+            ? gt("Chooses where the thread runs")
+            : flow.workspaceMode === "local"
+              ? flow.checkoutKind === "workspace"
+                ? gt("Switches to a new workspace")
+                : gt("Switches to a new worktree")
+              : gt("Switches to the current checkout")
         }
         accessibilityLabel={workspaceLabel}
         disabled={isComposerInteractionLocked || !(flow.isGitRepo || flow.tracksGitRepositories)}
@@ -960,8 +992,8 @@ export function NewTaskDraftScreen(props: {
         )}
         label={workspaceLabel}
         maxWidth="100%"
-        onPress={() => flow.setWorkspaceMode(flow.workspaceMode === "local" ? "worktree" : "local")}
-        showChevron={false}
+        onPress={chooseWorkspace}
+        showChevron={flow.offeredCheckoutKinds.length > 1}
       />
 
       {offersRepositoryChoice ? (

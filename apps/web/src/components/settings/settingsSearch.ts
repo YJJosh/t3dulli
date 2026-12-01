@@ -953,11 +953,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("default workspace mode draft local worktree")],
   },
   {
-    id: "workler-workspaces",
-    title: msg("New isolated checkouts"),
+    id: "isolated-checkouts",
+    title: msg("Isolated checkouts"),
     to: "/settings/general",
     scope: "environment-defaults",
-    searchTerms: [msg("fork features workler workspace clone rules git worktree")],
+    searchTerms: [msg("fork features workler workspace clone git worktree disable hide picker")],
+  },
+  {
+    id: "workler-workspaces",
+    title: msg("Default isolated checkout"),
+    to: "/settings/general",
+    scope: "environment-defaults",
+    searchTerms: [msg("fork features workler workspace clone rules git worktree default")],
   },
   {
     id: "worktree-submodules",

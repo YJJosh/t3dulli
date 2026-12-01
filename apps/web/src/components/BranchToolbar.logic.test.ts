@@ -158,7 +158,7 @@ describe("resolveLockedWorkspaceLabel", () => {
     ["/home/me/.t3/worktrees/app/t3-ff466c42/", "t3-ff466c42"],
     ["C:\\Users\\me\\worktrees\\feature-x", "feature-x"],
   ])("names the worktree at %s", (path, label) => {
-    expect(resolveLockedWorkspaceLabel(path, "worktree")).toBe(label);
+    expect(resolveLockedWorkspaceLabel(path, "worktree", "worktree")).toBe(label);
   });
 });
 

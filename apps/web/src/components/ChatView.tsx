@@ -26,7 +26,14 @@ import {
 } from "./ChatView.logic";
 import { usePullRequestDraftThread } from "./chat/usePullRequestDraftThread";
 import { usePullRequestLinking } from "../hooks/usePullRequestLinking";
-import { useComposerSelection } from "./chat/useComposerSelection";
+import {
+  type PendingServerThreadEnvModeEntry,
+  useComposerSelection,
+} from "./chat/useComposerSelection";
+import {
+  checkoutKindToSend,
+  resolveEnvironmentIsolatedCheckouts,
+} from "@t3tools/client-runtime/isolated-checkouts";
 import { useComposerFocus } from "./chat/useComposerFocus";
 import { useProjectCloneBanner } from "./chat/useProjectCloneBanner";
 import { useAttachmentPreviewHandoff } from "./chat/useAttachmentPreviewHandoff";
@@ -778,10 +785,8 @@ export default function ChatView(props: ChatViewProps) {
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
   // Overrides chosen before a server thread's first turn; they belong to that thread only.
-  const [pendingServerThreadEnvModeEntry, setPendingServerThreadEnvModeEntry] = useState<{
-    readonly threadId: ThreadId;
-    readonly mode: DraftThreadEnvMode;
-  } | null>(null);
+  const [pendingServerThreadEnvModeEntry, setPendingServerThreadEnvModeEntry] =
+    useState<PendingServerThreadEnvModeEntry | null>(null);
   const [pendingServerThreadBranchEntry, setPendingServerThreadBranchEntry] = useState<{
     readonly threadId: ThreadId;
     readonly branch: string | null;
@@ -2391,6 +2396,14 @@ export default function ChatView(props: ChatViewProps) {
   const envMode: DraftThreadEnvMode = canOverrideServerThreadEnvMode
     ? (pendingServerThreadEnvMode ?? draftThread?.envMode ?? derivedEnvMode)
     : derivedEnvMode;
+  const pickedCheckoutKind =
+    (canOverrideServerThreadEnvMode && pendingServerThreadEnvMode !== null
+      ? pendingServerThreadEnvModeEntry?.checkoutKind
+      : undefined) ?? draftThread?.checkoutKind;
+  const checkoutKindForSend = checkoutKindToSend(
+    resolveEnvironmentIsolatedCheckouts(environmentById.get(environmentId)?.serverConfig),
+    pickedCheckoutKind,
+  );
   const activeThreadBranch =
     canOverrideServerThreadEnvMode && pendingServerThreadBranchEntryForThread !== null
       ? pendingServerThreadBranchEntryForThread.branch
@@ -3156,6 +3169,7 @@ export default function ChatView(props: ChatViewProps) {
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
+    checkoutKind: checkoutKindForSend,
     localCheckoutBranchMismatch,
     logicalProjectEnvironments,
     providerInstanceEntries,
@@ -4052,6 +4066,7 @@ export default function ChatView(props: ChatViewProps) {
                                   startFromOrigin={startFromOrigin}
                                   onStartFromOriginChange={onStartFromOriginChange}
                                   envMode={envMode}
+                                  checkoutKind={pickedCheckoutKind}
                                   {...(canOverrideServerThreadEnvMode
                                     ? {
                                         activeThreadBranchOverride: activeThreadBranch,
@@ -4188,6 +4203,7 @@ export default function ChatView(props: ChatViewProps) {
                     : {})}
                   onEnvModeChange={onEnvModeChangeStable}
                   envMode={envMode}
+                  checkoutKind={pickedCheckoutKind}
                   {...(canOverrideServerThreadEnvMode
                     ? {
                         activeThreadBranchOverride: activeThreadBranch,

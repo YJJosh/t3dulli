@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { GitRefName, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsolatedCheckoutKind } from "./environment.ts";
 
 /** Uses the managed worktree folder; handoff detaches the provider, ending this turn and resuming there next run. */
 export const WorktreeMcpHandoffInput = Schema.Struct({
@@ -14,6 +15,11 @@ export const WorktreeMcpHandoffInput = Schema.Struct({
     Schema.Boolean.annotate({
       description:
         "True: fetch, start from the remote ref; check `startedFromOrigin`. Default: server setting.",
+    }),
+  ),
+  checkoutKind: Schema.optional(
+    IsolatedCheckoutKind.annotate({
+      description: "worktree: git worktree; workspace: Workler clone. Default: server setting.",
     }),
   ),
   runSetupScript: Schema.optional(

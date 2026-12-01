@@ -76,22 +76,30 @@ The Pull requests page displays stack layer positions and navigation:
 - **Merge stack**: Merges the selected PR and every open layer below it together, respecting branch rules and merge queues.
 - **Rebase stack**: Updates remote branches bottom-to-top without modifying your local checkout (may rewrite history and restart checks).
 
-## Workler workspaces
+## Worktrees and Workler workspaces
 
-New threads default to an isolated Workler workspace. Workler creates an independent
-clone under the project's `.workspaces` folder (`.worktrees` in projects that already have one)
-and applies `.workler` copy/link rules. In a project with several repositories, each repository
-in the thread folder is its own Workler clone; a repository inside another one stays a Git
-worktree.
+The composer's **Checkout** picker offers two kinds of new isolated checkout:
+
+- **New worktree** makes a Git worktree.
+- **New workspace** makes an independent Workler clone under the project's `.workspaces` folder
+  (`.worktrees` in projects that already have one) and applies `.workler` copy/link rules.
+
+In a project with several repositories, each repository in the thread folder becomes that kind;
+a repository inside another one always stays a Git worktree. **Previous checkout** reuses the
+folder of the project's latest thread, whichever kind it is.
+
+**Settings → General → Fork features** (on mobile: **Settings → Worktrees**) sets which kinds the
+picker offers (**Isolated checkouts**) and which one it picks first (**Default isolated
+checkout**). The default also applies when an agent or scheduled task asks for a new checkout
+without naming a kind. Asking for a kind that Settings turned off fails rather than making the
+other kind. Explicit worktree paths always use Git. Existing workspaces stay usable after you turn
+workspaces off.
+
 The normal project setup script still runs; Workler setup commands do not run twice.
 New branches start from the fetched remote by default. Choose the base branch in the
 composer, or change **Settings → Worktrees → Start from remote** to use local commits.
-
-To use regular Git worktrees instead, set **Settings → General → Fork features → New isolated
-checkouts** to **Worktree (Git)** (on mobile: **Settings → Worktrees**). Explicit worktree paths
-always use Git. Existing Workler workspaces stay usable after you switch. Removal preserves
-branches, tags and checkpoints in the source repository, and refuses to delete a
-workspace when that would lose work.
+Removing a workspace preserves branches, tags and checkpoints in the source repository, and refuses
+to delete a workspace when that would lose work.
 
 Generated branch names use semantic prefixes by default. Adjust branch naming under
 Settings to use a fixed prefix instead.

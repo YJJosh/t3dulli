@@ -56,6 +56,14 @@ export const ExecutionEnvironmentPlatform = Schema.Struct({
 export const ThreadEnvMode = Schema.Literals(["local", "worktree"]);
 export type ThreadEnvMode = typeof ThreadEnvMode.Type;
 
+/** A worktree is a linked `git worktree`; a workspace is a Workler clone. */
+export const IsolatedCheckoutKind = Schema.Literals(["worktree", "workspace"]);
+export type IsolatedCheckoutKind = typeof IsolatedCheckoutKind.Type;
+
+/** Which kinds of new isolated checkout the picker offers. */
+export const IsolatedCheckoutOffer = Schema.Literals(["both", "worktree", "workspace"]);
+export type IsolatedCheckoutOffer = typeof IsolatedCheckoutOffer.Type;
+
 export const WorktreeSubmodules = Schema.Literals(["recursive", "top-level", "none"]);
 export type WorktreeSubmodules = typeof WorktreeSubmodules.Type;
 export type ExecutionEnvironmentPlatform = typeof ExecutionEnvironmentPlatform.Type;
@@ -119,6 +127,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   worktreesDirectory: Schema.optionalKey(Schema.Boolean),
   /** Sent by macOS servers, which honor the fastWorktreeCheckout setting. */
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
+  /** Honors an explicit `checkoutKind`; where absent, every new isolated checkout is the server's one kind. */
+  isolatedCheckoutKinds: Schema.optionalKey(Schema.Boolean),
   threadAutoSettlementScope: Schema.optionalKey(Schema.Boolean),
   threadRestartContinuation: Schema.optionalKey(Schema.Boolean),
   projectSettingsOverrides: Schema.optionalKey(Schema.Boolean),
