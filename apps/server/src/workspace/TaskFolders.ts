@@ -637,6 +637,9 @@ const make = Effect.gen(function* () {
   ) {
     const service = yield* worklerFor(create.cwd);
     const operation = "TaskFolders.createClone";
+    // Workler clones only into a new folder; the project's own checkout can be the task folder
+    // root, which is already made.
+    yield* removeEmptyDirectory(create.path).pipe(Effect.orElseSucceed(() => false));
     const baseName = extra.recorded?.name ?? sanitizeWorklerWorkspaceName(path.basename(root));
     for (let attempt = 1; ; attempt++) {
       const name = attempt === 1 ? baseName : `${baseName}-${attempt}`;
@@ -651,13 +654,16 @@ const make = Effect.gen(function* () {
         })
         .pipe(
           Effect.as(true),
-          // The name is taken in this repository, by another folder's clone.
+          // The name is taken in this repository, by another folder's clone; a taken folder is not.
           Effect.catchIf(
             (error) =>
               error.code === "WORKSPACE_EXISTS" &&
               extra.recorded === undefined &&
               attempt < WORKLER_NAME_ATTEMPTS,
-            () => Effect.succeed(false),
+            (error) =>
+              exists(create.path).pipe(
+                Effect.flatMap((taken) => (taken ? Effect.fail(error) : Effect.succeed(false))),
+              ),
           ),
           Effect.mapError((error) => mapWorklerError(operation, create.cwd, error)),
         );

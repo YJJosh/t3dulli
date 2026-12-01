@@ -1759,6 +1759,41 @@ it.live("leaves a folder that replaced a recorded Workler clone for cleanup to s
   ),
 );
 
+it.live("clones a Git project whose only other repository sits inside it", () =>
+  withState(
+    (state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, run, repository } = yield* fixture;
+        const workler = yield* WorklerWorkspaceService.make;
+        const project = yield* repository("p");
+        yield* fileSystem.writeFileString(path.join(project, ".gitignore"), "vendor/\n");
+        yield* run(project, "add", ".");
+        yield* run(project, "commit", "-m", "ignore vendor");
+        const lib = yield* repository("p/vendor/lib");
+        state.workspaceRoot = project;
+        state.trackedFolders = tracked(lib);
+
+        // The project's checkout is the task folder root itself, which exists before the clone.
+        const { taskFolder } = yield* create("feature");
+
+        assert.equal(taskFolder.projectPath, taskFolder.root);
+        assert.isDefined(taskFolder.projectWorkler);
+        assert.deepInclude(yield* workler.identifyWorkspace(taskFolder.root), { root: project });
+        assert.equal(
+          yield* run(
+            path.join(taskFolder.root, "vendor", "lib"),
+            "symbolic-ref",
+            "--short",
+            "HEAD",
+          ),
+          "feature",
+        );
+      }),
+    undefined,
+    "workler",
+  ),
+);
+
 it.live("keeps linked worktrees when new isolated checkouts are Git worktrees", () =>
   withState(
     (state) =>
