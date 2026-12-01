@@ -84,9 +84,9 @@ The normal project setup script still runs; Workler setup commands do not run tw
 New branches start from the fetched remote by default. Choose the base branch in the
 composer, or change **Settings → Worktrees → Start from remote** to use local commits.
 
-To use regular Git worktrees instead, turn off **Settings → General → Fork features →
-Create new workspaces with Workler**. Explicit worktree paths always use Git. Existing
-Workler workspaces remain accessible after disabling the setting. Removal preserves
+To use regular Git worktrees instead, set **Settings → General → Fork features → New isolated
+checkouts** to **Worktree (Git)** (on mobile: **Settings → Worktrees**). Explicit worktree paths
+always use Git. Existing Workler workspaces stay usable after you switch. Removal preserves
 branches, tags and checkpoints in the source repository, and refuses to delete a
 workspace when that would lose work.
 

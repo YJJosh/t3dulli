@@ -631,7 +631,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt("New worktrees start from remote")]
       : []),
     ...(settings.useWorklerForNewWorkspaces !== DEFAULT_WORKLER_WORKSPACES_ENABLED
-      ? [gt("Create new workspaces with Workler")]
+      ? [gt("New isolated checkouts")]
       : []),
     ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
       ? [gt("Add project base directory")]
@@ -870,14 +870,14 @@ export function GeneralSettingsPanel() {
           {...setting("workler-workspaces")}
           description={
             <T>
-              Create automatically located workspaces as independent clones and apply this
-              repository's Workler copy/link rules. Explicit worktree paths still use Git.
+              A Workspace is an independent clone that applies this repository's Workler copy/link
+              rules. A Worktree is a Git worktree. Explicit worktree paths always use Git.
             </T>
           }
           resetAction={
             settings.useWorklerForNewWorkspaces !== DEFAULT_WORKLER_WORKSPACES_ENABLED ? (
               <SettingResetButton
-                ariaLabel={gt("Reset create new workspaces with Workler to default")}
+                ariaLabel={gt("Reset new isolated checkouts to default")}
                 onClick={() =>
                   updateSettings({
                     useWorklerForNewWorkspaces: DEFAULT_WORKLER_WORKSPACES_ENABLED,
@@ -887,13 +887,34 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              checked={settings.useWorklerForNewWorkspaces}
-              onCheckedChange={(checked) =>
-                updateSettings({ useWorklerForNewWorkspaces: Boolean(checked) })
+            <Select
+              value={settings.useWorklerForNewWorkspaces ? "workler" : "git"}
+              onValueChange={(value) =>
+                updateSettings({ useWorklerForNewWorkspaces: value === "workler" })
               }
-              aria-label={gt("Create new workspaces with Workler")}
-            />
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-48"
+                aria-label={gt("New isolated checkouts")}
+              >
+                <SelectValue>
+                  {settings.useWorklerForNewWorkspaces ? (
+                    <T>Workspace (Workler)</T>
+                  ) : (
+                    <T>Worktree (Git)</T>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value="workler">
+                  <T>Workspace (Workler)</T>
+                </SelectItem>
+                <SelectItem hideIndicator value="git">
+                  <T>Worktree (Git)</T>
+                </SelectItem>
+              </SelectPopup>
+            </Select>
           }
         />
       </SettingsSection>

@@ -954,10 +954,10 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "workler-workspaces",
-    title: msg("Create new workspaces with Workler"),
+    title: msg("New isolated checkouts"),
     to: "/settings/general",
     scope: "environment-defaults",
-    searchTerms: [msg("fork features workspace clone rules git worktree")],
+    searchTerms: [msg("fork features workler workspace clone rules git worktree")],
   },
   {
     id: "worktree-submodules",
