@@ -825,7 +825,12 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   ),
   Layer.provideMerge(layerWorkspace),
   Layer.provideMerge(ProjectEnrichmentService.layer),
-  Layer.provideMerge(ProjectMultiRepoResolver.layer.pipe(Layer.provide(GitVcsDriver.layer))),
+  Layer.provideMerge(
+    ProjectMultiRepoResolver.layer.pipe(
+      Layer.provide(GitVcsDriver.layer),
+      Layer.provide(ProjectStore.layer.pipe(Layer.provide(layerPersistence))),
+    ),
+  ),
   Layer.provideMerge(Layer.mergeAll(NativeAppIconResolver.layer, layerProjectFaviconResolver)),
   Layer.provideMerge(layerRepositoryIdentityResolver),
   Layer.provideMerge(CodexManagedTokenBroker.layer),

@@ -4,14 +4,34 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ProjectMultiRepoResolver from "./ProjectMultiRepoResolver.ts";
 
+// Folders a project tracks by hand, by workspace root.
+const tracked = new Map<string, ReadonlyArray<string>>();
+
 const TestLayer = ProjectMultiRepoResolver.layer.pipe(
+  Layer.provide(
+    Layer.mock(ProjectStore.ProjectStoreV2)({
+      findActiveByWorkspaceRoot: (workspaceRoot) =>
+        Effect.succeed(
+          tracked.has(workspaceRoot)
+            ? Option.some({
+                trackedFolders: (tracked.get(workspaceRoot) ?? []).map((folder) => ({
+                  path: folder,
+                  name: folder,
+                })),
+              } as never)
+            : Option.none(),
+        ),
+    }),
+  ),
   Layer.provideMerge(GitVcsDriver.layer),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-multi-repo-resolver-" })),
   Layer.provideMerge(VcsProcess.layer),
@@ -85,11 +105,17 @@ it.layer(TestLayer)("ProjectMultiRepoResolver", (it) => {
         path.join(root, "shop.code-workspace"),
         JSON.stringify({ folders: [{ path: ".github" }, { path: "api" }] }),
       );
+      // A deep member the project tracks by hand counts, as after cloning it on another machine.
+      const deep = path.join(root, "services", "backend", "api");
+      yield* fileSystem.makeDirectory(deep, { recursive: true });
+      yield* git(deep, ["init"]);
+      tracked.set(root, [deep]);
       const again = yield* resolver.resolve(root, { refresh: true });
       assert.deepEqual((again?.members ?? []).map((member) => member.path).toSorted(), [
         ".github",
         "api",
         "docs",
+        "services/backend/api",
         "web",
       ]);
     }).pipe(Effect.scoped),

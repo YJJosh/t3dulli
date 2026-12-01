@@ -11,9 +11,11 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import { discoverFolders } from "../workspace/WorkspaceFolders.ts";
@@ -47,6 +49,7 @@ export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const git = yield* GitVcsDriver.GitVcsDriver;
+  const projectStore = yield* ProjectStore.ProjectStoreV2;
 
   // Members are usually full clones, so their remotes are in `.git/config` and
   // reading it spares a git process. A linked worktree or submodule has a
@@ -125,10 +128,23 @@ export const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => false),
         ),
     );
+    // Folders the project tracks by hand inside its folder count too, such as a deep member a
+    // multi-repo clone added that discovery does not reach.
+    const project = yield* projectStore
+      .findActiveByWorkspaceRoot(workspaceRoot)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    const trackedInside = yield* Effect.filter(
+      Option.match(project, { onNone: () => [], onSome: (row) => row.trackedFolders })
+        .map((folder) => path.resolve(folder.path))
+        .filter((folder) => folder.startsWith(`${root}${path.sep}`)),
+      (folder) =>
+        fileSystem.exists(path.join(folder, ".git")).pipe(Effect.orElseSucceed(() => false)),
+    );
     const found = [
       ...new Set([
         ...discovered.map((folder) => path.resolve(folder.path)),
         ...hidden.map((entry) => path.join(root, entry)),
+        ...trackedInside,
       ]),
     ];
     if (found.length === 0) return null;
