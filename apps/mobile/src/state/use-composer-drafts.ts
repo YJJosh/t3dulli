@@ -1296,6 +1296,7 @@ export async function removeDeliveredCloudQueuedMessage(
               message.creation?.pullRequestReference ||
             (editor.workspaceSelection.startFromOrigin ?? false) !==
               (message.creation?.startFromOrigin ?? false) ||
+            editor.workspaceSelection.checkoutKind !== message.creation?.checkoutKind ||
             JSON.stringify(editor.workspaceSelection.repositories) !==
               JSON.stringify(message.creation?.repositories))))
     )

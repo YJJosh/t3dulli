@@ -743,6 +743,10 @@ export function NewTaskFlowProvider(
         ...((nextCheckoutKind ?? draftCheckoutKind)
           ? { checkoutKind: nextCheckoutKind ?? draftCheckoutKind }
           : {}),
+        // Switching between new checkout kinds keeps a pull request draft's pull request.
+        ...(mode === "worktree" && workspaceSelection.pullRequestReference !== undefined
+          ? { pullRequestReference: workspaceSelection.pullRequestReference }
+          : {}),
         // Refs have not named the current branch yet; the selection follows it.
         ...(mode === "local" && localSelection.awaitsCurrentBranch
           ? { followsCurrentCheckout: true }

@@ -119,7 +119,7 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   },
   {
     mode: "worktree",
-    label: msg("New worktree"),
+    label: msg("New isolated checkout"),
     description: msg("Give each new thread a separate checkout."),
   },
 ];

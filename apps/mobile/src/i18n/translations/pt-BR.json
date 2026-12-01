@@ -3876,6 +3876,7 @@
   "08b2bfca7e19ffd3": "Usa o t3.json do repositório ou o checkout atual.",
   "eb9abdcd6098fa3b": "Checkout atual",
   "2b3101b3b71305f2": "Inicia novas threads no workspace existente.",
+  "4fb41535fbea84b3": "Novo checkout isolado",
   "a9df3e283af73e80": "Dá a cada nova thread um checkout separado.",
   "ee290ed3acd792b7": "Depois do turno",
   "2e54c9d636c7d212": "Mostra a resposta quando o agente termina.",
