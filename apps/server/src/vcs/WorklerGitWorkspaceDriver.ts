@@ -515,20 +515,32 @@ export const withWorklerWorkspaceSupport = (input: {
   });
 
   /**
-   * The clone a missing checkout at `target` was: T3 makes no Git worktree directly in a
-   * repository's workspaces folder, so a checkout there is a Workler clone named after its folder.
+   * The clone a missing checkout at `target` was, named after its folder. `.workspaces` is
+   * Workler's own folder; people keep Git worktrees in `.worktrees` too, so a checkout there is
+   * a clone only while Workler still lists it.
    */
   const workspacesFolderClone = Effect.fn("WorklerGitWorkspaceDriver.workspacesFolderClone")(
     function* (cwd: string, target: string) {
       const resolved = input.path.normalize(input.path.resolve(target));
       const folder = input.path.dirname(resolved);
-      if (!WORKLER_WORKSPACES_DIRS.some((name) => input.path.basename(folder) === name)) {
-        return null;
-      }
+      const folderName = input.path.basename(folder);
+      if (!WORKLER_WORKSPACES_DIRS.some((name) => folderName === name)) return null;
       const root = input.path.normalize(input.path.resolve(yield* resolveRoot(cwd)));
-      return input.path.dirname(folder) === root
-        ? { root, name: input.path.basename(resolved), path: resolved }
-        : null;
+      if (input.path.dirname(folder) !== root) return null;
+      const clone = { root, name: input.path.basename(resolved), path: resolved };
+      if (folderName === ".workspaces") return clone;
+      const listed = yield* input.workler.listWorkspaces(root).pipe(
+        Effect.map((workspaces) =>
+          workspaces.some(
+            (workspace) =>
+              !workspace.isMain &&
+              workspace.isClone &&
+              input.path.normalize(input.path.resolve(workspace.path)) === resolved,
+          ),
+        ),
+        Effect.orElseSucceed(() => false),
+      );
+      return listed ? clone : null;
     },
   );
 
@@ -613,7 +625,10 @@ export const withWorklerWorkspaceSupport = (input: {
           detail: "A workspace cannot be created at a chosen path.",
         });
       }
-      const clone = yield* workspacesFolderClone(createInput.cwd, createInput.path);
+      const clone =
+        createInput.checkoutKind === "worktree"
+          ? null
+          : yield* workspacesFolderClone(createInput.cwd, createInput.path);
       return clone === null
         ? yield* input.git.createWorktree(createInput, options)
         : yield* recreateWorkspacesFolderClone(createInput, clone, options);

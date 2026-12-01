@@ -291,19 +291,73 @@ describe("WorklerGitWorkspaceDriver creation", () => {
   it.effect("recreates a missing checkout in the workspaces folder as a Workler clone", () =>
     Effect.gen(function* () {
       const calls: Array<string> = [];
-      const created = yield* makeDriver({ calls, enabled: false }).createWorktree({
+      const created = yield* makeDriver({
+        calls,
+        enabled: false,
+        workler: {
+          createWorkspace: (input) => {
+            calls.push(`workler.create:${input.name}:${input.branch ?? ""}:${input.base ?? ""}`);
+            return Effect.succeed({
+              name: input.name,
+              path: `/repo/.workspaces/${input.name}`,
+              branch: input.branch ?? null,
+              head: null,
+              detached: false,
+            });
+          },
+        },
+      }).createWorktree({
         cwd: "/repo",
-        path: "/repo/.worktrees/feature-work",
+        path: "/repo/.workspaces/feature-work",
         refName: "refs/remotes/origin/feature/work",
         newRefName: "feature/work",
       });
 
-      assert.equal(created.worktree.path, "/repo/.worktrees/feature-work");
+      assert.equal(created.worktree.path, "/repo/.workspaces/feature-work");
       assert.notInclude(calls, "git.create");
       assert.include(
         calls,
         "workler.create:feature-work:feature/work:refs/remotes/origin/feature/work",
       );
+    }),
+  );
+
+  it.effect("keeps a Git worktree in .worktrees unless Workler lists a clone there", () =>
+    Effect.gen(function* () {
+      const create = {
+        cwd: "/repo",
+        path: "/repo/.worktrees/feature-work",
+        refName: "feature/work",
+      } as const;
+      const gitCalls: Array<string> = [];
+      yield* makeDriver({ calls: gitCalls, enabled: true }).createWorktree(create);
+      assert.include(gitCalls, "git.create");
+      assert.notInclude(gitCalls.join(" "), "workler.create");
+
+      const cloneCalls: Array<string> = [];
+      const listed = {
+        name: "feature-work",
+        path: "/repo/.worktrees/feature-work",
+        isMain: false,
+        isClone: true,
+        broken: null,
+        branch: "feature/work",
+      };
+      yield* makeDriver({
+        calls: cloneCalls,
+        enabled: true,
+        workler: { listWorkspaces: () => Effect.succeed([listed]) },
+      }).createWorktree(create);
+      assert.notInclude(cloneCalls, "git.create");
+      assert.include(cloneCalls.join(" "), "workler.create:feature-work");
+
+      const explicitCalls: Array<string> = [];
+      yield* makeDriver({ calls: explicitCalls, enabled: true }).createWorktree({
+        ...create,
+        path: "/repo/.workspaces/feature-work",
+        checkoutKind: "worktree",
+      });
+      assert.deepEqual(explicitCalls, ["git.create"]);
     }),
   );
 
