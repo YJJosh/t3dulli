@@ -45,6 +45,7 @@ describe("resolveNewTaskWorkspaceSelection", () => {
           worktreePath: null,
           startFromOrigin: true,
           repositories: ["/workspace/api"],
+          checkoutKind: "workspace",
         },
         fallback,
         isGitRepo: false,
@@ -55,6 +56,7 @@ describe("resolveNewTaskWorkspaceSelection", () => {
       branch: null,
       worktreePath: null,
       repositories: ["/workspace/api"],
+      checkoutKind: "workspace",
     });
     expect(
       resolveNewTaskWorkspaceSelection({

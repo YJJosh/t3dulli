@@ -28,6 +28,9 @@ export function resolveNewTaskWorkspaceSelection(input: {
     branch: null,
     worktreePath: null,
     ...(selection.repositories !== undefined ? { repositories: selection.repositories } : {}),
+    ...(mode === "worktree" && selection.checkoutKind !== undefined
+      ? { checkoutKind: selection.checkoutKind }
+      : {}),
   };
 }
 
