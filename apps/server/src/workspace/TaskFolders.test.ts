@@ -1650,6 +1650,7 @@ it.live("restores a removed Workler clone on the thread's branch and renames it 
           "work",
         );
         const work = yield* run(appClone, "rev-parse", "HEAD");
+        yield* run(appClone, "update-ref", "refs/t3/checkpoints/turn-1", work);
 
         // As storage cleanup does: the checkouts go, the record stays for the thread to resume.
         const removal = yield* taskFolders.remove({
@@ -1677,6 +1678,8 @@ it.live("restores a removed Workler clone on the thread's branch and renames it 
           assert.equal(yield* run(clone, "symbolic-ref", "--short", "HEAD"), "feature");
         }
         assert.equal(yield* run(appClone, "rev-parse", "HEAD"), work);
+        // Rewinding needs the checkpoints, which went to the repository with the clone.
+        assert.equal(yield* run(appClone, "rev-parse", "refs/t3/checkpoints/turn-1"), work);
 
         // A clone the user deleted by hand comes back too, on a branch its repository has.
         yield* fileSystem.remove(appClone, { recursive: true });

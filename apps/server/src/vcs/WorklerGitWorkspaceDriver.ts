@@ -20,6 +20,11 @@ import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
 import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
 
+const CHECKPOINT_REFSPECS = [
+  "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
+  "+refs/t3/orchestration-v2/checkpoints/*:refs/t3/orchestration-v2/checkpoints/*",
+];
+
 const MAX_WORKSPACE_NAME_ATTEMPTS = 100;
 const MAX_WORKSPACE_NAME_LENGTH = 96;
 const LIST_REFS_PAGE_SIZE = 500;
@@ -180,11 +185,7 @@ export const keepWorklerCloneRefs = Effect.fn("WorklerGitWorkspaceDriver.keepClo
       input.clone,
       ...refspecs,
     ]);
-  const copied = yield* fetchFromClone([
-    ...copy,
-    "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
-    "+refs/t3/orchestration-v2/checkpoints/*:refs/t3/orchestration-v2/checkpoints/*",
-  ]);
+  const copied = yield* fetchFromClone([...copy, ...CHECKPOINT_REFSPECS]);
   if (copied.exitCode !== 0) {
     return yield* kept(
       `its branches couldn't be copied into ${input.source} without losing work there. ${copied.stderr.trim()}`,
@@ -269,6 +270,25 @@ export const prepareWorklerClone = Effect.fn("WorklerGitWorkspaceDriver.prepareC
         git: input.git,
         options: input.options,
       });
+
+    // A clone of an existing branch can be a removed workspace coming back: its checkpoints were
+    // copied to the source on removal, and Git does not clone refs/t3.
+    if (!input.create.newRefName) {
+      yield* input.git.execute({
+        operation: "WorklerGitWorkspaceDriver.restoreCheckpointRefs",
+        cwd: input.clone,
+        args: [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          "--no-recurse-submodules",
+          "--no-write-fetch-head",
+          input.create.cwd,
+          ...CHECKPOINT_REFSPECS,
+        ],
+        timeoutMs: 60_000,
+      });
+    }
 
     if (input.create.newRefName && input.create.baseRefName) {
       const remoteNames = yield* input.git
