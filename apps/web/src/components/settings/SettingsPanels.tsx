@@ -900,7 +900,7 @@ export function GeneralSettingsPanel() {
             >
               <SelectTrigger
                 size="sm"
-                className="w-full sm:w-48"
+                className="w-full sm:w-56"
                 aria-label={gt("Isolated checkouts")}
               >
                 <SelectValue>
@@ -957,7 +957,7 @@ export function GeneralSettingsPanel() {
               >
                 <SelectTrigger
                   size="sm"
-                  className="w-full sm:w-48"
+                  className="w-full sm:w-56"
                   aria-label={gt("Default isolated checkout")}
                 >
                   <SelectValue>
