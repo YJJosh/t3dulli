@@ -40,6 +40,8 @@ const path = {
   isAbsolute: (value: string) => value.startsWith("/"),
   join: (...values: ReadonlyArray<string>) => normalizePosix(values.join("/")),
   normalize: normalizePosix,
+  dirname: (value: string) => normalizePosix(`${normalizePosix(value)}/..`),
+  basename: (value: string) => normalizePosix(value).split("/").at(-1) ?? "",
   relative: (from: string, to: string) => {
     const fromParts = normalizePosix(from).split("/").filter(Boolean);
     const toParts = normalizePosix(to).split("/").filter(Boolean);
@@ -283,6 +285,41 @@ describe("WorklerGitWorkspaceDriver creation", () => {
         isolatedCheckouts: "worktree",
       }).createWorktree({ cwd: "/repo", path: null, refName: "main", newRefName: "feature/work" });
       assert.deepEqual(defaultCalls, ["git.create"]);
+    }),
+  );
+
+  it.effect("recreates a missing checkout in the workspaces folder as a Workler clone", () =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const created = yield* makeDriver({ calls, enabled: false }).createWorktree({
+        cwd: "/repo",
+        path: "/repo/.worktrees/feature-work",
+        refName: "refs/remotes/origin/feature/work",
+        newRefName: "feature/work",
+      });
+
+      assert.equal(created.worktree.path, "/repo/.worktrees/feature-work");
+      assert.notInclude(calls, "git.create");
+      assert.include(
+        calls,
+        "workler.create:feature-work:feature/work:refs/remotes/origin/feature/work",
+      );
+    }),
+  );
+
+  it.effect("removes a recreated clone Workler put in another folder", () =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const error = yield* makeDriver({ calls, enabled: true })
+        .createWorktree({
+          cwd: "/repo",
+          path: "/repo/.workspaces/feature-work",
+          refName: "feature/work",
+        })
+        .pipe(Effect.flip);
+
+      assert.include(error.detail, "instead of /repo/.workspaces/feature-work");
+      assert.include(calls, "workler.remove:feature-work:true");
     }),
   );
 
