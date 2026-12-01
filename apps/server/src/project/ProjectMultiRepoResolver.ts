@@ -1,4 +1,4 @@
-import type { ProjectMultiRepo } from "@t3tools/contracts";
+import { T3_PROJECT_FILE_NAME, type ProjectMultiRepo } from "@t3tools/contracts";
 import {
   isNetworkGitRemoteUrl,
   parseOriginUrlFromGitConfig,
@@ -15,6 +15,7 @@ import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import { discoverFolders } from "../workspace/WorkspaceFolders.ts";
 
 const CACHE_CAPACITY = 512;
@@ -96,20 +97,39 @@ export const make = Effect.gen(function* () {
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
-    // Discovery skips dot folders, but a cloned member such as `.github` is a repository too.
+    // Discovery skips dot folders, but a cloned member such as `.github` is a repository too. Like
+    // discovery, it must really be inside the project and not ignored in its t3.json.
+    const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
+    const ignored = (
+      parseT3ProjectFile(
+        yield* fileSystem
+          .readFileString(path.join(root, T3_PROJECT_FILE_NAME))
+          .pipe(Effect.orElseSucceed(() => "")),
+      )?.ignoreRepositories ?? []
+    ).map((entry) => path.resolve(root, entry));
     const hidden = yield* Effect.filter(
       (yield* fileSystem.readDirectory(root).pipe(Effect.orElseSucceed(() => []))).filter(
-        (entry) => entry.startsWith(".") && !NOT_MEMBERS.has(entry.toLowerCase()),
+        (entry) =>
+          entry.startsWith(".") &&
+          !NOT_MEMBERS.has(entry.toLowerCase()) &&
+          !ignored.includes(path.join(root, entry)),
       ),
       (entry) =>
-        fileSystem.stat(path.join(root, entry, ".git")).pipe(
-          Effect.map((info) => info.type === "Directory"),
+        Effect.all([
+          fileSystem.realPath(path.join(root, entry)),
+          fileSystem.stat(path.join(root, entry, ".git")),
+        ]).pipe(
+          Effect.map(
+            ([real, git]) => real === path.join(realRoot, entry) && git.type === "Directory",
+          ),
           Effect.orElseSucceed(() => false),
         ),
     );
     const found = [
-      ...discovered.map((folder) => folder.path),
-      ...hidden.map((entry) => path.join(root, entry)),
+      ...new Set([
+        ...discovered.map((folder) => path.resolve(folder.path)),
+        ...hidden.map((entry) => path.join(root, entry)),
+      ]),
     ];
     if (found.length === 0) return null;
     return {

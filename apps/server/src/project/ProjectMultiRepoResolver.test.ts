@@ -69,6 +69,29 @@ it.layer(TestLayer)("ProjectMultiRepoResolver", (it) => {
         ],
       );
       assert.isNull(yield* resolver.resolve(path.join(root, "api")));
+
+      // A hidden repository listed in a workspace file is listed once; a link out or one
+      // t3.json ignores is not listed.
+      const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-multi-repo-out-" });
+      yield* git(elsewhere, ["init"]);
+      yield* fileSystem.symlink(elsewhere, path.join(root, ".linked"));
+      yield* fileSystem.makeDirectory(path.join(root, ".ignored"));
+      yield* git(path.join(root, ".ignored"), ["init"]);
+      yield* fileSystem.writeFileString(
+        path.join(root, "t3.json"),
+        JSON.stringify({ ignoreRepositories: [".ignored"] }),
+      );
+      yield* fileSystem.writeFileString(
+        path.join(root, "shop.code-workspace"),
+        JSON.stringify({ folders: [{ path: ".github" }, { path: "api" }] }),
+      );
+      const again = yield* resolver.resolve(root, { refresh: true });
+      assert.deepEqual((again?.members ?? []).map((member) => member.path).toSorted(), [
+        ".github",
+        "api",
+        "docs",
+        "web",
+      ]);
     }).pipe(Effect.scoped),
   );
 
