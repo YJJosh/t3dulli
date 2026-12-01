@@ -24,6 +24,32 @@ const CHECKPOINT_REFSPECS = [
   "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
   "+refs/t3/orchestration-v2/checkpoints/*:refs/t3/orchestration-v2/checkpoints/*",
 ];
+const CHECKPOINT_NAMESPACES = ["checkpoints", "orchestration-v2/checkpoints"] as const;
+/**
+ * Where a removed clone's own checkpoints wait in its source, per Workler name. Each removal
+ * replaces the set, so a restore gets back exactly what the clone had, not other threads' refs.
+ */
+const keptCheckpointRefspecs = (name: string, direction: "keep" | "restore") =>
+  CHECKPOINT_NAMESPACES.map((namespace) =>
+    direction === "keep"
+      ? `+refs/t3/${namespace}/*:refs/t3/kept-workler/${name}/${namespace}/*`
+      : `+refs/t3/kept-workler/${name}/${namespace}/*:refs/t3/${namespace}/*`,
+  );
+const worklerName = (git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">, clone: string) =>
+  git
+    .execute({
+      operation: "WorklerGitWorkspaceDriver.worklerName",
+      cwd: clone,
+      args: ["config", "--local", "--get", "workler.name"],
+      allowNonZeroExit: true,
+    })
+    .pipe(
+      Effect.map((result) => {
+        const name = result.stdout.trim();
+        return result.exitCode === 0 && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) ? name : null;
+      }),
+      Effect.orElseSucceed(() => null),
+    );
 
 const MAX_WORKSPACE_NAME_ATTEMPTS = 100;
 const MAX_WORKSPACE_NAME_LENGTH = 96;
@@ -192,6 +218,24 @@ export const keepWorklerCloneRefs = Effect.fn("WorklerGitWorkspaceDriver.keepClo
     );
   }
   if (fastForwardIfAllowed.length > 0) yield* fetchFromClone(fastForwardIfAllowed);
+  const name = yield* worklerName(git, input.clone);
+  if (name !== null) {
+    const keptSet = yield* run(input.source, [
+      "fetch",
+      "--no-recurse-submodules",
+      // Only the destinations below: drops checkpoints a rewind deleted in the clone.
+      "--prune",
+      "--no-tags",
+      "--no-write-fetch-head",
+      input.clone,
+      ...keptCheckpointRefspecs(name, "keep"),
+    ]);
+    if (keptSet.exitCode !== 0) {
+      return yield* kept(
+        `its checkpoints couldn't be kept in ${input.source}. ${keptSet.stderr.trim()}`,
+      );
+    }
+  }
 });
 
 /** Whether `clone` is a Workler clone made from the repository at `source`. */
@@ -271,23 +315,42 @@ export const prepareWorklerClone = Effect.fn("WorklerGitWorkspaceDriver.prepareC
         options: input.options,
       });
 
-    // A clone of an existing branch can be a removed workspace coming back: its checkpoints were
-    // copied to the source on removal, and Git does not clone refs/t3.
-    if (!input.create.newRefName) {
-      yield* input.git.execute({
-        operation: "WorklerGitWorkspaceDriver.restoreCheckpointRefs",
-        cwd: input.clone,
-        args: [
-          "fetch",
-          "--quiet",
-          "--no-tags",
-          "--no-recurse-submodules",
-          "--no-write-fetch-head",
-          input.create.cwd,
-          ...CHECKPOINT_REFSPECS,
-        ],
-        timeoutMs: 60_000,
-      });
+    // A clone of an existing branch can be a removed workspace coming back, and Git does not
+    // clone refs/t3. Without its checkpoints a rewind fails, but the clone still works.
+    const name = input.create.newRefName ? null : yield* worklerName(input.git, input.clone);
+    if (name !== null) {
+      yield* input.git
+        .execute({
+          operation: "WorklerGitWorkspaceDriver.restoreCheckpointRefs",
+          cwd: input.clone,
+          args: [
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--no-write-fetch-head",
+            input.create.cwd,
+            ...keptCheckpointRefspecs(name, "restore"),
+          ],
+          allowNonZeroExit: true,
+          timeoutMs: 60_000,
+        })
+        .pipe(
+          Effect.tap((result) =>
+            result.exitCode === 0
+              ? Effect.void
+              : Effect.logWarning("Could not restore a Workler clone's checkpoints", {
+                  clone: input.clone,
+                  detail: result.stderr.trim(),
+                }),
+          ),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Could not restore a Workler clone's checkpoints", {
+              clone: input.clone,
+              cause,
+            }),
+          ),
+        );
     }
 
     if (input.create.newRefName && input.create.baseRefName) {

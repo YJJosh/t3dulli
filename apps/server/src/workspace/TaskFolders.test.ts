@@ -1681,6 +1681,29 @@ it.live("restores a removed Workler clone on the thread's branch and renames it 
         assert.equal(yield* run(appClone, "rev-parse", "HEAD"), work);
         // Rewinding needs the checkpoints, which went to the repository with the clone.
         assert.equal(yield* run(appClone, "rev-parse", "refs/t3/checkpoints/turn-1"), work);
+        // Only this clone's checkpoints come back: another thread's stay in the repository.
+        yield* run(app, "update-ref", "refs/t3/checkpoints/other-thread", work);
+
+        // A rewind deletes a checkpoint in the clone; the next removal and restore keep it deleted.
+        yield* run(appClone, "update-ref", "-d", "refs/t3/checkpoints/turn-1");
+        yield* run(appClone, "update-ref", "refs/t3/checkpoints/turn-2", work);
+        const second = yield* taskFolders.remove({
+          root: taskFolder.root,
+          force: false,
+          forget: false,
+          projectCommands: "permitted",
+        });
+        assert.deepEqual(second.kept, []);
+        yield* taskFolders.restore({
+          taskFolder: recorded,
+          branch: "feature",
+          projectCommands: "permitted",
+          recreate: () => Effect.die("a clone is not recreated as a worktree"),
+        });
+        assert.equal(
+          yield* run(appClone, "for-each-ref", "--format=%(refname)", "refs/t3"),
+          "refs/t3/checkpoints/turn-2",
+        );
 
         // A clone the user deleted by hand comes back too, on a branch its repository has.
         yield* fileSystem.remove(appClone, { recursive: true });
