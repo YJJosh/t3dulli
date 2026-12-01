@@ -3093,19 +3093,21 @@ export const layerWsRpc = (
             onCloned: (project) =>
               repositoryIdentityResolver.resolve(project.workspaceRoot, { refresh: true }).pipe(
                 Effect.andThen(
-                  projectService.update({
-                    commandId: CommandId.make(`project-clone-done:${project.projectId}`),
-                    projectId: project.projectId,
-                    // Discovery skips dot folders and deep ones; tracking keeps every member.
-                    ...(project.members.length === 0
-                      ? {}
-                      : {
-                          trackedFolders: project.members.map((member) => ({
-                            path: `${project.workspaceRoot}/${member}`,
-                            name: member.split("/").at(-1) ?? member,
-                          })),
-                        }),
-                  }),
+                  projectService
+                    .update({
+                      commandId: CommandId.make(`project-clone-done:${project.projectId}`),
+                      projectId: project.projectId,
+                      // Discovery skips dot folders and deep ones; tracking keeps every member.
+                      ...(project.members.length === 0
+                        ? {}
+                        : {
+                            trackedFolders: project.members.map((member) => ({
+                              path: `${project.workspaceRoot}/${member}`,
+                              name: member.split("/").at(-1) ?? member,
+                            })),
+                          }),
+                    })
+                    .pipe(Effect.ignoreCause({ log: true })),
                 ),
                 Effect.andThen(refreshGitStatus(project.workspaceRoot)),
                 // The folder was empty when the project was created, so the cached

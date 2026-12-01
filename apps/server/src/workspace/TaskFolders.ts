@@ -1107,7 +1107,12 @@ const make = Effect.gen(function* () {
             checkout.workler !== undefined &&
               (yield* exists(checkout.worktreePath)) &&
               !(yield* isThreadCheckout(checkout))
-            ? { keep: "not the recorded Workler clone", force: false }
+            ? {
+                keep: Option.isNone(workler)
+                  ? "Workler is not available to check the clone"
+                  : "not the recorded Workler clone",
+                force: false,
+              }
             : yield* input.inspect(checkout);
       verdicts.set(checkout.worktreePath, decided);
       return decided;
