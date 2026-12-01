@@ -1,13 +1,15 @@
 import { ComposerSelectControl } from "./chat/ComposerControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon } from "lucide-react";
+import { FolderGit2Icon, FolderGitIcon, FolderIcon, FolderTreeIcon } from "lucide-react";
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
+import type { IsolatedCheckoutKind } from "@t3tools/contracts";
 import {
   resolveCurrentWorkspaceLabel,
-  resolveEnvModeLabel,
   resolveLockedWorkspaceLabel,
+  resolveNewCheckoutLabel,
+  resolveWorkspaceChoice,
   type EnvMode,
 } from "./BranchToolbar.logic";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -32,7 +34,10 @@ interface BranchToolbarEnvModeSelectorProps {
   envLocked: boolean;
   effectiveEnvMode: EnvMode;
   activeWorktreePath: string | null;
-  onEnvModeChange: (mode: EnvMode) => void;
+  /** The kind a new checkout gets now. */
+  checkoutKind: IsolatedCheckoutKind;
+  offeredCheckoutKinds: ReadonlyArray<IsolatedCheckoutKind>;
+  onEnvModeChange: (mode: EnvMode, checkoutKind?: IsolatedCheckoutKind) => void;
   previousWorktreeLabel?: string | null;
   previousWorktreeBranch?: string | null;
   onUsePreviousWorktree?: () => void;
@@ -43,6 +48,8 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   envLocked,
   effectiveEnvMode,
   activeWorktreePath,
+  checkoutKind,
+  offeredCheckoutKinds,
   onEnvModeChange,
   previousWorktreeLabel,
   previousWorktreeBranch = null,
@@ -56,12 +63,17 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     "composer.workspace",
   );
   const showPreviousWorktree = Boolean(previousWorktreeLabel && onUsePreviousWorktree);
+  const newCheckoutLabel = resolveNewCheckoutLabel(checkoutKind, m);
+  const NewCheckoutIcon = checkoutKind === "workspace" ? FolderTreeIcon : FolderGit2Icon;
   const envModeItems = [
     {
       value: "local",
       label: resolveCurrentWorkspaceLabel(activeWorktreePath, m),
     },
-    { value: "worktree", label: resolveEnvModeLabel("worktree", m) },
+    ...offeredCheckoutKinds.map((kind) => ({
+      value: kind,
+      label: resolveNewCheckoutLabel(kind, m),
+    })),
     ...(showPreviousWorktree && previousWorktreeLabel
       ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
       : []),
@@ -82,14 +94,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         {activeWorktreePath ? (
           <FolderGitIcon className="size-3" />
         ) : effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
+          <NewCheckoutIcon className="size-3" />
         ) : (
           <FolderIcon className="size-3" />
         )}
         <ComposerContextLabel>
           {forceNewWorktree
-            ? resolveEnvModeLabel("worktree", m)
-            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)}
+            ? newCheckoutLabel
+            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, checkoutKind, m)}
         </ComposerContextLabel>
       </span>
     );
@@ -99,9 +111,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         render={lockedRow}
         label={
           forceNewWorktree
-            ? gt("Each model starts in its own worktree.")
+            ? checkoutKind === "workspace"
+              ? gt("Each model starts in its own workspace.")
+              : gt("Each model starts in its own worktree.")
             : (activeWorktreePath ??
-              resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m))
+              resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, checkoutKind, m))
         }
       />
     );
@@ -110,13 +124,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   return (
     <Select
       modal={false}
-      value={effectiveEnvMode}
+      value={resolveWorkspaceChoice(effectiveEnvMode, checkoutKind)}
       onValueChange={(value: string | null) => {
         if (value === PREVIOUS_WORKTREE_SELECT_VALUE) {
           onUsePreviousWorktree?.();
           return;
         }
-        onEnvModeChange(value as EnvMode);
+        if (value === "worktree" || value === "workspace") onEnvModeChange("worktree", value);
+        else onEnvModeChange("local");
       }}
       items={envModeItems}
     >
@@ -134,14 +149,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         label={
           <>
             {effectiveEnvMode === "worktree"
-              ? resolveEnvModeLabel("worktree", m)
+              ? newCheckoutLabel
               : resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
       >
         {effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
+          <NewCheckoutIcon className="size-3" />
         ) : activeWorktreePath ? (
           <FolderGitIcon className="size-3" />
         ) : (
@@ -158,7 +173,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       >
         <SelectGroup>
           <SelectGroupLabel>
-            <T>Workspace</T>
+            <T>Checkout</T>
           </SelectGroupLabel>
           <SelectItem value="local">
             <span className="inline-flex items-center gap-1.5">
@@ -170,12 +185,18 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
               {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
             </span>
           </SelectItem>
-          <SelectItem value="worktree">
-            <span className="inline-flex items-center gap-1.5">
-              <FolderGit2Icon className="size-3" />
-              {resolveEnvModeLabel("worktree", m)}
-            </span>
-          </SelectItem>
+          {offeredCheckoutKinds.map((kind) => (
+            <SelectItem key={kind} value={kind}>
+              <span className="inline-flex items-center gap-1.5">
+                {kind === "workspace" ? (
+                  <FolderTreeIcon className="size-3" />
+                ) : (
+                  <FolderGit2Icon className="size-3" />
+                )}
+                {resolveNewCheckoutLabel(kind, m)}
+              </span>
+            </SelectItem>
+          ))}
           {showPreviousWorktree && previousWorktreeLabel ? (
             <SelectItem value={PREVIOUS_WORKTREE_SELECT_VALUE}>
               <PreviousWorktreeItemContent branch={previousWorktreeBranch} />

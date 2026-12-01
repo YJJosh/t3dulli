@@ -119,7 +119,7 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   },
   {
     mode: "worktree",
-    label: msg("New worktree"),
+    label: msg("New isolated checkout"),
     description: msg("Give each new thread a separate checkout."),
   },
 ];
@@ -467,7 +467,40 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {props.page === "worktrees" ? (
               <>
                 {!projectSelected ? (
-                  <SettingsSection title={gt("New isolated checkouts")}>
+                  <SettingsSection
+                    title={gt("Isolated checkouts")}
+                    footer={gt(
+                      "A worktree is a Git worktree. A workspace is an independent clone with the repository's Workler copy/link rules. Turn one off to hide it from the checkout picker.",
+                    )}
+                  >
+                    <SettingsChoiceRow
+                      label={gt("Worktrees and workspaces")}
+                      description={managedSubtitle(
+                        "isolatedCheckouts",
+                        gt("Both appear in the checkout picker."),
+                      )}
+                      selected={uniform("isolatedCheckouts") === "both"}
+                      disabled={disabledFor("isolatedCheckouts")}
+                      onPress={() => write({ isolatedCheckouts: "both" })}
+                    />
+                    <SettingsChoiceRow
+                      label={gt("Only worktrees")}
+                      selected={uniform("isolatedCheckouts") === "worktree"}
+                      separated
+                      disabled={disabledFor("isolatedCheckouts")}
+                      onPress={() => write({ isolatedCheckouts: "worktree" })}
+                    />
+                    <SettingsChoiceRow
+                      label={gt("Only workspaces")}
+                      selected={uniform("isolatedCheckouts") === "workspace"}
+                      separated
+                      disabled={disabledFor("isolatedCheckouts")}
+                      onPress={() => write({ isolatedCheckouts: "workspace" })}
+                    />
+                  </SettingsSection>
+                ) : null}
+                {!projectSelected && uniform("isolatedCheckouts") === "both" ? (
+                  <SettingsSection title={gt("Default isolated checkout")}>
                     <SettingsChoiceRow
                       label={gt("Workspace (Workler)")}
                       description={managedSubtitle(

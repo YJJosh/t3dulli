@@ -11,6 +11,7 @@ import {
   type RunVcsStackedActionInput,
 } from "@t3tools/client-runtime/state/vcs";
 import {
+  type IsolatedCheckoutKind,
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
@@ -317,6 +318,7 @@ export function usePreparePullRequestThreadAction(scope: SourceControlActionScop
     reference: string;
     mode: "local" | "worktree";
     threadId?: ThreadId;
+    checkoutKind?: IsolatedCheckoutKind;
   }) => {
     const target = resolveScope(scope);
     if (target === null) {
@@ -351,6 +353,7 @@ export function usePreparePullRequestThreadAction(scope: SourceControlActionScop
         reference: input.reference,
         mode: input.mode,
         ...(input.threadId ? { threadId: input.threadId } : {}),
+        ...(input.checkoutKind ? { checkoutKind: input.checkoutKind } : {}),
       },
     });
   };

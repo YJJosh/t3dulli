@@ -1,6 +1,7 @@
 import type {
   EditorId,
   EnvironmentId,
+  IsolatedCheckoutKind,
   ProjectId,
   ProjectScript,
   ResolvedKeybindingsConfig,
@@ -78,8 +79,9 @@ interface ThreadDetailsPanelProps extends Pick<
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
-  onEnvModeChange: (mode: EnvMode) => void;
+  onEnvModeChange: (mode: EnvMode, checkoutKind?: IsolatedCheckoutKind) => void;
   envMode: EnvMode;
+  checkoutKind?: IsolatedCheckoutKind | undefined;
   activeThreadBranchOverride?: string | null;
   onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
   startFromOrigin: boolean;
@@ -141,6 +143,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     startFromOrigin: props.startFromOrigin,
     onStartFromOriginChange: props.onStartFromOriginChange,
     envMode: props.envMode,
+    checkoutKind: props.checkoutKind,
     ...(props.activeThreadBranchOverride !== undefined
       ? { activeThreadBranchOverride: props.activeThreadBranchOverride }
       : {}),

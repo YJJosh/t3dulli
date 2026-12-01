@@ -22,6 +22,7 @@ import {
 } from "../ChatView.logic";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import {
+  type IsolatedCheckoutKind,
   AuthOrchestrationOperateScope,
   DEFAULT_MODEL,
   type EnvironmentId,
@@ -227,6 +228,8 @@ interface ComposerSendInput {
   /** Tracked repositories a new worktree takes; undefined leaves the choice to the server. */
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
   readonly startFromOrigin: boolean;
+  /** The kind of new checkout to ask for; absent leaves it to the server. */
+  readonly checkoutKind: IsolatedCheckoutKind | undefined;
   readonly localCheckoutBranchMismatch: {
     readonly threadBranch: string;
     readonly currentBranch: string;
@@ -329,6 +332,7 @@ export function useComposerSend(input: ComposerSendInput) {
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
+    checkoutKind,
     localCheckoutBranchMismatch,
     logicalProjectEnvironments,
     providerInstanceEntries,
@@ -405,6 +409,7 @@ export function useComposerSend(input: ComposerSendInput) {
     promptRef,
     runtimeMode,
     startFromOrigin,
+    checkoutKind,
     worktreeRepositories,
     resetLocalDispatch,
     setThreadError,
@@ -1559,6 +1564,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       projectCwd: activeProject.workspaceRoot,
                       baseBranch: baseBranchForWorktree,
                       ...(startFromOrigin ? { startFromOrigin: true } : {}),
+                      ...(checkoutKind ? { checkoutKind } : {}),
                       ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
                     },
                     runSetupScript: true,

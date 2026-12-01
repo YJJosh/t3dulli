@@ -2,6 +2,7 @@ import {
   GitCommandError,
   type EnvironmentId,
   type EnvironmentMachineKind,
+  type IsolatedCheckoutKind,
   type VcsRef,
   type ProjectId,
   type WorktreeSubmodules,
@@ -119,8 +120,34 @@ export function resolveContextStripLabelsCompact(input: {
     : input.neededWidth > input.availableWidth;
 }
 
-export function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
+function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
   return mode === "worktree" ? resolve(msg("New worktree")) : resolve(msg("Current checkout"));
+}
+
+/** A default workspace mode, where "worktree" means a new checkout of the default kind. */
+export function resolveDefaultEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
+  return mode === "worktree"
+    ? resolve(msg("New isolated checkout"))
+    : resolveEnvModeLabel("local", resolve);
+}
+
+export function resolveNewCheckoutLabel(
+  kind: IsolatedCheckoutKind,
+  resolve: MessageResolver = m,
+): string {
+  return kind === "workspace"
+    ? resolve(msg("New workspace"))
+    : resolveEnvModeLabel("worktree", resolve);
+}
+
+/** A picker value: the current checkout, or a new checkout of one kind. */
+export type WorkspaceChoice = "local" | IsolatedCheckoutKind;
+
+export function resolveWorkspaceChoice(
+  envMode: EnvMode,
+  checkoutKind: IsolatedCheckoutKind,
+): WorkspaceChoice {
+  return envMode === "worktree" ? checkoutKind : "local";
 }
 
 export const WORKTREE_SUBMODULES_LABELS: Record<WorktreeSubmodules, string> = {
@@ -141,12 +168,13 @@ export function resolveCurrentWorkspaceLabel(
 export function resolveLockedWorkspaceLabel(
   activeWorktreePath: string | null,
   effectiveEnvMode: EnvMode,
+  checkoutKind: IsolatedCheckoutKind,
   resolve: MessageResolver = m,
 ): string {
   if (activeWorktreePath)
     return activeWorktreePath.split(/[\\/]/).findLast(Boolean) ?? resolve(msg("Worktree"));
   return effectiveEnvMode === "worktree"
-    ? resolveEnvModeLabel("worktree", resolve)
+    ? resolveNewCheckoutLabel(checkoutKind, resolve)
     : resolve(msg("Local checkout"));
 }
 
@@ -193,8 +221,8 @@ export function resolvePreviousWorktreeLabel(
   resolve: MessageResolver = m,
 ): string {
   return seed.branch
-    ? resolve(msg("Previous worktree ({branch})", { branch: seed.branch }))
-    : resolve(msg("Previous worktree"));
+    ? resolve(msg("Previous checkout ({branch})", { branch: seed.branch }))
+    : resolve(msg("Previous checkout"));
 }
 
 export function resolveEffectiveEnvMode(input: {

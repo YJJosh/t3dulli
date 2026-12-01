@@ -8,6 +8,11 @@ import { FitSheet } from "../../../components/ui/FitSheet";
 import { FormField, FormSection } from "../../../components/ui/FormSection";
 import { ListChoiceRow } from "../../../components/ui/ListChoiceRow";
 import { ListSection } from "../../../components/ui/ListSection";
+import {
+  checkoutKindToSend,
+  resolveEnvironmentIsolatedCheckouts,
+} from "@t3tools/client-runtime/isolated-checkouts";
+import { useServerConfigs } from "../../../state/entities";
 import { useEnvironmentQuery } from "../../../state/query";
 import { useThreadSelection } from "../../../state/use-thread-selection";
 import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-git-actions";
@@ -46,6 +51,10 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
   const availableBranches = gitState.selectedThreadBranches;
   const branchesLoading = gitState.selectedThreadBranchesLoading;
   const busy = gitState.gitOperationLabel !== null;
+  const serverConfigs = useServerConfigs();
+  const isolatedCheckouts = resolveEnvironmentIsolatedCheckouts(
+    selectedThread ? serverConfigs.get(selectedThread.environmentId) : null,
+  );
 
   const [newBranchName, setNewBranchName] = useState("");
   const [worktreeBaseBranchOverride, setWorktreeBaseBranchOverride] = useState<string | null>(null);
@@ -93,7 +102,15 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
         />
       </FormSection>
 
-      <FormSection title={gt("New worktree")}>
+      <FormSection
+        title={
+          isolatedCheckouts.offered.includes("worktree")
+            ? isolatedCheckouts.offered.includes("workspace")
+              ? gt("New worktree or workspace")
+              : gt("New worktree")
+            : gt("New workspace")
+        }
+      >
         <FormField
           label={gt("Base branch")}
           value={worktreeBaseBranch}
@@ -108,29 +125,36 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
           placeholder="feature/mobile-thread"
           accessibilityLabel={gt("Worktree branch name")}
         />
-        <SheetActionButton
-          icon="square.split.2x1"
-          label={gt("Create worktree")}
-          tone="primary"
-          disabled={
-            !canChangeThreadBranch ||
-            busy ||
-            worktreeBaseBranch.trim().length === 0 ||
-            worktreeBranchName.trim().length === 0
-          }
-          onPress={() => {
-            const baseBranch = worktreeBaseBranch.trim();
-            const newBranch = worktreeBranchName.trim();
-            if (baseBranch.length === 0 || newBranch.length === 0) return;
-            void gitActions
-              .onCreateSelectedThreadWorktree({ baseBranch, newBranch })
-              .then((result) => {
-                if (result === null || !navigation.isFocused()) return;
-                setWorktreeBranchName("");
-                navigation.goBack();
-              });
-          }}
-        />
+        {isolatedCheckouts.offered.map((kind) => (
+          <SheetActionButton
+            key={kind}
+            icon="square.split.2x1"
+            label={kind === "workspace" ? gt("Create workspace") : gt("Create worktree")}
+            tone={kind === isolatedCheckouts.defaultKind ? "primary" : "secondary"}
+            disabled={
+              !canChangeThreadBranch ||
+              busy ||
+              worktreeBaseBranch.trim().length === 0 ||
+              worktreeBranchName.trim().length === 0
+            }
+            onPress={() => {
+              const baseBranch = worktreeBaseBranch.trim();
+              const newBranch = worktreeBranchName.trim();
+              if (baseBranch.length === 0 || newBranch.length === 0) return;
+              void gitActions
+                .onCreateSelectedThreadWorktree({
+                  baseBranch,
+                  newBranch,
+                  checkoutKind: checkoutKindToSend(isolatedCheckouts, kind),
+                })
+                .then((result) => {
+                  if (result === null || !navigation.isFocused()) return;
+                  setWorktreeBranchName("");
+                  navigation.goBack();
+                });
+            }}
+          />
+        ))}
       </FormSection>
 
       <ListSection

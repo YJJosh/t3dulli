@@ -26,7 +26,13 @@ import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
 import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
-import { EnvironmentMachineKind, ThreadEnvMode, WorktreeSubmodules } from "./environment.ts";
+import {
+  EnvironmentMachineKind,
+  IsolatedCheckoutKind,
+  IsolatedCheckoutOffer,
+  ThreadEnvMode,
+  WorktreeSubmodules,
+} from "./environment.ts";
 import { KeybindingShortcut } from "./keybindings.ts";
 import {
   CustomModelSetting,
@@ -1593,7 +1599,11 @@ export const ServerSettings = Schema.Struct({
   newWorktreesStartFromOrigin: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),
+  /** The default kind of new isolated checkout: true is a workspace, false a worktree. */
   useWorklerForNewWorkspaces: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  isolatedCheckouts: IsolatedCheckoutOffer.pipe(
+    Schema.withDecodingDefault(Effect.succeed("both" as const)),
+  ),
   /** Null inherits t3.json, then recursive; unknown values decode to null for older clients. */
   worktreeSubmodules: ForwardCompatibleNullable(WorktreeSubmodules).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -1680,6 +1690,24 @@ export const ServerSettings = Schema.Struct({
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
 });
 export type ServerSettings = typeof ServerSettings.Type;
+
+export interface IsolatedCheckoutChoice {
+  readonly offered: ReadonlyArray<IsolatedCheckoutKind>;
+  readonly defaultKind: IsolatedCheckoutKind;
+}
+
+/** The kinds a new isolated checkout may be, and the one used when a caller names none. */
+export function resolveIsolatedCheckouts(
+  settings: Pick<ServerSettings, "isolatedCheckouts" | "useWorklerForNewWorkspaces">,
+): IsolatedCheckoutChoice {
+  if (settings.isolatedCheckouts !== "both") {
+    return { offered: [settings.isolatedCheckouts], defaultKind: settings.isolatedCheckouts };
+  }
+  return {
+    offered: ["worktree", "workspace"],
+    defaultKind: settings.useWorklerForNewWorkspaces ? "workspace" : "worktree",
+  };
+}
 
 export const DEFAULT_SERVER_SETTINGS: ServerSettings = Schema.decodeSync(ServerSettings)({});
 
@@ -2020,6 +2048,7 @@ export const ServerSettingsPatch = Schema.Struct({
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),
   newWorktreesStartFromOrigin: Schema.optionalKey(Schema.Boolean),
   useWorklerForNewWorkspaces: Schema.optionalKey(Schema.Boolean),
+  isolatedCheckouts: Schema.optionalKey(IsolatedCheckoutOffer),
   worktreeSubmodules: Schema.optionalKey(Schema.NullOr(WorktreeSubmodules)),
   addProjectBaseDirectory: Schema.optionalKey(TrimmedString),
   ghqCloneLayout: Schema.optionalKey(Schema.Boolean),

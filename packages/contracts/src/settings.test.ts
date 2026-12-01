@@ -8,6 +8,7 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
+  resolveIsolatedCheckouts,
   ClientSettingsSchema,
   ClientSettingsPatch,
   ClientServerSettingsPatch,
@@ -364,6 +365,31 @@ describe("provider enabled defaults", () => {
     expect(
       resolveProviderInstanceEnabled({ driver: codex, enabled: false, config: { enabled: true } }),
     ).toBe(false);
+  });
+});
+
+describe("resolveIsolatedCheckouts", () => {
+  it("offers both kinds by default, with the stored default kind", () => {
+    expect(decodeServerSettings({}).isolatedCheckouts).toBe("both");
+    expect(resolveIsolatedCheckouts(decodeServerSettings({}))).toEqual({
+      offered: ["worktree", "workspace"],
+      defaultKind: "workspace",
+    });
+    expect(
+      resolveIsolatedCheckouts(decodeServerSettings({ useWorklerForNewWorkspaces: false }))
+        .defaultKind,
+    ).toBe("worktree");
+  });
+
+  it("makes the only offered kind the default, whatever the stored default", () => {
+    expect(
+      resolveIsolatedCheckouts(
+        decodeServerSettings({ isolatedCheckouts: "worktree", useWorklerForNewWorkspaces: true }),
+      ),
+    ).toEqual({ offered: ["worktree"], defaultKind: "worktree" });
+    expect(decodeServerSettingsPatch({ isolatedCheckouts: "workspace" }).isolatedCheckouts).toBe(
+      "workspace",
+    );
   });
 });
 

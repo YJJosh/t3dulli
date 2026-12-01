@@ -9,12 +9,18 @@ import * as Dialog from "../../components/ui/Dialog";
 import React, { useRef, useState } from "react";
 
 import type {
+  IsolatedCheckoutKind,
   EnvironmentId,
   ModelSelection,
   ProviderOptionSelection,
   RuntimeMode,
   ServerProvider,
 } from "@t3tools/contracts";
+import {
+  checkoutKindToSend,
+  effectiveCheckoutKind,
+  resolveEnvironmentIsolatedCheckouts,
+} from "@t3tools/client-runtime/isolated-checkouts";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -149,6 +155,9 @@ type NewTaskFlowContextValue = {
   readonly selectedProjectKey: string | null;
   readonly selectedModelKey: string | null;
   readonly workspaceMode: WorkspaceMode;
+  /** The kind a new checkout gets now. */
+  readonly checkoutKind: IsolatedCheckoutKind;
+  readonly offeredCheckoutKinds: ReadonlyArray<IsolatedCheckoutKind>;
   readonly isGitRepo: boolean;
   readonly isGitRepoKnown: boolean;
   /** The project tracks a Git folder, so a worktree is possible without a Git project folder. */
@@ -208,7 +217,7 @@ type NewTaskFlowContextValue = {
     key: string | null,
     options?: ReadonlyArray<ProviderOptionSelection>,
   ) => void;
-  readonly setWorkspaceMode: (mode: WorkspaceMode) => void;
+  readonly setWorkspaceMode: (mode: WorkspaceMode, checkoutKind?: IsolatedCheckoutKind) => void;
   readonly selectBranch: (branch: VcsRef) => void;
   readonly setStartFromOrigin: (value: boolean) => void;
   readonly buildPendingTaskMessage: (
@@ -448,6 +457,9 @@ export function NewTaskFlowProvider(
   // value keeps tracking the server setting when the config loads late.
   const draftStartFromOrigin = selectedProjectDraft.workspaceSelection?.startFromOrigin;
   const draftRepositories = workspaceSelection.repositories;
+  const draftCheckoutKind = workspaceSelection.checkoutKind;
+  const isolatedCheckouts = resolveEnvironmentIsolatedCheckouts(selectedEnvironmentServerConfig);
+  const checkoutKind = effectiveCheckoutKind(isolatedCheckouts, draftCheckoutKind);
   const worktreeRepositorySelection = resolveWorktreeRepositorySelection(
     { choices: worktreeRepositoryChoices, chosen: draftRepositories },
     messages,
@@ -710,7 +722,7 @@ export function NewTaskFlowProvider(
     return false;
   };
 
-  const setWorkspaceMode = (mode: WorkspaceMode) => {
+  const setWorkspaceMode = (mode: WorkspaceMode, nextCheckoutKind?: IsolatedCheckoutKind) => {
     if (!selectedProjectDraftKey) {
       return;
     }
@@ -728,6 +740,13 @@ export function NewTaskFlowProvider(
         worktreePath: mode === "local" ? localSelection.worktreePath : selectedWorktreePath,
         ...(draftStartFromOrigin !== undefined ? { startFromOrigin: draftStartFromOrigin } : {}),
         ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),
+        ...((nextCheckoutKind ?? draftCheckoutKind)
+          ? { checkoutKind: nextCheckoutKind ?? draftCheckoutKind }
+          : {}),
+        // Switching between new checkout kinds keeps a pull request draft's pull request.
+        ...(mode === "worktree" && workspaceSelection.pullRequestReference !== undefined
+          ? { pullRequestReference: workspaceSelection.pullRequestReference }
+          : {}),
         // Refs have not named the current branch yet; the selection follows it.
         ...(mode === "local" && localSelection.awaitsCurrentBranch
           ? { followsCurrentCheckout: true }
@@ -751,6 +770,7 @@ export function NewTaskFlowProvider(
         }),
         ...(draftStartFromOrigin !== undefined ? { startFromOrigin: draftStartFromOrigin } : {}),
         ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),
+        ...(draftCheckoutKind ? { checkoutKind: draftCheckoutKind } : {}),
       },
     });
   };
@@ -766,6 +786,7 @@ export function NewTaskFlowProvider(
         worktreePath: selectedWorktreePath,
         startFromOrigin: value,
         ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),
+        ...(draftCheckoutKind ? { checkoutKind: draftCheckoutKind } : {}),
         ...(selectedBranchName === null && workspaceSelection.followsCurrentCheckout
           ? { followsCurrentCheckout: true }
           : {}),
@@ -845,6 +866,10 @@ export function NewTaskFlowProvider(
     }
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
+    const kindToSend =
+      mode === "worktree"
+        ? checkoutKindToSend(isolatedCheckouts, workspaceSelection.checkoutKind)
+        : undefined;
     return {
       environmentId: selectedProject.environmentId,
       threadId: ThreadId.make(metadata.threadId),
@@ -879,6 +904,7 @@ export function NewTaskFlowProvider(
           ? { startFromOrigin: true }
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
+        ...(kindToSend ? { checkoutKind: kindToSend } : {}),
       },
       createdAt: metadata.createdAt,
     };
@@ -952,6 +978,8 @@ export function NewTaskFlowProvider(
     selectedProjectKey,
     selectedModelKey,
     workspaceMode,
+    checkoutKind,
+    offeredCheckoutKinds: isolatedCheckouts.offered,
     isGitRepo,
     isGitRepoKnown: knownIsGitRepo !== null,
     tracksGitRepositories,

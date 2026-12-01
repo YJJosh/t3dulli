@@ -682,6 +682,10 @@
     "./pull-request-references": {
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
+    },
+    "./isolated-checkouts": {
+      "types": "./src/isolatedCheckouts.ts",
+      "default": "./src/isolatedCheckouts.ts"
     }
   },
   "scripts": {

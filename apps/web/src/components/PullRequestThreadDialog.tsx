@@ -1,6 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  type IsolatedCheckoutKind,
   type ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -25,6 +26,11 @@ import { getSourceControlPresentation } from "~/sourceControlPresentation";
 import { useEnvironmentQuery } from "~/state/query";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { vcsEnvironment } from "~/state/vcs";
+import { useServerConfigs } from "~/state/entities";
+import {
+  checkoutKindToSend,
+  resolveEnvironmentIsolatedCheckouts,
+} from "@t3tools/client-runtime/isolated-checkouts";
 import { offHeadPullRequestCheckoutToast } from "./pullRequest/pullRequestCheckoutToast";
 import { Button } from "./ui/button";
 import {
@@ -80,7 +86,10 @@ export function PullRequestThreadDialog({
   const referenceInputRef = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState(initialReference ?? "");
   const [referenceDirty, setReferenceDirty] = useState(false);
-  const [preparingMode, setPreparingMode] = useState<"local" | "worktree" | null>(null);
+  const [preparingMode, setPreparingMode] = useState<"local" | IsolatedCheckoutKind | null>(null);
+  const isolatedCheckouts = resolveEnvironmentIsolatedCheckouts(
+    useServerConfigs().get(environmentId),
+  );
   const [checkoutError, setCheckoutError] = useState<{ target: string; message: string } | null>(
     null,
   );
@@ -134,8 +143,9 @@ export function PullRequestThreadDialog({
       pullRequestResolution.isFetching);
   const statusTone = pullRequestStatusTone(resolvedPullRequest?.state);
 
-  const handleConfirm = async (mode: "local" | "worktree") => {
+  const handleConfirm = async (choice: "local" | IsolatedCheckoutKind) => {
     if (!preparePullRequestThreadAction.isAllowed) return;
+    const mode = choice === "local" ? "local" : "worktree";
     if (
       mode === "worktree" &&
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
@@ -150,11 +160,14 @@ export function PullRequestThreadDialog({
       return;
     }
     setCheckoutError(null);
-    setPreparingMode(mode);
+    setPreparingMode(choice);
+    const checkoutKind =
+      choice === "local" ? undefined : checkoutKindToSend(isolatedCheckouts, choice);
     const result = await preparePullRequestThreadAction.run({
       reference: parsedReference,
       mode,
       ...(mode === "worktree" ? { threadId } : {}),
+      ...(checkoutKind ? { checkoutKind } : {}),
     });
     setPreparingMode(null);
     if (result._tag === "Failure") {
@@ -334,23 +347,31 @@ export function PullRequestThreadDialog({
               ? gt("Preparing local...")
               : gt("Local", { $context: "checkout in the main repo" })}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => handleConfirm("worktree")}
-            disabled={
-              !preparePullRequestThreadAction.isAllowed ||
-              !canOperateThread ||
-              !cwd ||
-              !resolvedPullRequest ||
-              isResolving ||
-              preparePullRequestThreadAction.isPending
-            }
-          >
-            {preparingMode === "worktree"
-              ? gt("Preparing worktree...")
-              : gt("Worktree", { $context: "checkout in a new git worktree" })}
-          </Button>
+          {isolatedCheckouts.offered.map((kind) => (
+            <Button
+              key={kind}
+              type="button"
+              size="sm"
+              variant={kind === isolatedCheckouts.defaultKind ? "default" : "outline"}
+              onClick={() => handleConfirm(kind)}
+              disabled={
+                !preparePullRequestThreadAction.isAllowed ||
+                !canOperateThread ||
+                !cwd ||
+                !resolvedPullRequest ||
+                isResolving ||
+                preparePullRequestThreadAction.isPending
+              }
+            >
+              {kind === "workspace"
+                ? preparingMode === "workspace"
+                  ? gt("Preparing workspace...")
+                  : gt("Workspace", { $context: "checkout in a new Workler clone" })
+                : preparingMode === "worktree"
+                  ? gt("Preparing worktree...")
+                  : gt("Worktree", { $context: "checkout in a new git worktree" })}
+            </Button>
+          ))}
         </DialogFooter>
       </DialogPopup>
     </Dialog>

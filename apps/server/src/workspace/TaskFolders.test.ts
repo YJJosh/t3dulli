@@ -5,6 +5,7 @@ import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  type IsolatedCheckoutKind,
   type ManagedPolicyDocument,
   type ProjectTrackedFolder,
   TaskFolderError,
@@ -90,6 +91,7 @@ const create = Effect.fnUntraced(function* (
   branch: string,
   repositories?: ReadonlyArray<{ readonly path: string }>,
   baseBranch?: string,
+  checkoutKind?: IsolatedCheckoutKind,
 ) {
   const taskFolders = yield* TaskFolders.TaskFolders;
   const plan = yield* taskFolders.plan({ projectId, repositories });
@@ -100,6 +102,7 @@ const create = Effect.fnUntraced(function* (
     projectStart: { refName: "main", baseRefName: "main" },
     baseBranch,
     startFromOrigin: false,
+    checkoutKind,
     projectCommands: "permitted",
   });
 });
@@ -1860,6 +1863,61 @@ it.live("keeps linked worktrees when new isolated checkouts are Git worktrees", 
     undefined,
     "git",
   ),
+);
+
+it.live("makes the kind a thread asks for, whatever the default", () =>
+  Effect.gen(function* () {
+    yield* withState(
+      (state) =>
+        Effect.gen(function* () {
+          const { worktreeCount, ctx, app } = yield* worklerProject(state);
+          const { taskFolder } = yield* create("feature", [{ path: app }], undefined, "worktree");
+
+          assert.isUndefined(taskFolder.projectWorkler);
+          assert.isUndefined(taskFolder.repositories[0]!.workler);
+          assert.equal(yield* worktreeCount(ctx), 2);
+        }),
+      undefined,
+      "workler",
+    );
+    yield* withState(
+      (state) =>
+        Effect.gen(function* () {
+          const { app } = yield* worklerProject(state);
+          const { taskFolder } = yield* create("feature", [{ path: app }], undefined, "workspace");
+
+          assert.isDefined(taskFolder.projectWorkler);
+          assert.isDefined(taskFolder.repositories[0]!.workler);
+        }),
+      undefined,
+      "git",
+    );
+  }),
+);
+
+it.live("refuses a workspace where Workler cannot clone rather than making a worktree", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const outer = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-task-folders-outer-" }),
+    );
+    yield* Effect.sync(() => NodeChildProcess.execFileSync("git", ["init", "-q", outer]));
+    yield* withState(
+      (state) =>
+        Effect.gen(function* () {
+          const { app, worktreeCount, ctx } = yield* worklerProject(state);
+          const error = yield* create("feature", [{ path: app }], undefined, "workspace").pipe(
+            Effect.flip,
+          );
+
+          assert.include(error.detail, "inside a Git work tree");
+          assert.equal(yield* worktreeCount(ctx), 1);
+        }),
+      undefined,
+      "workler",
+      `${outer}/worktrees`,
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.live("keeps linked worktrees when the worktrees folder is inside a Git work tree", () =>

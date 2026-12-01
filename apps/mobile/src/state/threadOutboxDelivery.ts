@@ -550,6 +550,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
                 ...(queuedMessage.creation.startFromOrigin !== undefined
                   ? { startFromOrigin: queuedMessage.creation.startFromOrigin }
                   : {}),
+                ...(queuedMessage.creation.checkoutKind !== undefined
+                  ? { checkoutKind: queuedMessage.creation.checkoutKind }
+                  : {}),
                 ...(queuedMessage.creation.repositories !== undefined
                   ? { repositories: queuedMessage.creation.repositories }
                   : {}),
@@ -1146,7 +1149,12 @@ export function createThreadOutboxDelivery(): {
     } else if (creation.pullRequestReference) {
       const checkout = yield* deliveryCommand(gitEnvironment.preparePullRequestThread, {
         environmentId: queuedMessage.environmentId,
-        input: { cwd: projectCwd, reference: creation.pullRequestReference, mode: "worktree" },
+        input: {
+          cwd: projectCwd,
+          reference: creation.pullRequestReference,
+          mode: "worktree",
+          ...(creation.checkoutKind ? { checkoutKind: creation.checkoutKind } : {}),
+        },
       });
       if (!isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision) || !hasAccess())
         return;
@@ -1207,6 +1215,7 @@ export function createThreadOutboxDelivery(): {
         branch: workspace.branch,
         worktreePath: workspace.worktreePath,
         startFromOrigin: workspace.startFromOrigin ?? false,
+        checkoutKind: workspace.checkoutKind,
         ...(workspace.repositories === undefined
           ? {}
           : { worktreeRepositories: workspace.repositories }),

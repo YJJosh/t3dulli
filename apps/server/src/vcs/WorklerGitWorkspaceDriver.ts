@@ -19,6 +19,8 @@ import { ServerSettingsService } from "../serverSettings.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
 import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
+import { chooseIsolatedCheckoutKind } from "./isolatedCheckoutKind.ts";
+import { removeEmptyDirectory } from "./removeEmptyDirectory.ts";
 
 const CHECKPOINT_REFSPECS = [
   "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
@@ -484,32 +486,134 @@ export const withWorklerWorkspaceSupport = (input: {
     return result.stdout.trim() || cwd;
   });
 
-  const worklerEnabled = Effect.fn("WorklerGitWorkspaceDriver.worklerEnabled")(function* (
-    cwd: string,
+  const usesWorkler = Effect.fn("WorklerGitWorkspaceDriver.usesWorkler")(function* (
+    createInput: VcsCreateWorktreeInput,
   ) {
-    // Focused Git tests and embedded callers that do not provide server settings
-    // keep the upstream-native creation strategy.
-    if (!input.settings) return false;
-    return yield* input.settings.getSettings.pipe(
-      Effect.map((value) => value.useWorklerForNewWorkspaces),
+    const fail = (detail: string) =>
+      new GitCommandError({
+        operation: "GitVcsDriver.createWorktree",
+        command: "workler",
+        cwd: createInput.cwd,
+        detail,
+      });
+    // Focused Git tests and embedded callers without server settings only make a workspace on request.
+    if (!input.settings) return createInput.checkoutKind === "workspace";
+    const settings = yield* input.settings.getSettings.pipe(
       Effect.mapError(
         (cause) =>
           new GitCommandError({
             operation: "GitVcsDriver.createWorktree",
             command: "settings",
-            cwd,
-            detail: "Failed to read the Workler workspace creation setting.",
+            cwd: createInput.cwd,
+            detail: "Failed to read the isolated checkout settings.",
             cause,
           }),
       ),
     );
+    const kind = chooseIsolatedCheckoutKind(settings, createInput.checkoutKind);
+    if (Result.isFailure(kind)) return yield* fail(kind.failure);
+    return kind.success === "workspace";
+  });
+
+  /**
+   * The clone a missing checkout at `target` was, named after its folder. `.workspaces` is
+   * Workler's own folder. People keep Git worktrees in `.worktrees` too, and Workler forgets a
+   * deleted clone, so a checkout there comes back as a Git worktree.
+   */
+  const workspacesFolderClone = Effect.fn("WorklerGitWorkspaceDriver.workspacesFolderClone")(
+    function* (cwd: string, target: string) {
+      const resolved = input.path.normalize(input.path.resolve(target));
+      const folder = input.path.dirname(resolved);
+      if (input.path.basename(folder) !== ".workspaces") return null;
+      const root = input.path.normalize(input.path.resolve(yield* resolveRoot(cwd)));
+      return input.path.dirname(folder) === root
+        ? { root, name: input.path.basename(resolved), path: resolved }
+        : null;
+    },
+  );
+
+  /** Clones a missing workspace again under its name, so Workler puts it back in its folder. */
+  const recreateWorkspacesFolderClone = Effect.fn(
+    "WorklerGitWorkspaceDriver.recreateWorkspacesFolderClone",
+  )(function* (
+    createInput: VcsCreateWorktreeInput,
+    clone: { readonly root: string; readonly name: string; readonly path: string },
+    options: GitVcsDriver.CreateWorktreeOptions | undefined,
+  ) {
+    const fail = (detail: string) =>
+      new GitCommandError({
+        operation: "GitVcsDriver.createWorktree",
+        command: "workler",
+        cwd: createInput.cwd,
+        detail,
+      });
+    // Workler clones only into a new folder; restoring can leave the old one there, emptied.
+    yield* removeEmptyDirectory(clone.path).pipe(Effect.ignore);
+    const workspace = yield* input.workler
+      .createWorkspace(
+        createInput.newRefName
+          ? {
+              root: clone.root,
+              name: clone.name,
+              branch: createInput.newRefName,
+              base: createInput.refName,
+            }
+          : { root: clone.root, name: clone.name, checkout: createInput.refName },
+      )
+      .pipe(
+        Effect.mapError((error) =>
+          mapWorklerError("GitVcsDriver.createWorktree", createInput.cwd, error),
+        ),
+        Effect.uninterruptible,
+      );
+    if (input.path.normalize(input.path.resolve(workspace.path)) !== clone.path) {
+      yield* input.workler
+        .removeWorkspace({ root: clone.root, name: workspace.name, force: true })
+        .pipe(Effect.ignore);
+      return yield* fail(
+        `Workler recreated the workspace at ${workspace.path} instead of ${clone.path}.`,
+      );
+    }
+    yield* options?.progress?.onWorktreeClaimed?.(clone.path) ?? Effect.void;
+    yield* prepareWorklerClone({
+      git: input.git,
+      path: input.path,
+      fileSystem: input.fileSystem,
+      clone: clone.path,
+      create: createInput,
+      options,
+    });
+    return {
+      worktree: {
+        path: clone.path,
+        refName: workspace.branch ?? createInput.newRefName ?? createInput.refName,
+      },
+    };
   });
 
   const createWorktree = Effect.fn("WorklerGitWorkspaceDriver.createWorktree")(function* (
     createInput: VcsCreateWorktreeInput,
     options?: GitVcsDriver.CreateWorktreeOptions,
   ): Effect.fn.Return<VcsCreateWorktreeResult, GitCommandError> {
-    if (!(yield* worklerEnabled(createInput.cwd)) || createInput.path !== null) {
+    // A checkout at a chosen path is a Git worktree, unless the path is in the workspaces folder.
+    if (createInput.path !== null) {
+      if (createInput.checkoutKind === "workspace") {
+        return yield* new GitCommandError({
+          operation: "GitVcsDriver.createWorktree",
+          command: "workler",
+          cwd: createInput.cwd,
+          detail: "A workspace cannot be created at a chosen path.",
+        });
+      }
+      const clone =
+        createInput.checkoutKind === "worktree"
+          ? null
+          : yield* workspacesFolderClone(createInput.cwd, createInput.path);
+      return clone === null
+        ? yield* input.git.createWorktree(createInput, options)
+        : yield* recreateWorkspacesFolderClone(createInput, clone, options);
+    }
+    if (!(yield* usesWorkler(createInput))) {
       return yield* input.git.createWorktree(createInput, options);
     }
     // Workler reports the claim after cloning; submodule work follows that claim.

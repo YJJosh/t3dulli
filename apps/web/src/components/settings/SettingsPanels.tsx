@@ -630,8 +630,11 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin
       ? [gt("New worktrees start from remote")]
       : []),
+    ...(settings.isolatedCheckouts !== DEFAULT_UNIFIED_SETTINGS.isolatedCheckouts
+      ? [gt("Isolated checkouts")]
+      : []),
     ...(settings.useWorklerForNewWorkspaces !== DEFAULT_WORKLER_WORKSPACES_ENABLED
-      ? [gt("New isolated checkouts")]
+      ? [gt("Default isolated checkout")]
       : []),
     ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
       ? [gt("Add project base directory")]
@@ -762,6 +765,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       defaultThreadEnvMode: DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode,
       newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
       useWorklerForNewWorkspaces: DEFAULT_WORKLER_WORKSPACES_ENABLED,
+      isolatedCheckouts: DEFAULT_UNIFIED_SETTINGS.isolatedCheckouts,
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
       ghqCloneLayout: DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout,
       confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
@@ -867,56 +871,115 @@ export function GeneralSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="fork-features" title={gt("Fork features")}>
         <SettingsRow
-          {...setting("workler-workspaces")}
+          {...setting("isolated-checkouts")}
           description={
             <T>
-              A Workspace is an independent clone that applies this repository's Workler copy/link
-              rules. A Worktree is a Git worktree. Explicit worktree paths always use Git.
+              New threads can start in a Worktree (a Git worktree) or a Workspace (an independent
+              clone that applies this repository's Workler copy/link rules). Turn one off to hide it
+              from the checkout picker.
             </T>
           }
           resetAction={
-            settings.useWorklerForNewWorkspaces !== DEFAULT_WORKLER_WORKSPACES_ENABLED ? (
+            settings.isolatedCheckouts !== DEFAULT_UNIFIED_SETTINGS.isolatedCheckouts ? (
               <SettingResetButton
-                ariaLabel={gt("Reset new isolated checkouts to default")}
+                ariaLabel={gt("Reset isolated checkouts to default")}
                 onClick={() =>
-                  updateSettings({
-                    useWorklerForNewWorkspaces: DEFAULT_WORKLER_WORKSPACES_ENABLED,
-                  })
+                  updateSettings({ isolatedCheckouts: DEFAULT_UNIFIED_SETTINGS.isolatedCheckouts })
                 }
               />
             ) : null
           }
           control={
             <Select
-              value={settings.useWorklerForNewWorkspaces ? "workler" : "git"}
-              onValueChange={(value) =>
-                updateSettings({ useWorklerForNewWorkspaces: value === "workler" })
-              }
+              value={settings.isolatedCheckouts}
+              onValueChange={(value) => {
+                if (value === "both" || value === "worktree" || value === "workspace") {
+                  updateSettings({ isolatedCheckouts: value });
+                }
+              }}
             >
               <SelectTrigger
                 size="sm"
-                className="w-full sm:w-48"
-                aria-label={gt("New isolated checkouts")}
+                className="w-full sm:w-56"
+                aria-label={gt("Isolated checkouts")}
               >
                 <SelectValue>
-                  {settings.useWorklerForNewWorkspaces ? (
-                    <T>Workspace (Workler)</T>
+                  {settings.isolatedCheckouts === "worktree" ? (
+                    <T>Only worktrees</T>
+                  ) : settings.isolatedCheckouts === "workspace" ? (
+                    <T>Only workspaces</T>
                   ) : (
-                    <T>Worktree (Git)</T>
+                    <T>Worktrees and workspaces</T>
                   )}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="workler">
-                  <T>Workspace (Workler)</T>
+                <SelectItem hideIndicator value="both">
+                  <T>Worktrees and workspaces</T>
                 </SelectItem>
-                <SelectItem hideIndicator value="git">
-                  <T>Worktree (Git)</T>
+                <SelectItem hideIndicator value="worktree">
+                  <T>Only worktrees</T>
+                </SelectItem>
+                <SelectItem hideIndicator value="workspace">
+                  <T>Only workspaces</T>
                 </SelectItem>
               </SelectPopup>
             </Select>
           }
         />
+        {settings.isolatedCheckouts === "both" ? (
+          <SettingsRow
+            {...setting("workler-workspaces")}
+            description={
+              <T>
+                The one the checkout picker selects, and what agents and scheduled tasks get when
+                they do not name one.
+              </T>
+            }
+            resetAction={
+              settings.useWorklerForNewWorkspaces !== DEFAULT_WORKLER_WORKSPACES_ENABLED ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset default isolated checkout")}
+                  onClick={() =>
+                    updateSettings({
+                      useWorklerForNewWorkspaces: DEFAULT_WORKLER_WORKSPACES_ENABLED,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Select
+                value={settings.useWorklerForNewWorkspaces ? "workler" : "git"}
+                onValueChange={(value) =>
+                  updateSettings({ useWorklerForNewWorkspaces: value === "workler" })
+                }
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-56"
+                  aria-label={gt("Default isolated checkout")}
+                >
+                  <SelectValue>
+                    {settings.useWorklerForNewWorkspaces ? (
+                      <T>Workspace (Workler)</T>
+                    ) : (
+                      <T>Worktree (Git)</T>
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem hideIndicator value="workler">
+                    <T>Workspace (Workler)</T>
+                  </SelectItem>
+                  <SelectItem hideIndicator value="git">
+                    <T>Worktree (Git)</T>
+                  </SelectItem>
+                </SelectPopup>
+              </Select>
+            }
+          />
+        ) : null}
       </SettingsSection>
 
       <SettingsSection id="notifications" title={gt("Notifications")}>

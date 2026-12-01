@@ -9,7 +9,7 @@ export function PreviousWorktreeItemContent({ branch }: { branch: string | null 
       <HistoryIcon className="mt-1 size-3" />
       <span className="flex min-w-0 flex-col">
         <span>
-          <T>Previous worktree</T>
+          <T>Previous checkout</T>
         </span>
         {branch ? (
           <span className="min-w-0 text-xs text-muted-foreground">
