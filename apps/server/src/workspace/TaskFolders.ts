@@ -1053,6 +1053,8 @@ const make = Effect.gen(function* () {
     for (let suffix = 1; ; suffix++) {
       const root = suffix === 1 ? base : `${base}-${suffix}`;
       if (claimedRoots.has(root)) continue;
+      // Reserved before the folder exists, so no other creation can claim it in between.
+      claimedRoots.add(root);
       const claimed = yield* fileSystem.makeDirectory(root).pipe(
         Effect.as(true),
         Effect.catchIf(
@@ -1060,11 +1062,10 @@ const make = Effect.gen(function* () {
           () => Effect.succeed(false),
         ),
         Effect.mapError(allocateFailed),
+        Effect.onError(() => Effect.sync(() => claimedRoots.delete(root))),
       );
-      if (claimed) {
-        claimedRoots.add(root);
-        return root;
-      }
+      if (claimed) return root;
+      claimedRoots.delete(root);
     }
   });
 

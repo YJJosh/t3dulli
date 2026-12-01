@@ -44,16 +44,28 @@ const worklerName = (git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">,
       allowNonZeroExit: true,
     })
     .pipe(
-      Effect.map((result) => {
+      Effect.flatMap((result) => {
         const name = result.stdout.trim();
+        // Exit 1 is an unset key; anything else means the name could not be read.
+        if (result.exitCode !== 0 && result.exitCode !== 1) {
+          return Effect.fail(
+            new GitCommandError({
+              operation: "WorklerGitWorkspaceDriver.worklerName",
+              command: "git config",
+              cwd: clone,
+              detail: result.stderr.trim() || "git config failed",
+            }),
+          );
+        }
         // Also a valid ref component: names made with the Workler CLI can be `a..b` or `x.lock`.
-        return result.exitCode === 0 &&
-          /^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$/.test(name) &&
-          !name.endsWith(".lock")
-          ? name
-          : null;
+        return Effect.succeed(
+          result.exitCode === 0 &&
+            /^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$/.test(name) &&
+            !name.endsWith(".lock")
+            ? name
+            : null,
+        );
       }),
-      Effect.orElseSucceed(() => null),
     );
 
 const MAX_WORKSPACE_NAME_ATTEMPTS = 100;
@@ -223,7 +235,13 @@ export const keepWorklerCloneRefs = Effect.fn("WorklerGitWorkspaceDriver.keepClo
     );
   }
   if (fastForwardIfAllowed.length > 0) yield* fetchFromClone(fastForwardIfAllowed);
-  const name = yield* worklerName(git, input.clone);
+  const name = yield* worklerName(git, input.clone).pipe(
+    Effect.catch((error) =>
+      Effect.fail(
+        kept(`its Workler name couldn't be read, so its checkpoints weren't kept. ${error.detail}`),
+      ),
+    ),
+  );
   if (name !== null) {
     const keptSet = yield* run(input.source, [
       "fetch",
@@ -322,7 +340,9 @@ export const prepareWorklerClone = Effect.fn("WorklerGitWorkspaceDriver.prepareC
 
     // A clone of an existing branch can be a removed workspace coming back, and Git does not
     // clone refs/t3. Without its checkpoints a rewind fails, but the clone still works.
-    const name = input.create.newRefName ? null : yield* worklerName(input.git, input.clone);
+    const name = input.create.newRefName
+      ? null
+      : yield* worklerName(input.git, input.clone).pipe(Effect.orElseSucceed(() => null));
     if (name !== null) {
       yield* input.git
         .execute({
