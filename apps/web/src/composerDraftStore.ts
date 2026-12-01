@@ -1816,7 +1816,8 @@ function createDraftThreadState(
     ...(!projectChanged && existingThread?.worktreeRepositories !== undefined
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
-    ...(!projectChanged && existingThread?.checkoutKind !== undefined
+    // Kept across machines like the workspace mode; a machine that lacks the kind uses its default.
+    ...(existingThread?.checkoutKind !== undefined
       ? { checkoutKind: existingThread.checkoutKind }
       : {}),
     promotedTo: null,
@@ -3130,9 +3131,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 : (options.worktreeRepositories ?? undefined);
             const checkoutKind =
               options.checkoutKind === undefined
-                ? projectChanged
-                  ? undefined
-                  : existing.checkoutKind
+                ? existing.checkoutKind
                 : (options.checkoutKind ?? undefined);
             const nextDraftThread: DraftThreadState = {
               threadId: existing.threadId,
