@@ -11,8 +11,7 @@ import { workerThreadEnvironment } from "../process/workerThreadEnvironment.ts";
 
 type WorklerMethod =
   | "createWorkspace"
-  | "discoverProjects"
-  | "initProject"
+  | "identifyWorkspace"
   | "inspectProject"
   | "listWorkspaces"
   | "removeWorkspace";
@@ -23,8 +22,6 @@ export type WorklerLibrary = Pick<typeof import("workler"), WorklerMethod>;
 export type WorklerWorkspaceErrorCode =
   | import("workler").WorklerErrorCode
   | "LIBRARY_UNAVAILABLE"
-  | "NOT_A_PLAIN_FOLDER"
-  | "NO_REPOSITORIES"
   | "UNEXPECTED";
 
 /** What one Workler library call threw, in a form that survives a worker thread. */
@@ -61,6 +58,15 @@ export interface WorklerCreateWorkspaceInput {
   readonly base?: string | undefined;
   readonly branch?: string | undefined;
   readonly checkout?: string | undefined;
+  /** An absolute folder to clone into instead of the repository's workspaces folder. */
+  readonly target?: string | undefined;
+}
+
+/** The Workler clone at a folder: the repository it came from and its name there. */
+export interface WorklerWorkspaceIdentity {
+  readonly root: string;
+  readonly name: string;
+  readonly path: string;
 }
 
 export interface WorklerWorkspaceSummary {
@@ -99,27 +105,19 @@ export class WorklerWorkspaceService extends Context.Service<
       readonly root: string;
       readonly name: string;
       readonly force?: boolean | undefined;
+      /** The folder a workspace made with `target` must be at. */
+      readonly target?: string | undefined;
     }) => Effect.Effect<{ readonly name: string; readonly path: string }, WorklerWorkspaceError>;
+    /** The clone at exactly `dir`, or null when it is not one. Reads only. */
+    readonly identifyWorkspace: (
+      dir: string,
+    ) => Effect.Effect<WorklerWorkspaceIdentity | null, WorklerWorkspaceError>;
     /** The group at `root`, or null when `root` is a repository or a plain folder. */
     readonly inspectGroup: (
       root: string,
     ) => Effect.Effect<WorklerGroup | null, WorklerWorkspaceError>;
-    /**
-     * Makes the plain folder at `root` a group of the repositories inside it,
-     * as `workler init` does. Returns an existing group unchanged.
-     */
-    readonly initGroup: (root: string) => Effect.Effect<WorklerGroup, WorklerWorkspaceError>;
   }
 >()("t3/vcs/WorklerWorkspaceService") {}
-
-/**
- * Workler's `canWriteConfigPath`: a member path a `.workler` line can hold.
- * Its `init` skips other repositories, and with none left writes a
- * single-repository template instead of a group.
- */
-export function canWriteProjectPath(value: string): boolean {
-  return !/[\r\n\\]/.test(value) && !(value.includes('"') && value.includes("'"));
-}
 
 const UNEXPECTED_DETAIL = "Workler workspace operation failed unexpectedly.";
 
@@ -188,6 +186,7 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
             ...(input.base === undefined ? {} : { base: input.base }),
             ...(input.branch === undefined ? {} : { branch: input.branch }),
             ...(input.checkout === undefined ? {} : { checkout: input.checkout }),
+            ...(input.target === undefined ? {} : { target: input.target }),
             // T3 runs the project's own setup script for new worktrees.
             setup: false,
           },
@@ -208,7 +207,7 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
               call("WorklerWorkspaceService.createWorkspace", input.root, "removeWorkspace", [
                 input.root,
                 input.name,
-                { force: true },
+                { force: true, ...(input.target === undefined ? {} : { target: input.target }) },
               ]).pipe(
                 Effect.matchEffect({
                   onFailure: (cleanup) =>
@@ -254,8 +253,23 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
         call("WorklerWorkspaceService.removeWorkspace", input.root, "removeWorkspace", [
           input.root,
           input.name,
-          input.force === undefined ? {} : { force: input.force },
+          {
+            ...(input.force === undefined ? {} : { force: input.force }),
+            ...(input.target === undefined ? {} : { target: input.target }),
+          },
         ]).pipe(Effect.map((removed) => ({ name: removed.name, path: removed.path }))),
+      ),
+    ),
+    identifyWorkspace: Effect.fn("WorklerWorkspaceService.identifyWorkspace")((dir) =>
+      read(
+        call("WorklerWorkspaceService.identifyWorkspace", dir, "identifyWorkspace", [dir]).pipe(
+          // The worker sends a missing identity as null.
+          Effect.map((identity) =>
+            identity == null
+              ? null
+              : { root: identity.root, name: identity.name, path: identity.path },
+          ),
+        ),
       ),
     ),
     inspectGroup: Effect.fn("WorklerWorkspaceService.inspectGroup")((root) =>
@@ -265,31 +279,6 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
         ),
       ),
     ),
-    initGroup: Effect.fn("WorklerWorkspaceService.initGroup")(function* (root) {
-      const operation = "WorklerWorkspaceService.initGroup";
-      const refuse = (code: WorklerWorkspaceErrorCode, detail: string) =>
-        new WorklerWorkspaceError({ operation, root, code, detail });
-      const info = yield* read(call(operation, root, "inspectProject", [root]));
-      if (info.isGroup) return { projects: info.projects };
-      if (!info.exists) return yield* refuse("ROOT_NOT_FOUND", `${root} does not exist.`);
-      // `init` writes Workler's single-repository template when it finds
-      // nothing to group, so only a plain folder holding repositories gets here.
-      if (info.gitRepo) {
-        return yield* refuse("NOT_A_PLAIN_FOLDER", `${root} is a Git repository.`);
-      }
-      if (info.configFileExists) {
-        return yield* refuse(
-          "NOT_A_PLAIN_FOLDER",
-          info.configError ?? `${root} already has a .workler file that lists no repositories.`,
-        );
-      }
-      const found = yield* read(call(operation, root, "discoverProjects", [root]));
-      if (!found.some(canWriteProjectPath)) {
-        return yield* refuse("NO_REPOSITORIES", `No Git repositories were found in ${root}.`);
-      }
-      const result = yield* write(call(operation, root, "initProject", [root]));
-      return { projects: result.projects };
-    }),
   });
 };
 

@@ -12,7 +12,6 @@ import {
   resolveFeatureBranchUnavailableReason,
   resolveLiveThreadBranchUpdate,
   resolveQuickAction,
-  summarizeRepositories,
   getMenuActionDisabledReason,
 } from "./GitActionsControl.logic";
 
@@ -127,6 +126,22 @@ describe("when: on default ref without open PR", () => {
       label: "Commit & push",
       disabled: false,
     });
+  });
+
+  it("resolveQuickAction pushes without committing when the tree is clean and ahead", () => {
+    const withUpstream = resolveQuickAction(
+      status({ refName: "main", aheadCount: 1 }),
+      false,
+      true,
+    );
+    assert.deepInclude(withUpstream, { kind: "run_action", action: "push", label: "Push" });
+
+    const withoutUpstream = resolveQuickAction(
+      status({ refName: "main", aheadCount: 1, hasUpstream: false }),
+      false,
+      true,
+    );
+    assert.deepInclude(withoutUpstream, { kind: "run_action", action: "push", label: "Push" });
   });
 
   it("offers a feature branch only to actions that commit the changes", () => {
@@ -400,21 +415,6 @@ describe("resolveChangesTotals", () => {
         }),
       ),
       { insertions: 2, deletions: 0 },
-    );
-  });
-});
-
-// REVIEW: the multi-repo hint and toast are the only place member names are
-// spelled out, and the boundary counts are easy to break by hand.
-describe("summarizeRepositories", () => {
-  it("names every repository up to one past the shown count, then counts the rest", () => {
-    assert.equal(summarizeRepositories([]), "");
-    assert.equal(summarizeRepositories(["api"]), "api");
-    assert.equal(summarizeRepositories(["api", "web"]), "api and web");
-    assert.equal(summarizeRepositories(["api", "web", "docs", "cli"]), "api, web, docs and cli");
-    assert.equal(
-      summarizeRepositories(["api", "web", "docs", "cli", "e2e"]),
-      "api, web, docs and 2 more",
     );
   });
 });

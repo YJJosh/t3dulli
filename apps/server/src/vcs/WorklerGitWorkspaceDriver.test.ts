@@ -118,7 +118,7 @@ function makeWorkler(
 ): WorklerWorkspaceService.WorklerWorkspaceService["Service"] {
   return {
     inspectGroup: () => Effect.succeed(null),
-    initGroup: () => Effect.succeed({ projects: [] }),
+    identifyWorkspace: () => Effect.succeed(null),
     listWorkspaces: () => {
       calls.push("workler.list");
       return Effect.succeed([]);
@@ -338,7 +338,9 @@ describe("WorklerGitWorkspaceDriver creation", () => {
       .pipe(
         Effect.flip,
         Effect.tap((error) =>
-          Effect.sync(() => assert.include(error.detail, "outside the repository's .worktrees")),
+          Effect.sync(() =>
+            assert.include(error.detail, "outside the repository's workspaces folder"),
+          ),
         ),
       );
   });

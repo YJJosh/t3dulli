@@ -27,7 +27,6 @@ const DEFAULT_FAILURE_TTL = Duration.seconds(5);
 interface ProjectSources {
   readonly repositoryIdentity: RepositoryIdentity | null;
   readonly multiRepo?: ProjectMultiRepo | null;
-  readonly nestedRepositories?: ReadonlyArray<string>;
 }
 
 export interface ProjectEnrichment extends ProjectSources {
@@ -109,12 +108,7 @@ export const make = Effect.fn("ProjectEnrichmentService.make")(function* (
   const lookupsInFlight = new Map<string, object>();
   const rememberRepositoryIdentity = (workspaceRoot: string, sources: ProjectSources) => {
     lastRepositoryIdentities.delete(workspaceRoot);
-    if (
-      sources.repositoryIdentity === null &&
-      sources.multiRepo == null &&
-      !sources.nestedRepositories?.length
-    )
-      return;
+    if (sources.repositoryIdentity === null && sources.multiRepo == null) return;
     if (lastRepositoryIdentities.size >= cacheCapacity) {
       const oldestRoot = lastRepositoryIdentities.keys().next().value;
       if (oldestRoot !== undefined) lastRepositoryIdentities.delete(oldestRoot);
@@ -130,18 +124,13 @@ export const make = Effect.fn("ProjectEnrichmentService.make")(function* (
         const isCurrent = () => lookupsInFlight.get(workspaceRoot) === lookup;
         return Effect.exit(
           Effect.gen(function* (): Effect.fn.Return<ProjectSources> {
-            const folder = Option.isSome(multiRepoResolver)
+            const multiRepo = Option.isSome(multiRepoResolver)
               ? yield* multiRepoResolver.value.resolve(workspaceRoot)
-              : null;
-            const repositoryIdentity = folder?.multiRepo
+              : undefined;
+            const repositoryIdentity = multiRepo
               ? null
               : yield* repositoryIdentityResolver.resolve(workspaceRoot);
-            return {
-              repositoryIdentity,
-              ...(folder
-                ? { multiRepo: folder.multiRepo, nestedRepositories: folder.nestedRepositories }
-                : {}),
-            };
+            return { repositoryIdentity, ...(multiRepo === undefined ? {} : { multiRepo }) };
           }),
         ).pipe(
           Effect.tap((result) =>

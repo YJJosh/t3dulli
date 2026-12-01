@@ -184,6 +184,7 @@ function guestEvent(event: OrchestrationV2DomainEvent): OrchestrationV2DomainEve
     case "provider-turn.updated":
       return { ...event, payload: guestProviderTurn(event.payload) };
     case "run.background-work-cancelled":
+    case "run.output-submitted":
     case "node.updated":
     case "provider-session.detached":
     case "runtime-request.updated":

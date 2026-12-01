@@ -303,10 +303,12 @@ const make = Effect.gen(function* () {
 
   const probeEndpoint = Effect.fn("ConnectReachability.probeEndpoint")(
     function* (hostname: string) {
-      const response = yield* httpClient
-        // The guest page, the one page T3 Connect serves in T3 Dulli (see connectGuestOnly.ts).
-        .get(`https://${hostname}${GUEST_PAGE_PATH}`, { acceptJson: true })
-        .pipe(Effect.timeoutOption(ENDPOINT_REQUEST_TIMEOUT));
+      const response = yield* (
+        httpClient
+          // The guest page, the one page T3 Connect serves in T3 Dulli (see connectGuestOnly.ts).
+          .get(`https://${hostname}${GUEST_PAGE_PATH}`, { acceptJson: true })
+          .pipe(Effect.timeoutOption(ENDPOINT_REQUEST_TIMEOUT))
+      );
       if (Option.isNone(response)) return { kind: "timeout" } satisfies EndpointProbe;
       const { status } = response.value;
       if (status !== 530) return { kind: "status", status } satisfies EndpointProbe;

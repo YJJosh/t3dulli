@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Struct from "effect/Struct";
 import { ProjectMultiRepo, RepositoryIdentity, ThreadEnvMode } from "./environment.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import {
@@ -45,6 +46,32 @@ export const ProjectScript = Schema.Struct({
   autoOpenPreview: Schema.optional(Schema.Boolean),
 });
 export type ProjectScript = typeof ProjectScript.Type;
+
+export const PROJECT_TRACKED_FOLDERS_MAX = 128;
+
+/**
+ * A folder the project works in besides its home folder. Paths are absolute and only mean
+ * something on the project's own environment. Git folders get their own history and review.
+ */
+export const ProjectTrackedFolder = Schema.Struct({
+  path: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  /**
+   * The server found this repository inside the project folder and keeps the entry in step with
+   * the disk. Absent on a folder someone added.
+   */
+  discovered: Schema.optional(Schema.Boolean),
+});
+export type ProjectTrackedFolder = typeof ProjectTrackedFolder.Type;
+
+/** The folders a caller adds to a project. Which repositories sit inside it is the server's to say. */
+export const ProjectAddedFolders = Schema.Array(
+  ProjectTrackedFolder.mapFields(Struct.omit(["discovered"])),
+).check(Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX));
+
+export const ProjectTrackedFolders = Schema.Array(ProjectTrackedFolder).check(
+  Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX),
+);
 
 export const ProjectIconColor = Schema.Literals([
   "gray",
@@ -157,7 +184,6 @@ export const Project = Schema.Struct({
   workspaceRoot: TrimmedNonEmptyString,
   repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
   multiRepo: Schema.optional(Schema.NullOr(ProjectMultiRepo)),
-  nestedRepositories: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   faviconPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   projectIcon: Schema.optional(Schema.NullOr(ReceivedProjectIcon)),
   defaultModelSelection: Schema.NullOr(ModelSelection),
@@ -165,6 +191,8 @@ export const Project = Schema.Struct({
   // Opt-in because background sync performs network I/O and may move the checkout.
   autoPull: Schema.optional(Schema.Boolean),
   scripts: Schema.Array(ProjectScript),
+  // Absent from older servers; that means a single-folder project.
+  trackedFolders: Schema.optional(ProjectTrackedFolders),
   pinnedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   archivedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   createdAt: IsoDateTime,
@@ -185,6 +213,7 @@ export const ProjectCreatePayload = Schema.Struct({
   createWorkspaceRootIfMissing: Schema.optional(Schema.Boolean),
   defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
   scripts: Schema.optional(Schema.Array(ProjectScript)),
+  trackedFolders: Schema.optional(ProjectAddedFolders),
 });
 export type ProjectCreatePayload = typeof ProjectCreatePayload.Type;
 
@@ -197,6 +226,11 @@ export const ProjectUpdatePayload = Schema.Struct({
   faviconPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),
   scripts: Schema.optional(Schema.Array(ProjectScript)),
+  trackedFolders: Schema.optional(
+    ProjectAddedFolders.annotate({
+      description: "Extra folders by absolute path. Replaces the whole list.",
+    }),
+  ),
   pinned: Schema.optional(Schema.Boolean),
   archived: Schema.optional(
     Schema.Boolean.annotate({
@@ -218,6 +252,9 @@ export const ProjectMutation = Schema.Union([
     commandId: CommandId,
     projectId: ProjectId,
     ...ProjectUpdatePayload.fields,
+    // Applied to the list as the server has it, so two clients' edits do not undo each other.
+    trackFolders: Schema.optional(ProjectAddedFolders),
+    untrackFolders: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   }),
   Schema.Struct({
     type: Schema.Literal("project.delete"),
@@ -555,18 +592,6 @@ export const ProjectCreateFromThreadResult = Schema.Struct({
 });
 export type ProjectCreateFromThreadResult = typeof ProjectCreateFromThreadResult.Type;
 
-/** Makes a plain project folder a multi-repo project of the repositories inside it. */
-export const ProjectMakeMultiRepoInput = Schema.Struct({
-  projectId: ProjectId,
-});
-export type ProjectMakeMultiRepoInput = typeof ProjectMakeMultiRepoInput.Type;
-
-export const ProjectMakeMultiRepoResult = Schema.Struct({
-  /** The repositories the project now groups, as written to its `.workler`. */
-  members: Schema.Array(TrimmedNonEmptyString),
-});
-export type ProjectMakeMultiRepoResult = typeof ProjectMakeMultiRepoResult.Type;
-
 /** Looks at a folder picked for a new multi-repo project, without writing anything. */
 export const ProjectInspectMultiRepoFolderInput = Schema.Struct({
   path: TrimmedNonEmptyString,
@@ -575,14 +600,12 @@ export type ProjectInspectMultiRepoFolderInput = typeof ProjectInspectMultiRepoF
 
 /**
  * `missing` and `empty` folders can have repositories cloned into them,
- * `repositories` holds repositories it can group, `group` already is a
- * multi-repo project, and `unavailable` is none of these (see `reason`).
+ * `repositories` already holds repositories, and `unavailable` is neither (see `reason`).
  */
 export const ProjectMultiRepoFolderKind = Schema.Literals([
   "missing",
   "empty",
   "repositories",
-  "group",
   "unavailable",
 ]);
 export type ProjectMultiRepoFolderKind = typeof ProjectMultiRepoFolderKind.Type;
@@ -591,7 +614,7 @@ export const ProjectInspectMultiRepoFolderResult = Schema.Struct({
   /** The folder as an absolute path. */
   path: TrimmedNonEmptyString,
   kind: ProjectMultiRepoFolderKind,
-  /** The repositories the folder holds or already groups. */
+  /** The repositories the folder holds. */
   repositories: Schema.Array(TrimmedNonEmptyString),
   reason: Schema.optionalKey(TrimmedNonEmptyString),
 });

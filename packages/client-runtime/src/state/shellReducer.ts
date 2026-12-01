@@ -15,9 +15,6 @@ const sameRepositoryIdentity = Schema.toEquivalence(
   Schema.UndefinedOr(Schema.NullOr(RepositoryIdentity)),
 );
 const sameMultiRepo = Schema.toEquivalence(Schema.UndefinedOr(Schema.NullOr(ProjectMultiRepo)));
-const sameNestedRepositories = Schema.toEquivalence(
-  Schema.UndefinedOr(Schema.Array(Schema.String)),
-);
 const sameLinks = Schema.toEquivalence(Schema.UndefinedOr(Schema.Array(ThreadPullRequestLink)));
 
 export function sameThreadPullRequests(
@@ -109,15 +106,11 @@ export function mergeShellSnapshotProjects(
           ...project,
           repositoryIdentity: candidate.repositoryIdentity,
           ...(candidate.multiRepo !== undefined ? { multiRepo: candidate.multiRepo } : {}),
-          ...(candidate.nestedRepositories !== undefined
-            ? { nestedRepositories: candidate.nestedRepositories }
-            : {}),
         };
         // Refreshes re-resolve every root; an unchanged project keeps its object so
         // subscribers (each pull request row, the sidebar) skip re-rendering.
         return sameRepositoryIdentity(project.repositoryIdentity, resolved.repositoryIdentity) &&
-          sameMultiRepo(project.multiRepo, resolved.multiRepo) &&
-          sameNestedRepositories(project.nestedRepositories, resolved.nestedRepositories)
+          sameMultiRepo(project.multiRepo, resolved.multiRepo)
           ? project
           : resolved;
       }

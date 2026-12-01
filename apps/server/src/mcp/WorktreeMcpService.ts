@@ -1,6 +1,7 @@
 import {
   CommandId,
   type GitCommandError,
+  type TaskFolderError,
   MessageId,
   type ProjectId,
   WorktreeMcpFailure,
@@ -22,13 +23,13 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
 
-import * as MultiRepoWorkspaces from "../vcs/MultiRepoWorkspaces.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
+import * as TaskFolders from "../workspace/TaskFolders.ts";
 import type { McpInvocationScope, McpThreadInvocationScope } from "./McpInvocationContext.ts";
 
 export class WorktreeMcpService extends Context.Service<
@@ -74,9 +75,11 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
-  const multiRepo = yield* Effect.serviceOption(MultiRepoWorkspaces.MultiRepoWorkspaces);
   const setupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
+  const taskFolders = yield* TaskFolders.TaskFolders;
+  // The administrator's limit, fixed for the server's life as it is where turns start.
+  const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
 
   // Serialize handoffs per thread to avoid creating two worktrees and orphaning one.
   const handoffThreadsInFlight = new Set<string>();
@@ -178,21 +181,37 @@ const make = Effect.gen(function* () {
 
     const project = yield* loadProject(scope, projection.thread.projectId);
     const projectCwd = project.workspaceRoot;
-    const members = Option.isSome(multiRepo) ? yield* multiRepo.value.members(projectCwd) : null;
+    // The agent asks, so its thread's modes decide what of the project's own code runs for it:
+    // as they are when each piece is about to run, since the fetch in between can take a while.
+    const projectCommandsNow = loadThread(scope).pipe(
+      Effect.map(({ thread }) =>
+        TaskFolders.projectCommandsForAgent(thread.linkOrigin, thread, maxRuntimeMode),
+      ),
+      // A thread that cannot be read might be below Full access.
+      Effect.orElseSucceed((): TaskFolders.ProjectCommands => "agent-below-full-access"),
+    );
 
+    // A project that tracks repositories moves into a task folder: its own folder, which need
+    // not be a repository, and a worktree of each tracked one.
+    const taskPlan = yield* taskFolders
+      .plan({ projectId: project.id })
+      .pipe(asOperationFailed("Unable to read the project's repositories"));
+    const projectIsRepository = taskPlan === null || taskPlan.projectIsRepository;
     const localStatus = yield* gitWorkflow
       .localStatus({ cwd: projectCwd })
       .pipe(asOperationFailed("Unable to read git status"));
-    if (!localStatus.isRepo && members === null) {
+    if (projectIsRepository && !localStatus.isRepo) {
       return yield* failure(
         "invalid_request",
         `Project workspace '${projectCwd}' is not a git repository.`,
       );
     }
 
-    const localBranchNames = yield* gitWorkflow
-      .listLocalBranchNames(projectCwd)
-      .pipe(asOperationFailed("Unable to list branches"));
+    const localBranchNames = projectIsRepository
+      ? yield* gitWorkflow
+          .listLocalBranchNames(projectCwd)
+          .pipe(asOperationFailed("Unable to list branches"))
+      : [];
     if (localBranchNames.includes(input.branch)) {
       const existingRef = yield* gitWorkflow
         .listRefs({ cwd: projectCwd, query: input.branch, refKind: "local" })
@@ -213,10 +232,11 @@ const make = Effect.gen(function* () {
       );
     }
 
-    // A group's members share no ref, so `baseRef` is ignored there: each member starts
-    // at its checked-out commit, or with `startFromOrigin` at its remote default branch.
-    let baseRef = members !== null ? "HEAD" : input.baseRef;
-    if (baseRef === undefined) {
+    let baseRef = input.baseRef;
+    if (baseRef === undefined && !projectIsRepository) {
+      // Each repository starts from its own default branch.
+      baseRef = "HEAD";
+    } else if (baseRef === undefined) {
       if (localStatus.refName === null) {
         return yield* failure(
           "invalid_request",
@@ -232,21 +252,7 @@ const make = Effect.gen(function* () {
     let worktreeBaseRef = baseRef;
     let baseRefName = baseRef;
     let startedFromOrigin = false;
-    const memberBaseCommits =
-      members !== null && Option.isSome(multiRepo) && !startFromOrigin
-        ? yield* multiRepo.value
-            .checkoutMemberCommits({ root: projectCwd, checkout: projectCwd })
-            .pipe(asOperationFailed("Unable to read the members' checked-out commits"))
-        : undefined;
-    if (startFromOrigin && members !== null && Option.isSome(multiRepo)) {
-      const failed = yield* multiRepo.value.fetchMembers(projectCwd, members);
-      if (failed.length > 0)
-        yield* Effect.logWarning("Some multi-repo members could not fetch origin", {
-          members: failed,
-        });
-      startedFromOrigin = true;
-    }
-    if (startFromOrigin && members === null) {
+    if (startFromOrigin && projectIsRepository) {
       const resolvedRemoteBase = yield* gitWorkflow
         .fetchWorktreeBaseCommit({ cwd: projectCwd, refName: baseRef })
         .pipe(asOperationFailed(`Unable to fetch the remote base of '${baseRef}'`));
@@ -262,46 +268,51 @@ const make = Effect.gen(function* () {
     // Mask interruption after worktree creation through setup; binding can detach and interrupt the caller.
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
-        const removeWorktree = (path: string, branch: string) =>
-          Effect.suspend(() =>
-            gitWorkflow.removeWorktree({ cwd: projectCwd, path, force: true }),
-          ).pipe(
-            Effect.andThen(
-              Effect.suspend(() =>
-                gitWorkflow.deleteLocalBranch({ cwd: projectCwd, refName: branch, force: true }),
-              ),
-            ),
-            Effect.ignoreCause({ log: true }),
-          );
-        // A group workspace can fail after its clones exist, e.g. on a clash with a Workler rule.
-        let claimedPath: string | null = null;
         const worktree = yield* restore(
-          gitWorkflow
-            .createWorktree(
+          Effect.suspend(
+            (): Effect.Effect<
               {
-                cwd: projectCwd,
-                refName: worktreeBaseRef,
-                newRefName: input.branch,
-                baseRefName,
-                path: null,
+                readonly path: string;
+                readonly refName: string;
+                readonly taskFolder: string | null;
               },
-              {
-                progress: {
-                  onWorktreeClaimed: (path) =>
-                    Effect.sync(() => {
-                      claimedPath = path;
-                    }),
-                },
-                ...(memberBaseCommits === undefined ? {} : { memberBaseCommits }),
-              },
-            )
-            .pipe(asOperationFailed("Unable to create the worktree")),
-        ).pipe(
-          Effect.onError(() =>
-            claimedPath === null ? Effect.void : removeWorktree(claimedPath, input.branch),
-          ),
+              GitCommandError | TaskFolderError
+            > =>
+              taskPlan === null
+                ? gitWorkflow
+                    .createWorktree({
+                      cwd: projectCwd,
+                      refName: worktreeBaseRef,
+                      newRefName: input.branch,
+                      baseRefName,
+                      path: null,
+                    })
+                    .pipe(Effect.map((created) => ({ ...created.worktree, taskFolder: null })))
+                : taskFolders
+                    .create({
+                      plan: taskPlan,
+                      branch: input.branch,
+                      projectStart: { refName: worktreeBaseRef, baseRefName },
+                      baseBranch: input.baseRef,
+                      startFromOrigin,
+                      projectCommands: projectCommandsNow,
+                    })
+                    .pipe(
+                      Effect.map((created) => {
+                        // A layout command is handed the branch name, not the fetched commit.
+                        startedFromOrigin =
+                          !created.laidOutByProject &&
+                          (startedFromOrigin || created.repositoriesStartedFromOrigin);
+                        return {
+                          path: created.taskFolder.projectPath,
+                          refName: created.branch,
+                          taskFolder: created.taskFolder.root,
+                        };
+                      }),
+                    ),
+          ).pipe(asOperationFailed("Unable to create the worktree")),
         );
-        const worktreePath = worktree.worktree.path;
+        const worktreePath = worktree.path;
 
         const reportFailed = (logMessage: string) =>
           Effect.catchCause((cause: Cause.Cause<unknown>) => {
@@ -313,7 +324,31 @@ const make = Effect.gen(function* () {
             }).pipe(Effect.as({ status: "failed", detail } as const));
           });
 
-        const removeCreatedWorktree = removeWorktree(worktreePath, worktree.worktree.refName);
+        const createdTaskFolder = worktree.taskFolder;
+        const removeCreatedWorktree = Effect.suspend(
+          (): Effect.Effect<unknown, GitCommandError | TaskFolderError> =>
+            createdTaskFolder === null
+              ? gitWorkflow
+                  .removeWorktree({ cwd: projectCwd, path: worktreePath, force: true })
+                  .pipe(
+                    Effect.andThen(
+                      Effect.suspend(() =>
+                        gitWorkflow.deleteLocalBranch({
+                          cwd: projectCwd,
+                          refName: worktree.refName,
+                          force: true,
+                        }),
+                      ),
+                    ),
+                  )
+              : taskFolders.remove({
+                  root: createdTaskFolder,
+                  force: true,
+                  forget: true,
+                  projectCommands: projectCommandsNow,
+                  deleteBranch: worktree.refName,
+                }),
+        ).pipe(Effect.ignoreCause({ log: true }));
 
         const recheckAndBind = Effect.gen(function* () {
           // A concurrent UI binding may have landed during git work; do not orphan a second worktree.
@@ -332,7 +367,7 @@ const make = Effect.gen(function* () {
               type: "thread.metadata.update",
               commandId: ids.commandId,
               threadId: scope.thread.threadId,
-              branch: worktree.worktree.refName,
+              branch: worktree.refName,
               worktreePath,
               expectedWorktreePath: null,
               // Binding detaches the session and ends the caller; a later send could lose the race.
@@ -382,7 +417,11 @@ const make = Effect.gen(function* () {
           .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach);
 
         let setupScript: WorktreeMcpSetupScriptStatus = { status: "skipped" };
-        if (input.runSetupScript ?? true) {
+        // The saved setup script is the project's code too: below Full access it waits for a person.
+        const setupWaitsForFullAccess =
+          (input.runSetupScript ?? true) &&
+          (yield* projectCommandsNow) === "agent-below-full-access";
+        if ((input.runSetupScript ?? true) && !setupWaitsForFullAccess) {
           setupScript = yield* setupScriptRunner
             .runForThread({
               threadId: scope.thread.threadId,
@@ -413,15 +452,20 @@ const make = Effect.gen(function* () {
 
         const result: WorktreeMcpHandoffResult = {
           worktreePath,
-          branch: worktree.worktree.refName,
+          branch: worktree.refName,
           baseRef,
           startedFromOrigin,
           setupScript,
           continuation,
-          note:
+          note: `${
             continuation.status === "scheduled"
               ? "Handoff recorded. Changing the workspace detaches this provider session, so the current turn ends shortly after this call; the queued continuation prompt then starts the next turn inside the worktree with the conversation preserved. The worktree is not removed automatically when the thread is deleted."
-              : "Handoff recorded. Changing the workspace detaches this provider session, so the current turn ends shortly after this call; the conversation continues inside the worktree when the thread receives its next message. Pass continuationPrompt to resume automatically. The worktree is not removed automatically when the thread is deleted.",
+              : "Handoff recorded. Changing the workspace detaches this provider session, so the current turn ends shortly after this call; the conversation continues inside the worktree when the thread receives its next message. Pass continuationPrompt to resume automatically. The worktree is not removed automatically when the thread is deleted."
+          }${
+            setupWaitsForFullAccess
+              ? " Project setup scripts do not run for a handoff from a thread below Full access."
+              : ""
+          }`,
         };
         return result;
       }),
@@ -499,4 +543,5 @@ export const layer: Layer.Layer<
   | GitWorkflowService.GitWorkflowService
   | ProjectSetupScriptRunner.ProjectSetupScriptRunner
   | VcsStatusBroadcaster.VcsStatusBroadcaster
+  | TaskFolders.TaskFolders
 > = Layer.effect(WorktreeMcpService, make);

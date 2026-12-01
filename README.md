@@ -1,13 +1,13 @@
 # T3 Dulli
 
-T3 Dulli is the community fork of [T3 Code](https://github.com/pingdotgg/t3code), rebuilt on **stable v0.1.11**. It is an open-source desktop, web, and mobile control surface for coding agents, using your existing provider subscriptions.
+T3 Dulli is the community fork of [T3 Code](https://github.com/pingdotgg/t3code), rebuilt on **stable v0.1.13**. It is an open-source desktop, web, and mobile control surface for coding agents, using your existing provider subscriptions.
 
 The fork keeps upstream's native providers, subagents, schedules, and usage features. It is built around Claude, Muse, and Codex through T3's own integrations. T3 itself is the harness.
 
 ## What this fork adds
 
 - **Workler workspaces.** New threads get an isolated [Workler](docs/user/source-control.md#workler-workspaces) clone instead of a plain git worktree by default, with safe cleanup and recovery.
-- **Multi-repo projects.** Several repositories as [one project](docs/user/source-control.md#multi-repository-projects) on web and mobile, including setting the group up on another connected machine. New workspaces clone every member onto the same branch.
+- **Multi-repo setup.** Clone a [multi-repo project](docs/user/source-control.md#multi-repository-projects) from Git URLs, or set one up on another connected machine, on web and mobile.
 - **Profiles.** Reusable [prompt parts, skills, MCP servers, and per-provider settings](docs/user/profiles.md) kept in a plain folder, picked beside the composer, and synced to every connected environment. Threads an agent starts keep their parent thread's profile.
 - **Terminals shared with agents.** Agents can [open and use terminals in their thread](docs/user/terminal.md#sharing-terminals-with-agents); you and the agent take turns controlling them, and busy or finished terminals group above the composer.
 - **1Password agent vaults.** Agents can [run commands with secrets from shared vaults](docs/user/secrets.md#share-a-vault-with-agents), with one read-only service account per vault. Access is per vault, either allowed or not, with no approval prompts, and secret values are masked in output.
@@ -16,7 +16,7 @@ The fork keeps upstream's native providers, subagents, schedules, and usage feat
 
 ## Install
 
-Download desktop installers and the Android APK from [T3 Dulli releases](https://github.com/YJJosh/t3dulli/releases). Fork releases use versions such as `0.1.11-dulli.1` and are marked as prereleases on GitHub.
+Download desktop installers and the Android APK from [T3 Dulli releases](https://github.com/YJJosh/t3dulli/releases). Fork releases use versions such as `0.1.13-dulli.1` and are marked as prereleases on GitHub.
 
 For the CLI:
 
@@ -35,7 +35,7 @@ Install and authenticate your provider on the machine hosting T3 Dulli. Remote c
 
 ## Development
 
-See [fork development](docs/fork-development.md) for identity, native builds, signing, releases, Portler, and fork migrations. [AGENTS.md](AGENTS.md) contains contributor conventions; the [upstream development guide](docs/operations/development.md) covers the toolchain.
+See [fork development](docs/fork-development.md) for identity, native builds, signing, releases, Portler, and fork migrations. [AGENTS.md](AGENTS.md) contains contributor conventions; the [upstream development guide](docs/operations/00_development.md) covers the toolchain.
 
 ```sh
 vp i
@@ -48,4 +48,4 @@ Fork database migrations go in `apps/server/src/persistence/Migrations/dulli/` a
 
 ## Upstream and license
 
-T3 Dulli is an independent community build, not an official T3 Tools release. Thanks to the upstream T3 Code maintainers and contributors. The project remains [MIT-licensed](LICENSE); bundled third-party notices ship with the applications.
+T3 Dulli is an unofficial community build. It is not affiliated with or endorsed by T3 Tools, Inc.; see upstream's [trademark policy](TRADEMARK.md). Thanks to the upstream T3 Code maintainers and contributors. The project remains [MIT-licensed](LICENSE); bundled third-party notices ship with the applications.

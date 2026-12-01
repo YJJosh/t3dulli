@@ -467,19 +467,24 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {props.page === "worktrees" ? (
               <>
                 {!projectSelected ? (
-                  <SettingsSection title={gt("Fork features")}>
-                    <SettingsSwitchRow
-                      icon="folder"
-                      label={gt("Create new workspaces with Workler")}
-                      subtitle={managedSubtitle(
+                  <SettingsSection title={gt("New isolated checkouts")}>
+                    <SettingsChoiceRow
+                      label={gt("Workspace (Workler)")}
+                      description={managedSubtitle(
                         "useWorklerForNewWorkspaces",
-                        gt(
-                          "Use independent clones with repository copy/link rules. Turn off to use Git worktrees.",
-                        ),
+                        gt("An independent clone with the repository's copy/link rules."),
                       )}
-                      value={uniform("useWorklerForNewWorkspaces")}
+                      selected={uniform("useWorklerForNewWorkspaces") === true}
                       disabled={disabledFor("useWorklerForNewWorkspaces")}
-                      onValueChange={(value) => write({ useWorklerForNewWorkspaces: value })}
+                      onPress={() => write({ useWorklerForNewWorkspaces: true })}
+                    />
+                    <SettingsChoiceRow
+                      label={gt("Worktree (Git)")}
+                      description={gt("A Git worktree of the project.")}
+                      selected={uniform("useWorklerForNewWorkspaces") === false}
+                      separated
+                      disabled={disabledFor("useWorklerForNewWorkspaces")}
+                      onPress={() => write({ useWorklerForNewWorkspaces: false })}
                     />
                   </SettingsSection>
                 ) : null}

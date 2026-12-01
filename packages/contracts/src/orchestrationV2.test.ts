@@ -6,6 +6,7 @@ import {
   EnvironmentId,
   NodeId,
   RunAttemptId,
+  RunId,
   ScheduledTaskId,
   ThreadId,
   TrimmedNonEmptyString,
@@ -13,6 +14,7 @@ import {
 import {
   latestProviderTurnForAttempt,
   OrchestrationV2CheckpointFileSummary,
+  repositoryRewindCheckpoint,
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderThreadJson,
@@ -23,8 +25,6 @@ import {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
-  OrchestrationV2Command,
-  OrchestrationV2WorkspacePreparation,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
 
@@ -648,45 +648,6 @@ describe("background work kinds from older or newer servers", () => {
   });
 });
 
-describe("OrchestrationV2WorkspacePreparation memberBaseCommits", () => {
-  const decode = Schema.decodeUnknownSync(OrchestrationV2WorkspacePreparation);
-  const decodeCommand = Schema.decodeUnknownSync(OrchestrationV2Command);
-  const strategy = { type: "worktree", baseRef: "HEAD", startFromOrigin: false } as const;
-
-  it("round-trips full SHAs and rejects ref-like or option-like values", () => {
-    const memberBaseCommits = { api: "a".repeat(40), web: "0123456789abcdef".repeat(4) };
-    expect(decode({ ...strategy, memberBaseCommits })).toEqual({ ...strategy, memberBaseCommits });
-    for (const value of ["main", "HEAD", "a".repeat(7), "--upload-pack=touch pwn"]) {
-      expect(() => decode({ ...strategy, memberBaseCommits: { api: value } })).toThrow();
-    }
-  });
-
-  it("keeps memberBaseCommits on a thread.create initial message through command decode", () => {
-    const memberBaseCommits = { api: "a".repeat(40) };
-    const command = {
-      type: "thread.create",
-      commandId: "command-1",
-      threadId: "thread-1",
-      projectId: "project-1",
-      title: "Launch",
-      modelSelection: { instanceId: "instance-1", model: "model-1" },
-      runtimeMode: "full-access",
-      interactionMode: "default",
-      branch: null,
-      worktreePath: null,
-      createdBy: "user",
-      creationSource: "web",
-      initialMessage: {
-        messageId: "message-1",
-        text: "hello",
-        attachments: [],
-        workspaceStrategy: { ...strategy, memberBaseCommits },
-      },
-    };
-    expect(decodeCommand(command)).toEqual(command);
-  });
-});
-
 describe("latestProviderTurnForAttempt", () => {
   it("returns the attempt's highest-ordinal turn, as a Codex goal run spans several", () => {
     const turns = [
@@ -697,6 +658,45 @@ describe("latestProviderTurnForAttempt", () => {
     ];
     expect(latestProviderTurnForAttempt(turns, RunAttemptId.make("goal-attempt"))?.id).toBe("last");
     expect(latestProviderTurnForAttempt(turns, null)).toBeUndefined();
+  });
+});
+
+describe("repositoryRewindCheckpoint", () => {
+  const run = RunId.make("run");
+  // Runs 2 and 6 changed the repository; a rewind to run 3 already discarded what run 5 recorded.
+  // Run 11's snapshot failed, run 12 left the repository alone, run 13 changed it.
+  const checkpoints = [
+    { ordinalWithinScope: 1, runId: null, status: "ready" },
+    { ordinalWithinScope: 2, runId: run, status: "ready" },
+    { ordinalWithinScope: 4, runId: null, status: "stale" },
+    { ordinalWithinScope: 5, runId: run, status: "stale" },
+    { ordinalWithinScope: 5, runId: null, status: "ready" },
+    { ordinalWithinScope: 6, runId: run, status: "ready" },
+    { ordinalWithinScope: 8, runId: null, status: "missing" },
+    { ordinalWithinScope: 9, runId: run, status: "ready" },
+    { ordinalWithinScope: 10, runId: null, status: "missing" },
+    { ordinalWithinScope: 11, runId: run, status: "error" },
+    { ordinalWithinScope: 12, runId: null, status: "ready" },
+    { ordinalWithinScope: 13, runId: run, status: "ready" },
+  ] as const;
+
+  it.each([
+    { target: 0, restores: 1, why: "the baseline before the first change" },
+    { target: 2, restores: 2, why: "the target run's own checkpoint" },
+    { target: 3, restores: 5, why: "the baseline before the next change, past stale records" },
+    { target: 6, restores: 6, why: "the target run's own checkpoint" },
+    { target: 7, restores: null, why: "nothing: the state before run 9 was never snapshotted" },
+    { target: 10, restores: null, why: "nothing: run 11's failed snapshot hides what it changed" },
+    {
+      target: 11,
+      restores: 12,
+      why: "the baseline before the next change, its own snapshot failed",
+    },
+    { target: 14, restores: null, why: "nothing: no later run changed the repository" },
+  ])("a rewind to run $target restores $why", ({ target, restores }) => {
+    expect(repositoryRewindCheckpoint(checkpoints, target)?.ordinalWithinScope ?? null).toBe(
+      restores,
+    );
   });
 });
 

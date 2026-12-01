@@ -29,9 +29,8 @@ import {
   type VcsStatusResult,
 } from "@t3tools/contracts";
 
+import { trimAsciiWhitespace } from "@t3tools/contracts";
 import * as GitManager from "./GitManager.ts";
-import * as Option from "effect/Option";
-import * as MultiRepoWorkspaces from "../vcs/MultiRepoWorkspaces.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
@@ -61,6 +60,7 @@ export class GitWorkflowService extends Context.Service<
         readonly refName: string;
         readonly aheadCount: number;
         readonly behindCount: number;
+        readonly details: GitVcsDriver.GitRemoteStatusDetails;
       } | null,
       GitManagerServiceError
     >;
@@ -70,7 +70,9 @@ export class GitWorkflowService extends Context.Service<
     ) => Effect.Effect<VcsStatusRemoteResult | null, GitManagerServiceError>;
     readonly invalidateLocalStatus: (cwd: string) => Effect.Effect<void, never>;
     readonly invalidateRemoteStatus: (cwd: string) => Effect.Effect<void, never>;
-    readonly readRefSnapshot: (cwd: string) => Effect.Effect<string | null>;
+    readonly readStatusRefreshRefs: GitVcsDriver.GitVcsDriver["Service"]["readStatusRefreshRefs"];
+    readonly readStatusPoll: GitVcsDriver.GitVcsDriver["Service"]["readStatusPoll"];
+    readonly readRefSnapshot: GitVcsDriver.GitVcsDriver["Service"]["readRefSnapshot"];
     readonly invalidateStatus: (cwd: string) => Effect.Effect<void, never>;
     /** The checkout's own HEAD file, inside a linked worktree's admin directory when there is one. */
     readonly headPath: (cwd: string) => Effect.Effect<string | null, never>;
@@ -195,24 +197,6 @@ export const make = Effect.gen(function* () {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const gitManager = yield* GitManager.GitManager;
   const fileSystem = yield* FileSystem.FileSystem;
-  const multiRepo = yield* Effect.serviceOption(MultiRepoWorkspaces.MultiRepoWorkspaces);
-  const unlessMultiRepo = <A, E>(
-    cwd: string,
-    onGroup: (
-      service: MultiRepoWorkspaces.MultiRepoWorkspaces["Service"],
-      members: ReadonlyArray<string>,
-    ) => Effect.Effect<A, E>,
-    otherwise: Effect.Effect<A, E>,
-  ) =>
-    Option.isNone(multiRepo)
-      ? otherwise
-      : multiRepo.value
-          .members(cwd)
-          .pipe(
-            Effect.flatMap((members) =>
-              members === null ? otherwise : onGroup(multiRepo.value, members),
-            ),
-          );
 
   // Nested projects and path aliases must share the checkout's branch-mutation lease.
   const withCheckoutLease = <A, E, R>(rootPath: string, effect: Effect.Effect<A, E, R>) =>
@@ -323,20 +307,16 @@ export const make = Effect.gen(function* () {
       );
     }),
     hasCommit: Effect.fn("GitWorkflowService.hasCommit")(function (input) {
-      return unlessMultiRepo(
-        input.cwd,
-        () => Effect.succeed(false),
-        ensureGitCommand("GitWorkflowService.hasCommit", input.cwd).pipe(
-          Effect.andThen(
-            git.execute({
-              operation: "GitWorkflowService.hasCommit",
-              cwd: input.cwd,
-              args: ["rev-parse", "--verify", `${input.refName}^{commit}`],
-              allowNonZeroExit: true,
-            }),
-          ),
-          Effect.map((result) => result.exitCode === 0),
+      return ensureGitCommand("GitWorkflowService.hasCommit", input.cwd).pipe(
+        Effect.andThen(
+          git.execute({
+            operation: "GitWorkflowService.hasCommit",
+            cwd: input.cwd,
+            args: ["rev-parse", "--verify", `${input.refName}^{commit}`],
+            allowNonZeroExit: true,
+          }),
         ),
+        Effect.map((result) => result.exitCode === 0),
       );
     }),
     hasRefNamed: Effect.fn("GitWorkflowService.hasRefNamed")(function (input) {
@@ -387,7 +367,7 @@ export const make = Effect.gen(function* () {
         timeoutMs: 5_000,
       });
       if (result.exitCode === 0) {
-        return result.stdout.trim().replace(/^refs\/heads\//, "") || null;
+        return trimAsciiWhitespace(result.stdout).replace(/^refs\/heads\//, "") || null;
       }
       if (result.exitCode === 1) return null;
       return yield* new GitCommandError({
@@ -408,6 +388,7 @@ export const make = Effect.gen(function* () {
             refName: details.branch,
             aheadCount: details.aheadCount,
             behindCount: details.behindCount,
+            details,
           }
         : null;
     }),
@@ -420,6 +401,8 @@ export const make = Effect.gen(function* () {
     }),
     invalidateLocalStatus: gitManager.invalidateLocalStatus,
     invalidateRemoteStatus: gitManager.invalidateRemoteStatus,
+    readStatusRefreshRefs: git.readStatusRefreshRefs,
+    readStatusPoll: git.readStatusPoll,
     readRefSnapshot: git.readRefSnapshot,
     invalidateStatus: gitManager.invalidateStatus,
     headPath: Effect.fn("GitWorkflowService.headPath")(function* (cwd) {
@@ -471,32 +454,20 @@ export const make = Effect.gen(function* () {
       },
     ),
     listRefs: Effect.fn("GitWorkflowService.listRefs")(function (input) {
-      return unlessMultiRepo(
-        input.cwd,
-        () => git.listRefs(input),
-        detectGitRepositoryForCommand("GitWorkflowService.listRefs", input.cwd).pipe(
-          Effect.flatMap((isGitRepository) =>
-            isGitRepository ? git.listRefs(input) : Effect.succeed(nonRepositoryListRefs()),
-          ),
+      return detectGitRepositoryForCommand("GitWorkflowService.listRefs", input.cwd).pipe(
+        Effect.flatMap((isGitRepository) =>
+          isGitRepository ? git.listRefs(input) : Effect.succeed(nonRepositoryListRefs()),
         ),
       );
     }),
     createWorktree: Effect.fn("GitWorkflowService.createWorktree")(function (input, options) {
-      return unlessMultiRepo(
-        input.cwd,
-        (service) => service.createWorkspace(input, options),
-        ensureGitCommand("GitWorkflowService.createWorktree", input.cwd).pipe(
-          Effect.andThen(gitManager.createWorktree(input, options)),
-        ),
+      return ensureGitCommand("GitWorkflowService.createWorktree", input.cwd).pipe(
+        Effect.andThen(gitManager.createWorktree(input, options)),
       );
     }),
     listLocalBranchNames: Effect.fn("GitWorkflowService.listLocalBranchNames")(function (cwd) {
-      return unlessMultiRepo(
-        cwd,
-        (service, members) => service.listLocalBranchNames(cwd, members),
-        ensureGitCommand("GitWorkflowService.listLocalBranchNames", cwd).pipe(
-          Effect.andThen(git.listLocalBranchNames(cwd)),
-        ),
+      return ensureGitCommand("GitWorkflowService.listLocalBranchNames", cwd).pipe(
+        Effect.andThen(git.listLocalBranchNames(cwd)),
       );
     }),
     fetchRemote: Effect.fn("GitWorkflowService.fetchRemote")(function (input) {
@@ -530,12 +501,8 @@ export const make = Effect.gen(function* () {
     ),
     resolveWorktreeBaseRemote: Effect.fn("GitWorkflowService.resolveWorktreeBaseRemote")(
       function (input) {
-        return unlessMultiRepo(
-          input.cwd,
-          () => Effect.succeed(null),
-          ensureGitCommand("GitWorkflowService.resolveWorktreeBaseRemote", input.cwd).pipe(
-            Effect.andThen(git.resolveWorktreeBaseRemote(input)),
-          ),
+        return ensureGitCommand("GitWorkflowService.resolveWorktreeBaseRemote", input.cwd).pipe(
+          Effect.andThen(git.resolveWorktreeBaseRemote(input)),
         );
       },
     ),
@@ -554,30 +521,18 @@ export const make = Effect.gen(function* () {
       },
     ),
     removeWorktree: Effect.fn("GitWorkflowService.removeWorktree")(function (input) {
-      return unlessMultiRepo(
-        input.cwd,
-        (service) => service.removeWorkspace(input),
-        ensureGitCommand("GitWorkflowService.removeWorktree", input.cwd).pipe(
-          Effect.andThen(git.removeWorktree(input)),
-        ),
+      return ensureGitCommand("GitWorkflowService.removeWorktree", input.cwd).pipe(
+        Effect.andThen(git.removeWorktree(input)),
       );
     }),
     pruneWorktrees: Effect.fn("GitWorkflowService.pruneWorktrees")(function (input) {
-      return unlessMultiRepo(
-        input.cwd,
-        () => Effect.void,
-        ensureGitCommand("GitWorkflowService.pruneWorktrees", input.cwd).pipe(
-          Effect.andThen(git.pruneWorktrees(input)),
-        ),
+      return ensureGitCommand("GitWorkflowService.pruneWorktrees", input.cwd).pipe(
+        Effect.andThen(git.pruneWorktrees(input)),
       );
     }),
     deleteLocalBranch: Effect.fn("GitWorkflowService.deleteLocalBranch")(function (input) {
-      return unlessMultiRepo(
-        input.cwd,
-        (service, members) => service.deleteBranch({ ...input, members }),
-        ensureGitCommand("GitWorkflowService.deleteLocalBranch", input.cwd).pipe(
-          Effect.andThen(git.deleteLocalBranch(input)),
-        ),
+      return ensureGitCommand("GitWorkflowService.deleteLocalBranch", input.cwd).pipe(
+        Effect.andThen(git.deleteLocalBranch(input)),
       );
     }),
     createRef: Effect.fn("GitWorkflowService.createRef")(function (input) {
@@ -597,12 +552,8 @@ export const make = Effect.gen(function* () {
       );
     }),
     renameBranch: Effect.fn("GitWorkflowService.renameBranch")(function (input) {
-      return unlessMultiRepo(
-        input.cwd,
-        (service, members) => service.renameBranch({ ...input, members }),
-        ensureGit("GitWorkflowService.renameBranch", input.cwd).pipe(
-          Effect.andThen(git.renameBranch(input)),
-        ),
+      return ensureGit("GitWorkflowService.renameBranch", input.cwd).pipe(
+        Effect.andThen(git.renameBranch(input)),
       );
     }),
   });

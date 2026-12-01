@@ -417,10 +417,7 @@ it.effect("publishes group sources without the enclosing repository identity", (
         Layer.provide(
           Layer.mock(ProjectMultiRepoResolver.ProjectMultiRepoResolver)({
             resolve: () =>
-              Effect.succeed({
-                multiRepo: { members: [{ path: "api", remoteUrl: "https://host/api.git" }] },
-                nestedRepositories: [],
-              }),
+              Effect.succeed({ members: [{ path: "api", remoteUrl: "https://host/api.git" }] }),
           }),
         ),
       ),

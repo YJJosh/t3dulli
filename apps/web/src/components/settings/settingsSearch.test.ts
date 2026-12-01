@@ -22,11 +22,6 @@ import {
   type SettingsSearchItem,
 } from "./settingsSearch";
 
-vi.mock("~/env", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/env")>()),
-  isSecretsFeatureEnabled: false,
-}));
-
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
     id: "word-wrap",
@@ -76,10 +71,34 @@ describe("searchSettings", () => {
     }
   });
 
-  it("keeps agent vaults reachable while preview secret-provider inputs are disabled", () => {
-    expect(SETTINGS_NAV_GROUPS.flatMap((group) => group.paths)).toContain("/settings/secrets");
-    expect(searchSettings("1password").map((item) => item.id)).toContain("agent-secret-vaults");
-    expect(searchSettings("1password").map((item) => item.id)).not.toContain("secret-providers");
+  it("keeps agent vaults reachable while secret providers need an environment that enables them", () => {
+    const availability = {
+      hasCloudPublicConfig: false,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: false,
+      isWslSettingsRowVisible: false,
+      hasThreadAutoSettlement: false,
+    };
+    for (const enabled of [false, true]) {
+      const navPaths = SETTINGS_NAV_GROUPS.flatMap((group) => group.paths);
+      const searchIds = searchSettings(
+        "1password",
+        filterAvailableSettingsSearchItems({
+          ...availability,
+          hasSecretProvidersEnvironment: enabled,
+        }),
+      ).map((item) => item.id);
+      expect(navPaths).toContain("/settings/secrets");
+      expect(searchIds).toContain("agent-secret-vaults");
+      expect(searchIds.includes("secret-providers")).toBe(enabled);
+    }
+  });
+
+  it("finds where subagents and side chats open by any of its names", () => {
+    for (const query of ["side panel", "subagent", "side chat", "linked thread", "middle click"]) {
+      expect(searchSettings(query).map((item) => item.id)).toContain("side-thread-open-target");
+    }
   });
 
   it("finds the Scheduled tasks page", () => {
@@ -150,6 +169,7 @@ describe("searchSettings", () => {
       "auto-settle-merged-threads",
       "days-before-auto-settle",
       "linked-environments",
+      "agent-feedback",
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });

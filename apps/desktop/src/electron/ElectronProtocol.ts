@@ -22,7 +22,7 @@ export function getDesktopScheme(isDevelopment: boolean, isDulli = false): strin
   return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;
 }
 
-function getDesktopOrigin(isDevelopment: boolean, isDulli = false): string {
+export function getDesktopOrigin(isDevelopment: boolean, isDulli = false): string {
   return `${getDesktopScheme(isDevelopment, isDulli)}://${DESKTOP_HOST}`;
 }
 

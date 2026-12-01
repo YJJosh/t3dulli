@@ -41,13 +41,9 @@ export function MultiRepoProjectForm(props: {
     reportFailure: false,
   });
   const create = useAtomCommand(projectEnvironment.create, { reportFailure: false });
-  const makeGroup = useAtomCommand(projectEnvironment.makeMultiRepo, { reportFailure: false });
   const clone = useAtomCommand(sourceControlEnvironment.startProjectClone, {
     reportFailure: false,
   });
-  const canMakeGroup = useAtomValue(
-    projectEnvironment.makeMultiRepo.permissionAtom(props.environmentId),
-  );
   const canClone = useAtomValue(
     sourceControlEnvironment.startProjectClone.permissionAtom(props.environmentId),
   );
@@ -112,13 +108,6 @@ export function MultiRepoProjectForm(props: {
           });
           if (result._tag === "Failure") throw squashAtomCommandFailure(result);
         }
-        if (target.kind === "repositories") {
-          const result = await makeGroup({
-            environmentId: props.environmentId,
-            input: { projectId },
-          });
-          if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-        }
       }
       await props.onCreated(scopeProjectRef(props.environmentId, projectId));
     };
@@ -147,8 +136,8 @@ export function MultiRepoProjectForm(props: {
       </h2>
       <p className="text-sm text-muted-foreground">
         <T>
-          Choose a folder containing repositories, or an empty folder to clone into. Every new
-          workspace uses one branch across all members.
+          Choose a folder containing repositories, or an empty folder to clone into. Each repository
+          in it becomes part of the project.
         </T>
       </p>
       <Input
@@ -179,9 +168,7 @@ export function MultiRepoProjectForm(props: {
         </Button>
         <Button
           onClick={() => void submit()}
-          disabled={
-            busy || !folder.trim() || !canMakeGroup || !canClone || !canCreate || !canInspect
-          }
+          disabled={busy || !folder.trim() || !canClone || !canCreate || !canInspect}
         >
           {busy ? gt("Adding…") : gt("Add project")}
         </Button>

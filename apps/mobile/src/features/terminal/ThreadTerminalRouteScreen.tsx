@@ -3,7 +3,7 @@ import { m } from "../../i18n/messages";
 import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
-  chunkTerminalWrite,
+  type TerminalWriteInput,
   DEFAULT_TERMINAL_ID,
   EnvironmentId,
   ThreadId,
@@ -104,6 +104,7 @@ function TerminalHeader(props: {
   readonly sessions: ReadonlyArray<TerminalMenuSession>;
   readonly status: Parameters<typeof getTerminalStatusLabel>[0];
   readonly workspaceRoot: string;
+  readonly onBack: () => void;
   readonly onCloseTerminal: () => void;
   readonly onToggleController: () => void;
   readonly onDecreaseFontSize: () => void;
@@ -117,11 +118,26 @@ function TerminalHeader(props: {
     <AppBar
       title={gt("Terminal", { $context: "screen title" })}
       subtitle={props.subtitle}
-      onBack={props.onCloseTerminal}
+      onBack={props.onBack}
       backInSplitView={{
         accessibilityLabel: gt("Back to chat"),
         icon: "chevron.left",
       }}
+      actions={
+        Platform.OS === "android" && props.isEnvironmentReady
+          ? [
+              {
+                accessibilityLabel: gt("Close terminal"),
+                icon: "trash",
+                // Tabler's trash is 18 units tall; the terminal glyph beside it is 16.
+                iconScale: 16 / 18,
+                destructive: true,
+                disabled: !props.canOperateTerminal,
+                onPress: props.onCloseTerminal,
+              },
+            ]
+          : undefined
+      }
       menus={
         props.isEnvironmentReady
           ? [
@@ -214,7 +230,12 @@ function TerminalHeader(props: {
 
 const DEFAULT_TERMINAL_COLS = 80;
 const DEFAULT_TERMINAL_ROWS = 24;
-const TERMINAL_ACCESSORY_HEIGHT = 52;
+const TERMINAL_ACCESSORY_VERTICAL_PADDING = 4;
+const TERMINAL_ACCESSORY_BORDER_WIDTH = 1;
+const TERMINAL_ACCESSORY_HEIGHT =
+  (Platform.OS === "android" ? 48 : 44) +
+  TERMINAL_ACCESSORY_VERTICAL_PADDING * 2 +
+  TERMINAL_ACCESSORY_BORDER_WIDTH;
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
 class TerminalClipboardReadError extends Schema.TaggedError<TerminalClipboardReadError>()(
@@ -424,6 +445,7 @@ function ThreadTerminal(props: {
     terminalEnvironment.setController,
     "terminal control",
   );
+  const closeTerminal = useAtomCommand(terminalEnvironment.close, "terminal close");
   const retryEnvironment = useRetryEnvironment();
   const selectedThreadDetail = useSelectedThreadProjection();
   const selectedThreadDetailWorktreePath =
@@ -657,7 +679,10 @@ function ThreadTerminal(props: {
     });
   };
 
-  const writeInput = async (data: string): Promise<boolean> => {
+  const writeInput = async (
+    data: string,
+    plainWrite?: TerminalWriteInput["plainWrite"],
+  ): Promise<boolean> => {
     if (
       !isRunning ||
       !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope)
@@ -665,21 +690,16 @@ function ThreadTerminal(props: {
       return false;
     }
 
-    // Android's IME delivers a system paste as one input, which can exceed one write.
-    const isSameShell = pasteSession.liveness();
-    for (const chunk of chunkTerminalWrite(data)) {
-      if (!isSameShell()) return false;
-      const result = await writeTerminal({
-        environmentId: selectedThread.environmentId,
-        input: {
-          threadId: selectedThread.id,
-          terminalId,
-          data: chunk,
-        },
-      });
-      if (result._tag !== "Success") return false;
-    }
-    return true;
+    const result = await writeTerminal({
+      environmentId: selectedThread.environmentId,
+      input: {
+        threadId: selectedThread.id,
+        terminalId,
+        data,
+        ...(plainWrite ? { plainWrite } : {}),
+      },
+    });
+    return result._tag === "Success";
   };
 
   const pasteText = async (readText: () => Promise<string>) => {
@@ -694,7 +714,7 @@ function ThreadTerminal(props: {
 
   const writeModifiedInput = (data: string) => {
     if (pendingModifier === null) {
-      void writeInput(data);
+      void pasteSession.write(data, writeInput);
       return;
     }
 
@@ -708,7 +728,7 @@ function ThreadTerminal(props: {
       void pasteText(Clipboard.getStringAsync);
       return;
     }
-    void writeInput(resolved.data);
+    void pasteSession.write(resolved.data, writeInput);
   };
 
   const handleInput = (data: string) => {
@@ -747,7 +767,7 @@ function ThreadTerminal(props: {
     );
   };
 
-  const handleCloseTerminal = () => {
+  const handleBack = () => {
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
@@ -758,6 +778,26 @@ function ThreadTerminal(props: {
         threadId: params.threadId,
       }),
     );
+  };
+
+  const handleCloseTerminal = () => {
+    Dialog.confirm({
+      title: gt('Close terminal "{label}"?', {
+        label: resolveTerminalSessionLabel(terminalId, terminal.summary),
+      }),
+      message: gt("This stops the running process and clears its history."),
+      confirmText: gt("Confirm"),
+      destructive: true,
+      onConfirm: async () => {
+        if (!readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope)) return;
+        const result = await closeTerminal({
+          environmentId: selectedThread.environmentId,
+          input: { threadId: selectedThread.id, terminalId, deleteHistory: true },
+        });
+        if (AsyncResult.isSuccess(result)) exitNavigation.exited();
+        else Dialog.alert(gt("Couldn't close terminal"), gt("Check the connection and try again."));
+      },
+    });
   };
 
   const handleOpenNewTerminal = () => {
@@ -891,6 +931,7 @@ function ThreadTerminal(props: {
           hasRunningSubprocess: terminal.hasRunningSubprocess,
         }}
         workspaceRoot={selectedThreadProject.workspaceRoot}
+        onBack={handleBack}
         onCloseTerminal={handleCloseTerminal}
         onToggleController={handleToggleController}
         onDecreaseFontSize={handleDecreaseFontSize}
@@ -1034,7 +1075,7 @@ function ThreadTerminal(props: {
                     KeyboardController.dismiss();
                     requestCapture();
                   }}
-                  className="px-4 pt-2"
+                  className="min-h-[44px] justify-center px-4 pt-2"
                   style={{
                     paddingBottom:
                       8 +
@@ -1061,7 +1102,11 @@ function ThreadTerminal(props: {
                       minHeight: TERMINAL_ACCESSORY_HEIGHT,
                     }}
                   >
-                    <ComposerToolbarRow paddingBottom={4} paddingHorizontal={8} paddingTop={4}>
+                    <ComposerToolbarRow
+                      paddingBottom={TERMINAL_ACCESSORY_VERTICAL_PADDING}
+                      paddingHorizontal={8}
+                      paddingTop={TERMINAL_ACCESSORY_VERTICAL_PADDING}
+                    >
                       <ComposerToolbarScroller
                         contentPaddingRight={2}
                         fadeOpaque={terminalTheme.background}

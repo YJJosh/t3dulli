@@ -18,6 +18,55 @@ import { parseRemoteNames, parseRemoteRefWithRemoteNames } from "../git/remoteRe
 import { ServerSettingsService } from "../serverSettings.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
+import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
+
+const CHECKPOINT_REFSPECS = [
+  "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
+  "+refs/t3/orchestration-v2/checkpoints/*:refs/t3/orchestration-v2/checkpoints/*",
+];
+const CHECKPOINT_NAMESPACES = ["checkpoints", "orchestration-v2/checkpoints"] as const;
+/**
+ * Where a removed clone's own checkpoints wait in its source, per Workler name. Each removal
+ * replaces the set, so a restore gets back exactly what the clone had, not other threads' refs.
+ */
+const keptCheckpointRefspecs = (name: string, direction: "keep" | "restore") =>
+  CHECKPOINT_NAMESPACES.map((namespace) =>
+    direction === "keep"
+      ? `+refs/t3/${namespace}/*:refs/t3/kept-workler/${name}/${namespace}/*`
+      : `+refs/t3/kept-workler/${name}/${namespace}/*:refs/t3/${namespace}/*`,
+  );
+const worklerName = (git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">, clone: string) =>
+  git
+    .execute({
+      operation: "WorklerGitWorkspaceDriver.worklerName",
+      cwd: clone,
+      args: ["config", "--local", "--get", "workler.name"],
+      allowNonZeroExit: true,
+    })
+    .pipe(
+      Effect.flatMap((result) => {
+        const name = result.stdout.trim();
+        // Exit 1 is an unset key; anything else means the name could not be read.
+        if (result.exitCode !== 0 && result.exitCode !== 1) {
+          return Effect.fail(
+            new GitCommandError({
+              operation: "WorklerGitWorkspaceDriver.worklerName",
+              command: "git config",
+              cwd: clone,
+              detail: result.stderr.trim() || "git config failed",
+            }),
+          );
+        }
+        // Also a valid ref component: names made with the Workler CLI can be `a..b` or `x.lock`.
+        return Effect.succeed(
+          result.exitCode === 0 &&
+            /^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$/.test(name) &&
+            !name.endsWith(".lock")
+            ? name
+            : null,
+        );
+      }),
+    );
 
 const MAX_WORKSPACE_NAME_ATTEMPTS = 100;
 const MAX_WORKSPACE_NAME_LENGTH = 96;
@@ -179,17 +228,35 @@ export const keepWorklerCloneRefs = Effect.fn("WorklerGitWorkspaceDriver.keepClo
       input.clone,
       ...refspecs,
     ]);
-  const copied = yield* fetchFromClone([
-    ...copy,
-    "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
-    "+refs/t3/orchestration-v2/checkpoints/*:refs/t3/orchestration-v2/checkpoints/*",
-  ]);
+  const copied = yield* fetchFromClone([...copy, ...CHECKPOINT_REFSPECS]);
   if (copied.exitCode !== 0) {
     return yield* kept(
       `its branches couldn't be copied into ${input.source} without losing work there. ${copied.stderr.trim()}`,
     );
   }
   if (fastForwardIfAllowed.length > 0) yield* fetchFromClone(fastForwardIfAllowed);
+  const name = yield* worklerName(git, input.clone).pipe(
+    Effect.mapError((error) =>
+      kept(`its Workler name couldn't be read, so its checkpoints weren't kept. ${error.detail}`),
+    ),
+  );
+  if (name !== null) {
+    const keptSet = yield* run(input.source, [
+      "fetch",
+      "--no-recurse-submodules",
+      // Only the destinations below: drops checkpoints a rewind deleted in the clone.
+      "--prune",
+      "--no-tags",
+      "--no-write-fetch-head",
+      input.clone,
+      ...keptCheckpointRefspecs(name, "keep"),
+    ]);
+    if (keptSet.exitCode !== 0) {
+      return yield* kept(
+        `its checkpoints couldn't be kept in ${input.source}. ${keptSet.stderr.trim()}`,
+      );
+    }
+  }
 });
 
 /** Whether `clone` is a Workler clone made from the repository at `source`. */
@@ -250,6 +317,117 @@ export const copyCloneCommit = Effect.fn("WorklerGitWorkspaceDriver.copyCloneCom
   });
 });
 
+/** What `git worktree add` would also do for a new clone: its submodules and its branch's base. */
+export const prepareWorklerClone = Effect.fn("WorklerGitWorkspaceDriver.prepareClone")(
+  function* (input: {
+    readonly git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">;
+    readonly path: Path.Path;
+    readonly fileSystem?: FileSystem.FileSystem | undefined;
+    readonly clone: string;
+    readonly create: Pick<VcsCreateWorktreeInput, "cwd" | "refName" | "newRefName" | "baseRefName">;
+    readonly options?: GitVcsDriver.CreateWorktreeOptions | undefined;
+  }) {
+    if (input.fileSystem)
+      yield* initializeWorkspaceSubmodules({
+        cwd: input.clone,
+        fileSystem: input.fileSystem,
+        path: input.path,
+        git: input.git,
+        options: input.options,
+      });
+
+    // A clone of an existing branch can be a removed workspace coming back, and Git does not
+    // clone refs/t3. Without its checkpoints a rewind fails, but the clone still works.
+    const name = input.create.newRefName
+      ? null
+      : yield* worklerName(input.git, input.clone).pipe(Effect.orElseSucceed(() => null));
+    if (name !== null) {
+      yield* input.git
+        .execute({
+          operation: "WorklerGitWorkspaceDriver.restoreCheckpointRefs",
+          cwd: input.clone,
+          args: [
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--no-write-fetch-head",
+            input.create.cwd,
+            ...keptCheckpointRefspecs(name, "restore"),
+          ],
+          allowNonZeroExit: true,
+          timeoutMs: 60_000,
+        })
+        .pipe(
+          Effect.tap((result) =>
+            result.exitCode === 0
+              ? Effect.void
+              : Effect.logWarning("Could not restore a Workler clone's checkpoints", {
+                  clone: input.clone,
+                  detail: result.stderr.trim(),
+                }),
+          ),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Could not restore a Workler clone's checkpoints", {
+              clone: input.clone,
+              cause,
+            }),
+          ),
+        );
+    }
+
+    if (input.create.newRefName && input.create.baseRefName) {
+      const remoteNames = yield* input.git
+        .execute({
+          operation: "WorklerGitWorkspaceDriver.remoteNames",
+          cwd: input.create.cwd,
+          args: ["remote"],
+          timeoutMs: 5_000,
+        })
+        .pipe(
+          Effect.map((result) => parseRemoteNames(result.stdout)),
+          Effect.orElseSucceed(() => []),
+        );
+      // Launch passes a fetched base as refs/remotes/<remote>/<branch>. gh wants the
+      // branch name; T3 diffs against the full remote ref, like GitVcsDriver.createWorktree.
+      const remoteBase = input.create.baseRefName.startsWith("refs/heads/")
+        ? null
+        : parseRemoteRefWithRemoteNames(
+            input.create.baseRefName.replace(/^refs\/remotes\//, ""),
+            remoteNames,
+          );
+      const baseBranch =
+        remoteBase?.branchName ?? input.create.baseRefName.replace(/^refs\/heads\//, "");
+      yield* input.git.execute({
+        operation: "GitVcsDriver.createWorktree.configureBaseRef",
+        cwd: input.clone,
+        args: ["config", `branch.${input.create.newRefName}.gh-merge-base`, baseBranch],
+        timeoutMs: 10_000,
+      });
+      if (remoteBase) {
+        yield* input.git.execute({
+          operation: "GitVcsDriver.createWorktree.configureComparisonRef",
+          cwd: input.clone,
+          args: [
+            "config",
+            `branch.${input.create.newRefName}.t3-merge-base-ref`,
+            `refs/remotes/${remoteBase.remoteRef}`,
+          ],
+          timeoutMs: 10_000,
+        });
+      }
+      if (remoteBase && /^[0-9a-f]{40}$/i.test(input.create.refName)) {
+        yield* input.git.execute({
+          operation: "GitVcsDriver.createWorktree.pinBaseTrackingRef",
+          cwd: input.clone,
+          args: ["update-ref", `refs/remotes/${remoteBase.remoteRef}`, input.create.refName],
+          timeoutMs: 10_000,
+        });
+      }
+    }
+  },
+);
+
 function isPathInside(path: Path.Path, parent: string, candidate: string): boolean {
   const relative = path.relative(parent, candidate);
   return (
@@ -267,8 +445,10 @@ function normalizeManagedWorkspace(
 ): WorklerWorkspaceService.WorklerWorkspaceSummary | null {
   if (workspace.isMain || !workspace.isClone || workspace.broken !== null) return null;
   const workspacePath = path.normalize(path.resolve(workspace.path));
-  const workspacesRoot = path.join(path.normalize(path.resolve(root)), ".worktrees");
-  return isPathInside(path, workspacesRoot, workspacePath)
+  const projectRoot = path.normalize(path.resolve(root));
+  return WORKLER_WORKSPACES_DIRS.some((folder) =>
+    isPathInside(path, path.join(projectRoot, folder), workspacePath),
+  )
     ? { ...workspace, path: workspacePath }
     : null;
 }
@@ -408,68 +588,18 @@ export const withWorklerWorkspaceSupport = (input: {
         operation: "GitVcsDriver.createWorktree",
         command: "workler",
         cwd: createInput.cwd,
-        detail: "Workler returned a workspace path outside the repository's .worktrees directory.",
+        detail: "Workler returned a workspace path outside the repository's workspaces folder.",
       });
     }
 
-    if (input.fileSystem)
-      yield* initializeWorkspaceSubmodules({
-        cwd: managedWorkspace.path,
-        fileSystem: input.fileSystem,
-        path: input.path,
-        git: input.git,
-        options,
-      });
-
-    if (createInput.newRefName && createInput.baseRefName) {
-      const remoteNames = yield* input.git
-        .execute({
-          operation: "WorklerGitWorkspaceDriver.remoteNames",
-          cwd: createInput.cwd,
-          args: ["remote"],
-          timeoutMs: 5_000,
-        })
-        .pipe(
-          Effect.map((result) => parseRemoteNames(result.stdout)),
-          Effect.orElseSucceed(() => []),
-        );
-      // Launch passes a fetched base as refs/remotes/<remote>/<branch>. gh wants the
-      // branch name; T3 diffs against the full remote ref, like GitVcsDriver.createWorktree.
-      const remoteBase = createInput.baseRefName.startsWith("refs/heads/")
-        ? null
-        : parseRemoteRefWithRemoteNames(
-            createInput.baseRefName.replace(/^refs\/remotes\//, ""),
-            remoteNames,
-          );
-      const baseBranch =
-        remoteBase?.branchName ?? createInput.baseRefName.replace(/^refs\/heads\//, "");
-      yield* input.git.execute({
-        operation: "GitVcsDriver.createWorktree.configureBaseRef",
-        cwd: managedWorkspace.path,
-        args: ["config", `branch.${createInput.newRefName}.gh-merge-base`, baseBranch],
-        timeoutMs: 10_000,
-      });
-      if (remoteBase) {
-        yield* input.git.execute({
-          operation: "GitVcsDriver.createWorktree.configureComparisonRef",
-          cwd: managedWorkspace.path,
-          args: [
-            "config",
-            `branch.${createInput.newRefName}.t3-merge-base-ref`,
-            `refs/remotes/${remoteBase.remoteRef}`,
-          ],
-          timeoutMs: 10_000,
-        });
-      }
-      if (remoteBase && /^[0-9a-f]{40}$/i.test(createInput.refName)) {
-        yield* input.git.execute({
-          operation: "GitVcsDriver.createWorktree.pinBaseTrackingRef",
-          cwd: managedWorkspace.path,
-          args: ["update-ref", `refs/remotes/${remoteBase.remoteRef}`, createInput.refName],
-          timeoutMs: 10_000,
-        });
-      }
-    }
+    yield* prepareWorklerClone({
+      git: input.git,
+      path: input.path,
+      fileSystem: input.fileSystem,
+      clone: managedWorkspace.path,
+      create: createInput,
+      options,
+    });
 
     return {
       worktree: {
@@ -509,10 +639,11 @@ export const withWorklerWorkspaceSupport = (input: {
       .inspectGroup(listInput.cwd)
       .pipe(Effect.orElseSucceed(() => null));
     if (group !== null) {
-      const root =
-        input.path.basename(input.path.dirname(listInput.cwd)) === ".worktrees"
-          ? input.path.dirname(input.path.dirname(listInput.cwd))
-          : listInput.cwd;
+      const root = WORKLER_WORKSPACES_DIRS.some(
+        (folder) => input.path.basename(input.path.dirname(listInput.cwd)) === folder,
+      )
+        ? input.path.dirname(input.path.dirname(listInput.cwd))
+        : listInput.cwd;
       const workspaces = yield* input.workler
         .listWorkspaces(root)
         .pipe(Effect.mapError((error) => mapWorklerError("GitVcsDriver.listRefs", root, error)));

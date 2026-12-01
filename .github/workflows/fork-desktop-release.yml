@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "T3 Dulli version (0.<minor>.<patch>-dulli.<build>, e.g. 0.1.11-dulli.1)"
+        description: "T3 Dulli version (0.<minor>.<patch>-dulli.<build>, e.g. 0.1.13-dulli.1)"
         required: true
         type: string
 
@@ -166,6 +166,15 @@ jobs:
       - name: Build JS bundle
         run: vp run build:desktop
 
+      # Upload only the expected hidden file, without opting all build outputs into hidden uploads.
+      - name: Stage web asset manifest
+        shell: bash
+        run: |
+          manifest=apps/server/dist/client/.vite/manifest.json
+          if [[ -f "$manifest" ]]; then
+            cp "$manifest" apps/server/dist/client/vite-manifest.release.json
+          fi
+
       - name: Upload JS bundle
         uses: actions/upload-artifact@v7
         with:
@@ -239,6 +248,14 @@ jobs:
         with:
           name: dulli-js-bundle
           path: apps
+      - name: Restore web asset manifest
+        shell: bash
+        run: |
+          client=apps/server/dist/client
+          if [[ -f "$client/vite-manifest.release.json" ]]; then
+            mkdir -p "$client/.vite"
+            mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          fi
       - name: Apply Dulli icons
         run: node scripts/apply-web-brand-assets.ts dulli apps/server/dist/client
       - name: Build executable with pinned Node
@@ -460,6 +477,15 @@ jobs:
         with:
           name: dulli-js-bundle
           path: apps
+
+      - name: Restore web asset manifest
+        shell: bash
+        run: |
+          client=apps/server/dist/client
+          if [[ -f "$client/vite-manifest.release.json" ]]; then
+            mkdir -p "$client/.vite"
+            mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          fi
 
       - name: Build desktop artifact
         shell: bash
@@ -846,7 +872,7 @@ jobs:
           generate_release_notes: true
           previous_tag: ${{ needs.preflight.outputs.previous_tag }}
           body: |
-            T3 Dulli community build from `YJJosh/t3dulli`, based on upstream v0.1.11.
+            T3 Dulli community build from `YJJosh/t3dulli`, based on upstream v0.1.13.
 
             Install the CLI with `npm install -g @yjosh/t3`, then run `t3`.
 
