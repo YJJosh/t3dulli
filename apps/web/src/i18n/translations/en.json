@@ -10665,7 +10665,7 @@
   "4eb94877572a8670": "Only worktrees",
   "b293b5a9d6d06052": "Only workspaces",
   "75ef97ab3a2b10ab": "Worktrees and workspaces",
-  "775ca55d0ab8d0f6": "The one the checkout picker selects, and what agents and scheduled tasks get when they do not name one. Explicit worktree paths always use Git.",
+  "234d1d6faf80ff60": "The one the checkout picker selects, and what agents and scheduled tasks get when they do not name one.",
   "1494b05770185311": "Workspace (Workler)",
   "e46dc6188aaeee76": "Worktree (Git)",
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",

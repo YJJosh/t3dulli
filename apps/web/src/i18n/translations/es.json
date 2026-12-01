@@ -10653,7 +10653,7 @@
   "4eb94877572a8670": "Solo worktrees",
   "b293b5a9d6d06052": "Solo espacios de trabajo",
   "75ef97ab3a2b10ab": "Worktrees y espacios de trabajo",
-  "775ca55d0ab8d0f6": "La opción que el selector de checkout elige y la que reciben los agentes y las tareas programadas cuando no indican ninguna. Las rutas de worktree explícitas siempre usan Git.",
+  "234d1d6faf80ff60": "La opción que el selector de checkout elige y la que reciben los agentes y las tareas programadas cuando no indican ninguna.",
   "1494b05770185311": "Espacio de trabajo (Workler)",
   "e46dc6188aaeee76": "Worktree (Git)",
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",

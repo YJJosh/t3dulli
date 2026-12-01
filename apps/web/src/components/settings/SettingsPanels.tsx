@@ -933,7 +933,7 @@ export function GeneralSettingsPanel() {
             description={
               <T>
                 The one the checkout picker selects, and what agents and scheduled tasks get when
-                they do not name one. Explicit worktree paths always use Git.
+                they do not name one.
               </T>
             }
             resetAction={

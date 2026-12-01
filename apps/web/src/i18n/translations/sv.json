@@ -10663,7 +10663,7 @@
   "4eb94877572a8670": "Endast worktrees",
   "b293b5a9d6d06052": "Endast arbetsytor",
   "75ef97ab3a2b10ab": "Worktrees och arbetsytor",
-  "775ca55d0ab8d0f6": "Det som utcheckningsväljaren väljer, och det agenter och schemalagda uppgifter får när de inte anger något. Uttryckliga worktree-sökvägar använder alltid Git.",
+  "234d1d6faf80ff60": "Det som utcheckningsväljaren väljer, och det agenter och schemalagda uppgifter får när de inte anger något.",
   "1494b05770185311": "Arbetsyta (Workler)",
   "e46dc6188aaeee76": "Worktree (Git)",
   "cbf6a6bbc17e75e1": "Visa ett popup-meddelande när en annan tråd blir klar, misslyckas eller behöver indata eller godkännande medan appen har fokus.",

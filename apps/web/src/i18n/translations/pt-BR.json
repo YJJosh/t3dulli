@@ -10655,7 +10655,7 @@
   "4eb94877572a8670": "Somente worktrees",
   "b293b5a9d6d06052": "Somente espaços de trabalho",
   "75ef97ab3a2b10ab": "Worktrees e espaços de trabalho",
-  "775ca55d0ab8d0f6": "O que o seletor de checkout escolhe e o que agentes e tarefas agendadas recebem quando não indicam nenhum. Caminhos de worktree explícitos sempre usam Git.",
+  "234d1d6faf80ff60": "O que o seletor de checkout escolhe e o que agentes e tarefas agendadas recebem quando não indicam nenhum.",
   "1494b05770185311": "Espaço de trabalho (Workler)",
   "e46dc6188aaeee76": "Worktree (Git)",
   "cbf6a6bbc17e75e1": "Mostra um aviso quando outra thread termina, falha ou precisa de uma resposta ou aprovação enquanto o app está em foco.",

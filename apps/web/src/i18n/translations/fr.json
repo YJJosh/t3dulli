@@ -10655,7 +10655,7 @@
   "4eb94877572a8670": "Worktrees uniquement",
   "b293b5a9d6d06052": "Espaces de travail uniquement",
   "75ef97ab3a2b10ab": "Worktrees et espaces de travail",
-  "775ca55d0ab8d0f6": "Celui que le sélecteur de checkout choisit, et celui qu'obtiennent les agents et les tâches planifiées qui n'en précisent aucun. Les chemins de worktree explicites utilisent toujours Git.",
+  "234d1d6faf80ff60": "Celui que le sélecteur de checkout choisit, et celui qu'obtiennent les agents et les tâches planifiées qui n'en précisent aucun.",
   "1494b05770185311": "Espace de travail (Workler)",
   "e46dc6188aaeee76": "Worktree (Git)",
   "cbf6a6bbc17e75e1": "Affiche une notification quand un autre fil se termine, échoue ou attend une réponse ou une approbation pendant que l’app est active.",

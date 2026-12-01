@@ -10656,7 +10656,7 @@
   "4eb94877572a8670": "Nur Worktrees",
   "b293b5a9d6d06052": "Nur Workspaces",
   "75ef97ab3a2b10ab": "Worktrees und Workspaces",
-  "775ca55d0ab8d0f6": "Was die Checkout-Auswahl vorauswählt und was Agenten und geplante Aufgaben bekommen, wenn sie keins angeben. Explizite Worktree-Pfade verwenden immer Git.",
+  "234d1d6faf80ff60": "Was die Checkout-Auswahl vorauswählt und was Agenten und geplante Aufgaben bekommen, wenn sie keins angeben.",
   "1494b05770185311": "Workspace (Workler)",
   "e46dc6188aaeee76": "Worktree (Git)",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",

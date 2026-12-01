@@ -92,8 +92,7 @@ folder of the project's latest thread, whichever kind it is.
 picker offers (**Isolated checkouts**) and which one it picks first (**Default isolated
 checkout**). The default also applies when an agent or scheduled task asks for a new checkout
 without naming a kind. Asking for a kind that Settings turned off fails rather than making the
-other kind. Explicit worktree paths always use Git. Existing workspaces stay usable after you turn
-workspaces off.
+other kind. Existing workspaces stay usable after you turn workspaces off.
 
 The normal project setup script still runs; Workler setup commands do not run twice.
 New branches start from the fetched remote by default. Choose the base branch in the
