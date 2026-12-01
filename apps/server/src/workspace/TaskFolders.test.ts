@@ -1717,6 +1717,44 @@ it.live("restores a removed Workler clone on the thread's branch and renames it 
   ),
 );
 
+it.live("leaves a folder that replaced a recorded Workler clone for cleanup to skip", () =>
+  withState(
+    (state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, run, app } = yield* worklerProject(state);
+        const taskFolders = yield* TaskFolders.TaskFolders;
+        const { taskFolder } = yield* create("feature", [{ path: app }]);
+        const appClone = path.join(taskFolder.root, "app");
+        // Another repository on the same branch takes the clone's place.
+        yield* fileSystem.remove(appClone, { recursive: true });
+        yield* run(taskFolder.root, "init", "-q", "-b", "feature", "app");
+        yield* fileSystem.writeFileString(path.join(appClone, "notes.txt"), "keep me\n");
+        const inspected: Array<string> = [];
+
+        const removal = yield* taskFolders.remove({
+          root: taskFolder.root,
+          force: false,
+          forget: false,
+          projectCommands: "permitted",
+          inspect: (checkout) =>
+            Effect.sync(() => {
+              inspected.push(checkout.worktreePath);
+              return { keep: null, force: false };
+            }),
+        });
+
+        assert.notInclude(inspected, appClone);
+        assert.deepInclude(removal.kept, {
+          path: appClone,
+          reason: "not the recorded Workler clone",
+        });
+        assert.isTrue(yield* fileSystem.exists(path.join(appClone, "notes.txt")));
+      }),
+    undefined,
+    "workler",
+  ),
+);
+
 it.live("keeps linked worktrees when new isolated checkouts are Git worktrees", () =>
   withState(
     (state) =>

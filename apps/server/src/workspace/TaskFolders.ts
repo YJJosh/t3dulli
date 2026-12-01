@@ -1097,7 +1097,12 @@ const make = Effect.gen(function* () {
       const decided =
         input.inspect === undefined
           ? { keep: null, force: input.force }
-          : yield* input.inspect(checkout);
+          : // Inspection cleans files, so a folder that replaced the recorded clone is left alone.
+            checkout.workler !== undefined &&
+              (yield* exists(checkout.worktreePath)) &&
+              !(yield* isThreadCheckout(checkout))
+            ? { keep: "not the recorded Workler clone", force: false }
+            : yield* input.inspect(checkout);
       verdicts.set(checkout.worktreePath, decided);
       return decided;
     });
