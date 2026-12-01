@@ -79,7 +79,10 @@ The Pull requests page displays stack layer positions and navigation:
 ## Workler workspaces
 
 New threads default to an isolated Workler workspace. Workler creates an independent
-clone under the project's `.worktrees` directory and applies `.workler` copy/link rules.
+clone under the project's `.workspaces` folder (`.worktrees` in projects that already have one)
+and applies `.workler` copy/link rules. In a project with several repositories, each repository
+in the thread folder is its own Workler clone; a repository inside another one stays a Git
+worktree.
 The normal project setup script still runs; Workler setup commands do not run twice.
 New branches start from the fetched remote by default. Choose the base branch in the
 composer, or change **Settings → Worktrees → Start from remote** to use local commits.

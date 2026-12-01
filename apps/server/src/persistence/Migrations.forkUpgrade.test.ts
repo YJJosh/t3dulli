@@ -118,7 +118,7 @@ it.effect("moves old fork threads to Pi and archives what this release cannot re
     ]);
     assert.deepStrictEqual(
       yield* sql`SELECT migration_id FROM dulli_sql_migrations ORDER BY migration_id`,
-      [1, 2, 3, 4, 5].map((migration_id) => ({ migration_id })),
+      [1, 2, 3, 4, 5, 6].map((migration_id) => ({ migration_id })),
     );
     assert.deepStrictEqual(yield* runMigrations(), []);
     assert.deepStrictEqual(yield* sql`PRAGMA foreign_key_check`, []);
@@ -131,6 +131,7 @@ it.effect("fresh installs reserve old fork ids and create no archive", () =>
     yield* runMigrations();
     assert.deepStrictEqual(yield* sql`SELECT migration_id, name FROM dulli_sql_migrations`, [
       { migration_id: 5, name: "MoveDulliToPi" },
+      { migration_id: 6, name: "TaskFolderProjectWorkler" },
     ]);
     assert.deepStrictEqual(
       yield* sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'dulli_%'`,

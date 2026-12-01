@@ -119,6 +119,7 @@ function makeWorkler(
   return {
     inspectGroup: () => Effect.succeed(null),
     initGroup: () => Effect.succeed({ projects: [] }),
+    identifyWorkspace: () => Effect.succeed(null),
     listWorkspaces: () => {
       calls.push("workler.list");
       return Effect.succeed([]);

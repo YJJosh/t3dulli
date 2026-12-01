@@ -131,6 +131,7 @@ import Migration0117 from "./Migrations/117_WorkflowMailSender.ts";
 import Migration0118 from "./Migrations/118_WorkflowPools.ts";
 import Migration0119 from "./Migrations/119_WorkflowRunSubject.ts";
 import MoveDulliToPi from "./Migrations/dulli/005_MoveDulliToPi.ts";
+import TaskFolderProjectWorkler from "./Migrations/dulli/006_TaskFolderProjectWorkler.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -267,7 +268,10 @@ const makeMigrationLoader = (throughId?: number) =>
   );
 
 // IDs 001–004 belong to the old fork's provider migrations and must never be reused.
-const dulliMigrationEntries = [[5, "MoveDulliToPi", MoveDulliToPi]] as const;
+const dulliMigrationEntries = [
+  [5, "MoveDulliToPi", MoveDulliToPi],
+  [6, "TaskFolderProjectWorkler", TaskFolderProjectWorkler],
+] as const;
 
 const FIRST_V2_MIGRATION_ID = 55;
 

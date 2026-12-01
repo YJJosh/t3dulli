@@ -54,12 +54,20 @@ export type WorkspaceScanFoldersResult = typeof WorkspaceScanFoldersResult.Type;
 /** A new worktree thread isolates every tracked repository by default only up to this many. */
 export const TASK_FOLDER_DEFAULT_REPOSITORIES_MAX = 8;
 
+/** A checkout Workler cloned from its repository; without it a checkout is a linked `git worktree`. */
+export const TaskFolderWorklerClone = Schema.Struct({
+  /** The workspace name in the repository's Workler records. */
+  name: TrimmedNonEmptyString,
+});
+export type TaskFolderWorklerClone = typeof TaskFolderWorklerClone.Type;
+
 /** A tracked repository's own worktree inside a thread's task folder. */
 export const TaskFolderRepository = Schema.Struct({
   /** The tracked folder's path, as the project stores it. */
   repositoryPath: TrimmedNonEmptyString,
   worktreePath: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString,
+  workler: Schema.optional(TaskFolderWorklerClone),
 });
 export type TaskFolderRepository = typeof TaskFolderRepository.Type;
 
@@ -78,6 +86,8 @@ export const TaskFolder = Schema.Struct({
   projectPath: TrimmedNonEmptyString,
   /** False when the project folder is not a repository: `projectPath` then links to its files. */
   projectIsWorktree: Schema.Boolean,
+  /** Set when the project folder's checkout is a Workler clone. */
+  projectWorkler: Schema.optional(TaskFolderWorklerClone),
   repositories: Schema.Array(TaskFolderRepository),
 });
 export type TaskFolder = typeof TaskFolder.Type;

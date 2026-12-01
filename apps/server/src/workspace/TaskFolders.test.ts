@@ -21,6 +21,7 @@ import type * as Scope from "effect/Scope";
 
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as WorklerWorkspaceService from "../vcs/WorklerWorkspaceService.ts";
 import * as TaskFolders from "./TaskFolders.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
 import {
@@ -33,8 +34,12 @@ import {
 
 const threadId = ThreadId.make("thread:task-folders");
 
-const layerFor = (state: TaskFoldersTestState, policy?: ManagedPolicyDocument) =>
-  layerTaskFoldersWithGit(state, policy).pipe(
+const layerFor = (
+  state: TaskFoldersTestState,
+  policy?: ManagedPolicyDocument,
+  newCheckouts?: "workler" | "git",
+) =>
+  layerTaskFoldersWithGit(state, policy, newCheckouts).pipe(
     Layer.provideMerge(
       GitVcsDriver.layer.pipe(
         Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-task-folders-" })),
@@ -101,9 +106,10 @@ const withState = <A, E>(
     state: TaskFoldersTestState,
   ) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof layerFor>> | Scope.Scope>,
   policy?: ManagedPolicyDocument,
+  newCheckouts?: "workler" | "git",
 ) => {
   const state: TaskFoldersTestState = { workspaceRoot: "/unset", trackedFolders: [], thread: null };
-  return test(state).pipe(Effect.provide(layerFor(state, policy)), Effect.scoped);
+  return test(state).pipe(Effect.provide(layerFor(state, policy, newCheckouts)), Effect.scoped);
 };
 
 it.live("lays a plain wrapper out as links around its repositories' worktrees", () =>
@@ -1514,5 +1520,250 @@ it.live("leaves an approved layout command unrun when policy turns layout comman
       organization: "Example Corp",
       limits: { worktreeLayoutCommands: false },
     },
+  ),
+);
+
+/**
+ * A Git project `x/ctx` with a sibling repository `x/app`, and `x/ctx/vendor/lib`, a repository
+ * of its own inside the project that the project ignores.
+ */
+const worklerProject = Effect.fnUntraced(function* (state: TaskFoldersTestState) {
+  const tools = yield* fixture;
+  const { fileSystem, path, run, repository } = tools;
+  const ctx = yield* repository("x/ctx");
+  yield* fileSystem.writeFileString(path.join(ctx, ".gitignore"), "vendor/\n");
+  yield* run(ctx, "add", ".gitignore");
+  yield* run(ctx, "commit", "-m", "ignore vendor");
+  const app = yield* repository("x/app");
+  const lib = yield* repository("x/ctx/vendor/lib");
+  state.workspaceRoot = ctx;
+  state.trackedFolders = tracked(app, lib);
+  const workler = yield* WorklerWorkspaceService.make;
+  return { ...tools, ctx, app, lib, workler };
+});
+
+it.live("clones each checkout of a new task folder with Workler, laid out as worktrees are", () =>
+  withState(
+    (state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, run, worktreeCount, ctx, app, lib, workler } =
+          yield* worklerProject(state);
+        const taskFolders = yield* TaskFolders.TaskFolders;
+
+        const { taskFolder } = yield* create("feature");
+        const { root, projectPath } = taskFolder;
+        const appClone = path.join(root, "app");
+        const libCheckout = path.join(projectPath, "vendor", "lib");
+
+        assert.equal(projectPath, path.join(root, "ctx"));
+        assert.isTrue(taskFolder.projectIsWorktree);
+        assert.isDefined(taskFolder.projectWorkler);
+        const [appRecord, libRecord] = taskFolder.repositories.toSorted(byName);
+        assert.equal(appRecord!.worktreePath, appClone);
+        assert.isDefined(appRecord!.workler);
+        // Workler clones nothing inside another work tree: this one stays a linked worktree.
+        assert.deepEqual(libRecord, {
+          repositoryPath: lib,
+          worktreePath: libCheckout,
+          name: "lib",
+        });
+        assert.deepEqual(yield* taskFolders.find(root), taskFolder);
+        for (const [clone, source, name] of [
+          [projectPath, ctx, taskFolder.projectWorkler!.name],
+          [appClone, app, appRecord!.workler!.name],
+        ] as const) {
+          assert.deepInclude(yield* workler.identifyWorkspace(clone), { root: source, name });
+          assert.equal(yield* run(clone, "symbolic-ref", "--short", "HEAD"), "feature");
+          assert.equal(yield* worktreeCount(source), 1);
+          // The branch lives in the clone until it is removed.
+          assert.equal(yield* run(source, "branch", "--list", "feature"), "");
+        }
+        assert.equal(yield* worktreeCount(lib), 2);
+
+        // Work in a clone, and a checkpoint of it, outlive the clone in its repository.
+        yield* fileSystem.writeFileString(path.join(appClone, "change.md"), "work\n");
+        yield* run(appClone, "add", ".");
+        yield* run(
+          appClone,
+          "-c",
+          "user.name=Task folders",
+          "-c",
+          "user.email=task-folders@example.test",
+          "commit",
+          "-m",
+          "work",
+        );
+        const work = yield* run(appClone, "rev-parse", "HEAD");
+        yield* run(appClone, "update-ref", "refs/t3/checkpoints/turn-1", work);
+        const removal = yield* taskFolders.remove({
+          root,
+          force: false,
+          forget: true,
+          projectCommands: "permitted",
+        });
+
+        assert.deepEqual(removal.kept, []);
+        assert.sameMembers([...removal.removed], [appClone, libCheckout, projectPath]);
+        assert.equal(yield* run(app, "rev-parse", "feature"), work);
+        assert.equal(yield* run(app, "rev-parse", "refs/t3/checkpoints/turn-1"), work);
+        assert.equal(yield* run(app, "symbolic-ref", "--short", "HEAD"), "main");
+        assert.isFalse(yield* fileSystem.exists(root));
+        assert.isNull(yield* taskFolders.find(root));
+        assert.isTrue(yield* fileSystem.exists(path.join(app, "README.md")));
+        for (const source of [ctx, app]) {
+          const listed = yield* workler.listWorkspaces(source);
+          assert.deepEqual(
+            listed.map((entry) => entry.name),
+            ["main"],
+          );
+        }
+      }),
+    undefined,
+    "workler",
+  ),
+);
+
+it.live("restores a removed Workler clone on the thread's branch and renames it there", () =>
+  withState(
+    (state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, run, repository, app, workler } = yield* worklerProject(state);
+        const taskFolders = yield* TaskFolders.TaskFolders;
+        const { taskFolder } = yield* create("feature", [{ path: app }]);
+        const appClone = path.join(taskFolder.root, "app");
+        yield* fileSystem.writeFileString(path.join(appClone, "change.md"), "work\n");
+        yield* run(appClone, "add", ".");
+        yield* run(
+          appClone,
+          "-c",
+          "user.name=Task folders",
+          "-c",
+          "user.email=task-folders@example.test",
+          "commit",
+          "-m",
+          "work",
+        );
+        const work = yield* run(appClone, "rev-parse", "HEAD");
+
+        // As storage cleanup does: the checkouts go, the record stays for the thread to resume.
+        const removal = yield* taskFolders.remove({
+          root: taskFolder.root,
+          force: false,
+          forget: false,
+          projectCommands: "permitted",
+        });
+        assert.deepEqual(removal.kept, []);
+        assert.isFalse(yield* fileSystem.exists(appClone));
+        const recorded = (yield* taskFolders.find(taskFolder.root))!;
+        assert.deepEqual(recorded, taskFolder);
+
+        yield* taskFolders.restore({
+          taskFolder: recorded,
+          branch: "feature",
+          projectCommands: "permitted",
+          recreate: () => Effect.die("a clone is not recreated as a worktree"),
+        });
+        for (const [clone, record] of [
+          [taskFolder.projectPath, taskFolder.projectWorkler!],
+          [appClone, taskFolder.repositories[0]!.workler!],
+        ] as const) {
+          assert.equal((yield* workler.identifyWorkspace(clone))?.name, record.name);
+          assert.equal(yield* run(clone, "symbolic-ref", "--short", "HEAD"), "feature");
+        }
+        assert.equal(yield* run(appClone, "rev-parse", "HEAD"), work);
+
+        // A clone the user deleted by hand comes back too, on a branch its repository has.
+        yield* fileSystem.remove(appClone, { recursive: true });
+        yield* taskFolders.restore({
+          taskFolder: recorded,
+          branch: "feature",
+          projectCommands: "permitted",
+          recreate: () => Effect.die("a clone is not recreated as a worktree"),
+        });
+        assert.equal(yield* run(appClone, "rev-parse", "HEAD"), work);
+
+        // The branch is renamed in each clone; the repositories keep theirs.
+        const { branch } = yield* taskFolders.renameBranch({
+          root: taskFolder.root,
+          oldBranch: "feature",
+          newBranch: "renamed",
+        });
+        assert.equal(branch, "renamed");
+        for (const clone of [taskFolder.projectPath, appClone]) {
+          assert.equal(yield* run(clone, "symbolic-ref", "--short", "HEAD"), "renamed");
+        }
+        assert.equal(yield* run(app, "rev-parse", "feature"), work);
+
+        // A repository added later follows the folder: it is cloned too.
+        const web = yield* repository("x/web");
+        state.trackedFolders = [...state.trackedFolders, ...tracked(web)];
+        state.thread = { worktreePath: taskFolder.projectPath, branch: "renamed" };
+        const added = yield* taskFolders.addRepository({ threadId, repositoryPath: web });
+        const webRecord = added.repositories.find((entry) => entry.repositoryPath === web)!;
+        assert.isDefined(webRecord.workler);
+        assert.equal(
+          yield* run(webRecord.worktreePath, "symbolic-ref", "--short", "HEAD"),
+          "renamed",
+        );
+      }),
+    undefined,
+    "workler",
+  ),
+);
+
+it.live("keeps linked worktrees when new isolated checkouts are Git worktrees", () =>
+  withState(
+    (state) =>
+      Effect.gen(function* () {
+        const { run, worktreeCount, ctx, app, workler } = yield* worklerProject(state);
+        const { taskFolder } = yield* create("feature", [{ path: app }]);
+
+        assert.isUndefined(taskFolder.projectWorkler);
+        assert.isUndefined(taskFolder.repositories[0]!.workler);
+        for (const source of [ctx, app]) {
+          assert.equal(yield* worktreeCount(source), 2);
+          assert.equal(yield* run(source, "rev-parse", "--abbrev-ref", "feature"), "feature");
+        }
+        assert.isNull(yield* workler.identifyWorkspace(taskFolder.projectPath));
+      }),
+    undefined,
+    "git",
+  ),
+);
+
+it.live("removes the clones it made when one repository cannot be cloned", () =>
+  withState(
+    (state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, run, repository, ctx, app, workler } =
+          yield* worklerProject(state);
+        // Workler refuses a repository whose .workler file it cannot read.
+        const broken = yield* repository("x/broken");
+        yield* fileSystem.writeFileString(path.join(broken, ".workler"), "not a rule\n");
+        yield* run(app, "branch", "feature-2");
+        state.trackedFolders = tracked(app, broken);
+        const config = yield* ServerConfig.ServerConfig;
+
+        const error = yield* create("feature-2").pipe(Effect.flip);
+
+        assert.include(
+          String((error as { readonly detail?: string }).detail),
+          "Could not create the broken worktree",
+        );
+
+        // The branch the repository already had is its own, and no clone is left anywhere.
+        assert.equal(yield* run(app, "rev-parse", "--abbrev-ref", "feature-2"), "feature-2");
+        for (const source of [ctx, app, broken]) {
+          assert.deepEqual(
+            (yield* workler.listWorkspaces(source)).map((entry) => entry.name),
+            ["main"],
+          );
+          assert.equal(yield* run(source, "branch", "--list", "feature-2-2"), "");
+        }
+        assert.deepEqual(yield* fileSystem.readDirectory(path.join(config.worktreesDir, "x")), []);
+        assert.deepEqual(yield* (yield* TaskFolderStore.TaskFolderStore).list, []);
+      }),
+    undefined,
+    "workler",
   ),
 );

@@ -12,6 +12,7 @@ import { workerThreadEnvironment } from "../process/workerThreadEnvironment.ts";
 type WorklerMethod =
   | "createWorkspace"
   | "discoverProjects"
+  | "identifyWorkspace"
   | "initProject"
   | "inspectProject"
   | "listWorkspaces"
@@ -61,6 +62,15 @@ export interface WorklerCreateWorkspaceInput {
   readonly base?: string | undefined;
   readonly branch?: string | undefined;
   readonly checkout?: string | undefined;
+  /** An absolute folder to clone into instead of the repository's workspaces folder. */
+  readonly target?: string | undefined;
+}
+
+/** The Workler clone at a folder: the repository it came from and its name there. */
+export interface WorklerWorkspaceIdentity {
+  readonly root: string;
+  readonly name: string;
+  readonly path: string;
 }
 
 export interface WorklerWorkspaceSummary {
@@ -99,7 +109,13 @@ export class WorklerWorkspaceService extends Context.Service<
       readonly root: string;
       readonly name: string;
       readonly force?: boolean | undefined;
+      /** The folder a workspace made with `target` must be at. */
+      readonly target?: string | undefined;
     }) => Effect.Effect<{ readonly name: string; readonly path: string }, WorklerWorkspaceError>;
+    /** The clone at exactly `dir`, or null when it is not one. Reads only. */
+    readonly identifyWorkspace: (
+      dir: string,
+    ) => Effect.Effect<WorklerWorkspaceIdentity | null, WorklerWorkspaceError>;
     /** The group at `root`, or null when `root` is a repository or a plain folder. */
     readonly inspectGroup: (
       root: string,
@@ -188,6 +204,7 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
             ...(input.base === undefined ? {} : { base: input.base }),
             ...(input.branch === undefined ? {} : { branch: input.branch }),
             ...(input.checkout === undefined ? {} : { checkout: input.checkout }),
+            ...(input.target === undefined ? {} : { target: input.target }),
             // T3 runs the project's own setup script for new worktrees.
             setup: false,
           },
@@ -208,7 +225,7 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
               call("WorklerWorkspaceService.createWorkspace", input.root, "removeWorkspace", [
                 input.root,
                 input.name,
-                { force: true },
+                { force: true, ...(input.target === undefined ? {} : { target: input.target }) },
               ]).pipe(
                 Effect.matchEffect({
                   onFailure: (cleanup) =>
@@ -254,8 +271,23 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
         call("WorklerWorkspaceService.removeWorkspace", input.root, "removeWorkspace", [
           input.root,
           input.name,
-          input.force === undefined ? {} : { force: input.force },
+          {
+            ...(input.force === undefined ? {} : { force: input.force }),
+            ...(input.target === undefined ? {} : { target: input.target }),
+          },
         ]).pipe(Effect.map((removed) => ({ name: removed.name, path: removed.path }))),
+      ),
+    ),
+    identifyWorkspace: Effect.fn("WorklerWorkspaceService.identifyWorkspace")((dir) =>
+      read(
+        call("WorklerWorkspaceService.identifyWorkspace", dir, "identifyWorkspace", [dir]).pipe(
+          // The worker sends a missing identity as null.
+          Effect.map((identity) =>
+            identity == null
+              ? null
+              : { root: identity.root, name: identity.name, path: identity.path },
+          ),
+        ),
       ),
     ),
     inspectGroup: Effect.fn("WorklerWorkspaceService.inspectGroup")((root) =>

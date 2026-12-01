@@ -251,6 +251,77 @@ export const copyCloneCommit = Effect.fn("WorklerGitWorkspaceDriver.copyCloneCom
   });
 });
 
+/** What `git worktree add` would also do for a new clone: its submodules and its branch's base. */
+export const prepareWorklerClone = Effect.fn("WorklerGitWorkspaceDriver.prepareClone")(
+  function* (input: {
+    readonly git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">;
+    readonly path: Path.Path;
+    readonly fileSystem?: FileSystem.FileSystem | undefined;
+    readonly clone: string;
+    readonly create: Pick<VcsCreateWorktreeInput, "cwd" | "refName" | "newRefName" | "baseRefName">;
+    readonly options?: GitVcsDriver.CreateWorktreeOptions | undefined;
+  }) {
+    if (input.fileSystem)
+      yield* initializeWorkspaceSubmodules({
+        cwd: input.clone,
+        fileSystem: input.fileSystem,
+        path: input.path,
+        git: input.git,
+        options: input.options,
+      });
+
+    if (input.create.newRefName && input.create.baseRefName) {
+      const remoteNames = yield* input.git
+        .execute({
+          operation: "WorklerGitWorkspaceDriver.remoteNames",
+          cwd: input.create.cwd,
+          args: ["remote"],
+          timeoutMs: 5_000,
+        })
+        .pipe(
+          Effect.map((result) => parseRemoteNames(result.stdout)),
+          Effect.orElseSucceed(() => []),
+        );
+      // Launch passes a fetched base as refs/remotes/<remote>/<branch>. gh wants the
+      // branch name; T3 diffs against the full remote ref, like GitVcsDriver.createWorktree.
+      const remoteBase = input.create.baseRefName.startsWith("refs/heads/")
+        ? null
+        : parseRemoteRefWithRemoteNames(
+            input.create.baseRefName.replace(/^refs\/remotes\//, ""),
+            remoteNames,
+          );
+      const baseBranch =
+        remoteBase?.branchName ?? input.create.baseRefName.replace(/^refs\/heads\//, "");
+      yield* input.git.execute({
+        operation: "GitVcsDriver.createWorktree.configureBaseRef",
+        cwd: input.clone,
+        args: ["config", `branch.${input.create.newRefName}.gh-merge-base`, baseBranch],
+        timeoutMs: 10_000,
+      });
+      if (remoteBase) {
+        yield* input.git.execute({
+          operation: "GitVcsDriver.createWorktree.configureComparisonRef",
+          cwd: input.clone,
+          args: [
+            "config",
+            `branch.${input.create.newRefName}.t3-merge-base-ref`,
+            `refs/remotes/${remoteBase.remoteRef}`,
+          ],
+          timeoutMs: 10_000,
+        });
+      }
+      if (remoteBase && /^[0-9a-f]{40}$/i.test(input.create.refName)) {
+        yield* input.git.execute({
+          operation: "GitVcsDriver.createWorktree.pinBaseTrackingRef",
+          cwd: input.clone,
+          args: ["update-ref", `refs/remotes/${remoteBase.remoteRef}`, input.create.refName],
+          timeoutMs: 10_000,
+        });
+      }
+    }
+  },
+);
+
 function isPathInside(path: Path.Path, parent: string, candidate: string): boolean {
   const relative = path.relative(parent, candidate);
   return (
@@ -415,64 +486,14 @@ export const withWorklerWorkspaceSupport = (input: {
       });
     }
 
-    if (input.fileSystem)
-      yield* initializeWorkspaceSubmodules({
-        cwd: managedWorkspace.path,
-        fileSystem: input.fileSystem,
-        path: input.path,
-        git: input.git,
-        options,
-      });
-
-    if (createInput.newRefName && createInput.baseRefName) {
-      const remoteNames = yield* input.git
-        .execute({
-          operation: "WorklerGitWorkspaceDriver.remoteNames",
-          cwd: createInput.cwd,
-          args: ["remote"],
-          timeoutMs: 5_000,
-        })
-        .pipe(
-          Effect.map((result) => parseRemoteNames(result.stdout)),
-          Effect.orElseSucceed(() => []),
-        );
-      // Launch passes a fetched base as refs/remotes/<remote>/<branch>. gh wants the
-      // branch name; T3 diffs against the full remote ref, like GitVcsDriver.createWorktree.
-      const remoteBase = createInput.baseRefName.startsWith("refs/heads/")
-        ? null
-        : parseRemoteRefWithRemoteNames(
-            createInput.baseRefName.replace(/^refs\/remotes\//, ""),
-            remoteNames,
-          );
-      const baseBranch =
-        remoteBase?.branchName ?? createInput.baseRefName.replace(/^refs\/heads\//, "");
-      yield* input.git.execute({
-        operation: "GitVcsDriver.createWorktree.configureBaseRef",
-        cwd: managedWorkspace.path,
-        args: ["config", `branch.${createInput.newRefName}.gh-merge-base`, baseBranch],
-        timeoutMs: 10_000,
-      });
-      if (remoteBase) {
-        yield* input.git.execute({
-          operation: "GitVcsDriver.createWorktree.configureComparisonRef",
-          cwd: managedWorkspace.path,
-          args: [
-            "config",
-            `branch.${createInput.newRefName}.t3-merge-base-ref`,
-            `refs/remotes/${remoteBase.remoteRef}`,
-          ],
-          timeoutMs: 10_000,
-        });
-      }
-      if (remoteBase && /^[0-9a-f]{40}$/i.test(createInput.refName)) {
-        yield* input.git.execute({
-          operation: "GitVcsDriver.createWorktree.pinBaseTrackingRef",
-          cwd: managedWorkspace.path,
-          args: ["update-ref", `refs/remotes/${remoteBase.remoteRef}`, createInput.refName],
-          timeoutMs: 10_000,
-        });
-      }
-    }
+    yield* prepareWorklerClone({
+      git: input.git,
+      path: input.path,
+      fileSystem: input.fileSystem,
+      clone: managedWorkspace.path,
+      create: createInput,
+      options,
+    });
 
     return {
       worktree: {

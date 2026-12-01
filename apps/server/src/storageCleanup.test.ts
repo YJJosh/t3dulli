@@ -1144,6 +1144,59 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
   ),
 );
 
+it.live("removes a task folder's Workler clones through Workler, keeping their branches", () =>
+  runCleanupTest(
+    Effect.gen(function* () {
+      const { service, fs, repo, command, setTaskFolders, setThreads } = yield* cleanupFixture();
+      const api = `${repo}-api`;
+      yield* fs.makeDirectory(api, { recursive: true });
+      yield* command(api, ["init", "-b", "main"]);
+      yield* command(api, ["config", "user.email", "cleanup@example.test"]);
+      yield* command(api, ["config", "user.name", "Cleanup test"]);
+      yield* fs.writeFileString(`${api}/tracked.txt`, "original\n");
+      yield* command(api, ["add", "."]);
+      yield* command(api, ["commit", "-m", "initial"]);
+      const context = yield* Layer.build(
+        layerTaskFoldersWithGit(
+          { workspaceRoot: repo, trackedFolders: [{ name: "api", path: api }], thread: null },
+          undefined,
+          "workler",
+        ).pipe(Layer.provide(NodeCrypto.layer)),
+      );
+      const taskFolders = Context.get(context, TaskFolders.TaskFolders);
+      const plan = yield* taskFolders.plan({ projectId: ProjectId.make("project-1") });
+      const { taskFolder } = yield* taskFolders.create({
+        plan: plan!,
+        branch: "task",
+        projectStart: { refName: "main", baseRefName: "main" },
+        startFromOrigin: false,
+        projectCommands: "permitted",
+      });
+      const clones = [taskFolder.projectPath, taskFolder.repositories[0]!.worktreePath];
+      expect(taskFolder.projectWorkler).toBeDefined();
+      expect(taskFolder.repositories[0]!.workler).toBeDefined();
+      setTaskFolders(taskFolders);
+      setThreads([shell({ branch: "task", worktreePath: taskFolder.projectPath })]);
+
+      const report = yield* service.runNow;
+
+      expect(
+        report.entries
+          .filter((entry) => entry.path?.startsWith(taskFolder.root))
+          .map(({ path, outcome }) => ({ path, outcome }))
+          .toSorted((left, right) => left.path!.localeCompare(right.path!)),
+      ).toEqual(clones.toSorted().map((path) => ({ path, outcome: "removed" })));
+      for (const [clone, source] of [
+        [clones[0]!, repo],
+        [clones[1]!, api],
+      ] as const) {
+        expect(yield* fs.exists(clone)).toBe(false);
+        expect((yield* command(source, ["branch", "--list", "task"])).stdout.trim()).toBe("task");
+      }
+    }),
+  ),
+);
+
 it.live("removes clean submodules recursively, including deinitialized repositories", () =>
   runCleanupTest(
     Effect.gen(function* () {

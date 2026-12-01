@@ -13,6 +13,7 @@ import {
   type TaskFolder,
   TaskFolderError,
   type TaskFolderRepository,
+  type TaskFolderWorklerClone,
   type ThreadId,
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
@@ -48,6 +49,13 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import {
+  keepWorklerCloneRefs,
+  mapWorklerError,
+  prepareWorklerClone,
+  sanitizeWorklerWorkspaceName,
+} from "../vcs/WorklerGitWorkspaceDriver.ts";
+import * as WorklerWorkspaceService from "../vcs/WorklerWorkspaceService.ts";
+import {
   removeEmptyDirectory,
   type RemoveEmptyDirectoryError,
 } from "../vcs/removeEmptyDirectory.ts";
@@ -63,6 +71,7 @@ import { withWorkspaceLease } from "./workspaceLease.ts";
 const REPOSITORY_CONCURRENCY = 4;
 const LAYOUT_COMMAND_TIMEOUT_MS = 600_000;
 const BRANCH_NAME_ATTEMPTS = 50;
+const WORKLER_NAME_ATTEMPTS = 20;
 
 /** What a new task folder will hold, decided before anything is created. */
 export interface TaskFolderPlan {
@@ -86,6 +95,8 @@ interface TaskFolderCheckout {
   readonly worktreePath: string;
   /** The checkout this is a worktree of. */
   readonly repositoryPath: string;
+  /** Set when the checkout is a Workler clone of the repository instead of a linked worktree. */
+  readonly workler?: TaskFolderWorklerClone | undefined;
 }
 
 export class TaskFolders extends Context.Service<
@@ -554,6 +565,176 @@ const make = Effect.gen(function* () {
       : `${checkout.worktreePath} is not on the branch ${branch}`;
   });
 
+  // Fork: new checkouts follow the "New isolated checkouts" setting and record what they became,
+  // so removal and restore follow the record, not the setting as it is now.
+  const workler = yield* Effect.serviceOption(WorklerWorkspaceService.WorklerWorkspaceService);
+  const worklerFor = (cwd: string) =>
+    Effect.fromOption(workler).pipe(
+      Effect.mapError(
+        () =>
+          new GitCommandError({
+            operation: "TaskFolders.workler",
+            command: "workler",
+            cwd,
+            detail: "This server cannot load Workler, which this checkout needs.",
+          }),
+      ),
+    );
+  const projectCheckout = (taskFolder: TaskFolder): TaskFolderCheckout => ({
+    worktreePath: taskFolder.projectPath,
+    repositoryPath: taskFolder.projectRoot,
+    workler: taskFolder.projectWorkler,
+  });
+  /** A project that lays its folder out with its own command always gets linked worktrees. */
+  const newCheckoutsAreClones = Effect.fnUntraced(function* (
+    operation: TaskFolderError["operation"],
+    projectRoot: string,
+  ) {
+    if (Option.isNone(workler) || (yield* worktreeLayout(projectRoot)) !== null) return false;
+    const current = yield* settings.getSettings.pipe(
+      Effect.mapError(fail(operation, "Could not read settings")),
+    );
+    return current.useWorklerForNewWorkspaces;
+  });
+  // Workler clones nothing inside another work tree, so a checkout nested in one stays a worktree.
+  const nestedIn = (worktreePath: string, others: ReadonlyArray<string>) =>
+    others.some((other) => other !== worktreePath && isWithinRoot(path, worktreePath, other));
+
+  /**
+   * Clones `create.cwd` into `create.path`, named after the task folder. Without `newRefName` the
+   * clone is on `refName`, which starts at the repository's HEAD when the repository lacks it.
+   * Uninterruptible through `onCreated`, so a cancelled caller still learns what to remove.
+   */
+  const createClone = Effect.fn("TaskFolders.createClone")(function* (
+    root: string,
+    create: Pick<VcsCreateWorktreeInput, "cwd" | "refName" | "newRefName" | "baseRefName"> & {
+      readonly path: string;
+    },
+    extra: {
+      readonly options?: GitVcsDriver.CreateWorktreeOptions | undefined;
+      /** Recreates this clone under its recorded name. */
+      readonly recorded?: TaskFolderWorklerClone | undefined;
+      readonly onCreated?: (clone: TaskFolderWorklerClone) => void;
+    } = {},
+  ) {
+    const service = yield* worklerFor(create.cwd);
+    const operation = "TaskFolders.createClone";
+    const baseName = extra.recorded?.name ?? sanitizeWorklerWorkspaceName(path.basename(root));
+    for (let attempt = 1; ; attempt++) {
+      const name = attempt === 1 ? baseName : `${baseName}-${attempt}`;
+      const made = yield* service
+        .createWorkspace({
+          root: create.cwd,
+          name,
+          target: create.path,
+          ...(create.newRefName === undefined
+            ? { branch: create.refName }
+            : { branch: create.newRefName, base: create.refName }),
+        })
+        .pipe(
+          Effect.as(true),
+          // The name is taken in this repository, by another folder's clone.
+          Effect.catchIf(
+            (error) =>
+              error.code === "WORKSPACE_EXISTS" &&
+              extra.recorded === undefined &&
+              attempt < WORKLER_NAME_ATTEMPTS,
+            () => Effect.succeed(false),
+          ),
+          Effect.mapError((error) => mapWorklerError(operation, create.cwd, error)),
+        );
+      if (!made) continue;
+      const clone = { name } satisfies TaskFolderWorklerClone;
+      extra.onCreated?.(clone);
+      yield* prepareWorklerClone({
+        git: gitDriver,
+        path,
+        fileSystem,
+        clone: create.path,
+        create,
+        options: extra.options,
+      }).pipe(
+        Effect.onError(() =>
+          service
+            .removeWorkspace({ root: create.cwd, name, target: create.path, force: true })
+            .pipe(Effect.ignore),
+        ),
+      );
+      yield* extra.options?.progress?.onWorktreeClaimed?.(create.path) ?? Effect.void;
+      return clone;
+    }
+  }, Effect.uninterruptible);
+
+  /**
+   * Copies the clone's branches, tags and checkpoints into its repository, then removes it, or
+   * with `discard` drops them: the repository's own branches are never touched either way.
+   */
+  const removeClone = Effect.fnUntraced(function* (
+    checkout: TaskFolderCheckout,
+    clone: TaskFolderWorklerClone,
+    force: boolean,
+    discard: boolean,
+  ) {
+    const service = yield* worklerFor(checkout.repositoryPath);
+    if (!discard && (yield* exists(checkout.worktreePath)))
+      yield* keepWorklerCloneRefs(gitDriver, {
+        source: checkout.repositoryPath,
+        clone: checkout.worktreePath,
+      });
+    yield* service
+      .removeWorkspace({
+        root: checkout.repositoryPath,
+        name: clone.name,
+        target: checkout.worktreePath,
+        force: force || discard,
+      })
+      .pipe(
+        Effect.mapError((error) =>
+          mapWorklerError("TaskFolders.removeClone", checkout.repositoryPath, error),
+        ),
+      );
+  });
+
+  /**
+   * Workler counts the empty folders a nested checkout leaves behind as files of the clone that
+   * holds it, and would keep that clone.
+   */
+  const removeFoldersLeftInClone = Effect.fnUntraced(function* (
+    taskFolder: TaskFolder,
+    worktreePath: string,
+  ) {
+    const holder = [
+      ...(taskFolder.projectWorkler === undefined ? [] : [taskFolder.projectPath]),
+      ...taskFolder.repositories.flatMap((repository) =>
+        repository.workler === undefined ? [] : [repository.worktreePath],
+      ),
+    ].find((clone) => clone !== worktreePath && isWithinRoot(path, worktreePath, clone));
+    if (holder === undefined) return;
+    for (
+      let folder = path.dirname(worktreePath);
+      folder !== holder;
+      folder = path.dirname(folder)
+    ) {
+      if (!(yield* removeEmptyDirectory(folder).pipe(Effect.orElseSucceed(() => false)))) return;
+    }
+  });
+
+  /** Whether the checkout at its path is the one its record names. */
+  const isThreadCheckout = Effect.fnUntraced(function* (checkout: TaskFolderCheckout) {
+    if (checkout.workler === undefined) return (yield* linkedGitDir(checkout)) !== null;
+    if (Option.isNone(workler)) return false;
+    const identity = yield* workler.value
+      .identifyWorkspace(checkout.worktreePath)
+      .pipe(Effect.orElseSucceed(() => null));
+    const real = (target: string) =>
+      fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => target));
+    return (
+      identity !== null &&
+      identity.name === checkout.workler.name &&
+      (yield* real(identity.root)) === (yield* real(checkout.repositoryPath))
+    );
+  });
+
   const mapped = (taskFolder: Pick<TaskFolder, "root" | "anchor">, source: string) =>
     path.join(taskFolder.root, path.relative(taskFolder.anchor, source));
   const depth = (target: string) => path.resolve(target).split(path.sep).length;
@@ -862,6 +1043,8 @@ const make = Effect.gen(function* () {
     force: boolean,
     deleteBranch: string | undefined,
   ) {
+    if (checkout.workler !== undefined)
+      return yield* removeClone(checkout, checkout.workler, force, deleteBranch !== undefined);
     yield* git.removeWorktree({
       cwd: checkout.repositoryPath,
       path: checkout.worktreePath,
@@ -913,9 +1096,7 @@ const make = Effect.gen(function* () {
     } else if (layout !== null) {
       const checkouts = [
         ...taskFolder.repositories,
-        ...(taskFolder.projectIsWorktree
-          ? [{ worktreePath: taskFolder.projectPath, repositoryPath: taskFolder.projectRoot }]
-          : []),
+        ...(taskFolder.projectIsWorktree ? [projectCheckout(taskFolder)] : []),
       ];
       const allGo = Effect.gen(function* () {
         for (const checkout of checkouts) {
@@ -945,9 +1126,21 @@ const make = Effect.gen(function* () {
     }
     const removeOne = Effect.fnUntraced(function* (checkout: TaskFolderCheckout) {
       if (!(yield* exists(checkout.worktreePath))) {
-        yield* git
-          .pruneWorktrees({ cwd: checkout.repositoryPath })
-          .pipe(Effect.ignoreCause({ log: true }));
+        const clone = checkout.workler;
+        yield* (
+          clone === undefined
+            ? git.pruneWorktrees({ cwd: checkout.repositoryPath })
+            : // Drops Workler's record of the clone; nothing is on disk.
+              worklerFor(checkout.repositoryPath).pipe(
+                Effect.flatMap((service) =>
+                  service.removeWorkspace({
+                    root: checkout.repositoryPath,
+                    name: clone.name,
+                    target: checkout.worktreePath,
+                  }),
+                ),
+              )
+        ).pipe(Effect.ignoreCause({ log: true }));
         return true;
       }
       const { keep, force } = yield* verdict(checkout);
@@ -960,6 +1153,7 @@ const make = Effect.gen(function* () {
         force,
         keepBranchIn.has(checkout.repositoryPath) ? undefined : input.deleteBranch,
       ).pipe(
+        Effect.andThen(removeFoldersLeftInClone(taskFolder, checkout.worktreePath)),
         Effect.as(true),
         Effect.tap(() => Effect.sync(() => removed.push(checkout.worktreePath))),
         Effect.catch((cause) =>
@@ -994,10 +1188,7 @@ const make = Effect.gen(function* () {
         if (yield* exists(projectPath))
           kept.push({ path: projectPath, reason: "holds a repository that was kept" });
       } else {
-        projectGone = yield* removeOne({
-          worktreePath: projectPath,
-          repositoryPath: taskFolder.projectRoot,
-        });
+        projectGone = yield* removeOne(projectCheckout(taskFolder));
       }
     } else if (!projectHoldsKept) {
       // A folder that stays keeps its links: restoring relinks only a folder that is gone.
@@ -1059,6 +1250,7 @@ const make = Effect.gen(function* () {
     startFromOrigin: boolean,
     baseBranch: string | undefined,
     recordBranch: <A, E>(exit: Exit.Exit<A, E>) => Effect.Effect<void>,
+    clone: boolean,
   ) {
     const worktreePath = mapped(taskFolder, repository.path);
     // The project's own checkout (a post-checkout hook, say) already provided this repository.
@@ -1070,20 +1262,22 @@ const make = Effect.gen(function* () {
       return null;
     yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true });
     const start = yield* repositoryStart(repository.path, startFromOrigin, baseBranch);
-    yield* git
-      .createWorktree({
-        cwd: repository.path,
-        refName: start.refName,
-        newRefName: branch,
-        baseRefName: start.baseRefName,
-        path: worktreePath,
-      })
-      .pipe(Effect.onExit(recordBranch));
+    const checkout = {
+      cwd: repository.path,
+      refName: start.refName,
+      newRefName: branch,
+      baseRefName: start.baseRefName,
+      path: worktreePath,
+    };
+    // A clone makes no branch in the repository, so it records none.
+    const cloned = clone ? yield* createClone(taskFolder.root, checkout) : undefined;
+    if (!clone) yield* git.createWorktree(checkout).pipe(Effect.onExit(recordBranch));
     return {
       repository: {
         repositoryPath: repository.path,
         worktreePath,
         name: repository.name,
+        ...(cloned === undefined ? {} : { workler: cloned }),
       } satisfies TaskFolderRepository,
       fromOrigin: start.refName !== start.baseRefName,
     };
@@ -1122,8 +1316,13 @@ const make = Effect.gen(function* () {
         repositories: [],
       };
       const created: TaskFolderRepository[] = [];
+      let projectWorkler: TaskFolderWorklerClone | undefined;
       let repositoriesStartedFromOrigin = false;
-      const current = (): TaskFolder => ({ ...empty, repositories: [...created] });
+      const current = (): TaskFolder => ({
+        ...empty,
+        ...(projectWorkler === undefined ? {} : { projectWorkler }),
+        repositories: [...created],
+      });
       const checkedOutFrom = [
         ...(taskPlan.projectIsRepository ? [taskPlan.projectRoot] : []),
         ...taskPlan.trackedRepositories,
@@ -1238,20 +1437,30 @@ const make = Effect.gen(function* () {
             repositoriesStartedFromOrigin: false,
           };
         }
+        const clones = yield* newCheckoutsAreClones("create", taskPlan.projectRoot);
         if (taskPlan.projectIsRepository) {
           yield* fileSystem.makeDirectory(path.dirname(empty.projectPath), { recursive: true });
-          yield* git
-            .createWorktree(
-              {
-                cwd: taskPlan.projectRoot,
-                refName: input.projectStart.refName,
-                newRefName: branch,
-                baseRefName: input.projectStart.baseRefName,
-                path: empty.projectPath,
+          const checkout = {
+            cwd: taskPlan.projectRoot,
+            refName: input.projectStart.refName,
+            newRefName: branch,
+            baseRefName: input.projectStart.baseRefName,
+            path: empty.projectPath,
+          };
+          const options =
+            input.projectProgress === undefined ? {} : { progress: input.projectProgress };
+          if (clones) {
+            yield* createClone(root, checkout, {
+              options,
+              onCreated: (clone) => {
+                projectWorkler = clone;
               },
-              input.projectProgress === undefined ? {} : { progress: input.projectProgress },
-            )
-            .pipe(Effect.onExit(recordBranch(taskPlan.projectRoot)));
+            });
+          } else {
+            yield* git
+              .createWorktree(checkout, options)
+              .pipe(Effect.onExit(recordBranch(taskPlan.projectRoot)));
+          }
         } else {
           yield* linkFolder(taskPlan.projectRoot, empty.projectPath, taskPlan.trackedRepositories);
         }
@@ -1282,6 +1491,11 @@ const make = Effect.gen(function* () {
                     input.startFromOrigin,
                     input.baseBranch,
                     recordBranch(repository.path),
+                    clones &&
+                      !nestedIn(mapped(empty, repository.path), [
+                        ...(taskPlan.projectIsRepository ? [empty.projectPath] : []),
+                        ...taskPlan.repositories.map((other) => mapped(empty, other.path)),
+                      ]),
                   )
               ).pipe(
                 Effect.tap((worktree) =>
@@ -1475,24 +1689,42 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(fail("add-repository", "Could not list branches")))).includes(
           branch,
         );
+        // The folder's checkouts say what it was made with; one with none follows the setting.
+        const recorded = [
+          ...(taskFolder.projectIsWorktree ? [projectCheckout(taskFolder)] : []),
+          ...taskFolder.repositories,
+        ];
+        const clone =
+          !nestedIn(
+            worktreePath,
+            recorded.map((checkout) => checkout.worktreePath),
+          ) &&
+          (recorded.length > 0
+            ? recorded.some((checkout) => checkout.workler !== undefined)
+            : yield* newCheckoutsAreClones("add-repository", taskFolder.projectRoot));
+        let cloned: TaskFolderWorklerClone | undefined;
         yield* Effect.gen(function* () {
           yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true });
-          if (existing) {
-            // The thread's branch is already there, so it is checked out, not started again.
-            yield* git.createWorktree({
-              cwd: repositoryPath,
-              refName: branch,
-              path: worktreePath,
+          // The thread's branch is already there, so it is checked out, not started again.
+          const checkout = existing
+            ? { cwd: repositoryPath, refName: branch, path: worktreePath }
+            : yield* repositoryStart(repositoryPath, startFromOrigin).pipe(
+                Effect.map((start) => ({
+                  cwd: repositoryPath,
+                  refName: start.refName,
+                  newRefName: branch,
+                  baseRefName: start.baseRefName,
+                  path: worktreePath,
+                })),
+              );
+          if (clone) {
+            yield* createClone(taskFolder.root, checkout, {
+              onCreated: (made) => {
+                cloned = made;
+              },
             });
           } else {
-            const start = yield* repositoryStart(repositoryPath, startFromOrigin);
-            yield* git.createWorktree({
-              cwd: repositoryPath,
-              refName: start.refName,
-              newRefName: branch,
-              baseRefName: start.baseRefName,
-              path: worktreePath,
-            });
+            yield* git.createWorktree(checkout);
           }
         }).pipe(
           Effect.onError(() => relink),
@@ -1502,7 +1734,12 @@ const make = Effect.gen(function* () {
           ...taskFolder,
           repositories: [
             ...taskFolder.repositories,
-            { repositoryPath, worktreePath, name: folder.name },
+            {
+              repositoryPath,
+              worktreePath,
+              name: folder.name,
+              ...(cloned === undefined ? {} : { workler: cloned }),
+            },
           ],
         };
         yield* store
@@ -1510,7 +1747,7 @@ const make = Effect.gen(function* () {
           .pipe(
             Effect.onError(() =>
               removeCheckout(
-                { repositoryPath, worktreePath },
+                { repositoryPath, worktreePath, workler: cloned },
                 true,
                 existing ? undefined : branch,
               ).pipe(Effect.ignoreCause({ log: true }), Effect.andThen(relink)),
@@ -1610,6 +1847,7 @@ const make = Effect.gen(function* () {
       path.resolve(taskFolder.projectRoot, entry),
     );
     const cloned = yield* Effect.filter(taskFolder.repositories, (repository) =>
+      repository.workler === undefined &&
       ignored.some((root) => isWithinRoot(path, repository.repositoryPath, root)) &&
       isWithinRoot(path, repository.repositoryPath, taskFolder.projectRoot) &&
       isWithinRoot(path, repository.worktreePath, taskFolder.projectPath)
@@ -1663,22 +1901,24 @@ const make = Effect.gen(function* () {
     const recreateMissing = Effect.fnUntraced(function* (checkout: TaskFolderCheckout) {
       if (yield* isRepository(checkout.worktreePath)) {
         // Another checkout in its place is not the thread's: resuming there would work on it.
-        if ((yield* linkedGitDir(checkout)) !== null) return;
+        if (yield* isThreadCheckout(checkout)) return;
         return yield* new TaskFolderError({
           operation: "create",
-          detail: `${checkout.worktreePath} holds a checkout that is not a worktree of ${checkout.repositoryPath}. Move it away to restore the thread's worktree.`,
+          detail: `${checkout.worktreePath} holds a checkout that is not a ${checkout.workler === undefined ? "worktree" : "Workler clone"} of ${checkout.repositoryPath}. Move it away to restore the thread's worktree.`,
         });
       }
       yield* fileSystem
         .makeDirectory(path.dirname(checkout.worktreePath), { recursive: true })
         .pipe(Effect.mapError(restoreFailed));
-      yield* recreate(checkout);
+      if (checkout.workler === undefined) return yield* recreate(checkout);
+      yield* createClone(
+        taskFolder.root,
+        { cwd: checkout.repositoryPath, refName: branch, path: checkout.worktreePath },
+        { recorded: checkout.workler },
+      ).pipe(Effect.mapError(restoreFailed));
     });
     if (taskFolder.projectIsWorktree) {
-      yield* recreateMissing({
-        worktreePath: taskFolder.projectPath,
-        repositoryPath: taskFolder.projectRoot,
-      });
+      yield* recreateMissing(projectCheckout(taskFolder));
     } else if (!(yield* exists(taskFolder.projectPath))) {
       const project = yield* readProject("create", taskFolder.projectId);
       const tracked = yield* Effect.filter(

@@ -158,6 +158,7 @@ import * as VcsAutomaticFetchInterval from "./vcs/VcsAutomaticFetchInterval.ts";
 import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
+import * as WorklerWorkspaceService from "./vcs/WorklerWorkspaceService.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
@@ -615,6 +616,7 @@ const layerTaskFolders = TaskFolders.layer.pipe(
       ProjectStore.layer,
       ProjectionStoreV2.layer,
       VcsProcess.layer,
+      WorklerWorkspaceService.layer,
     ),
   ),
   Layer.provide(layerGitWorkflow),

@@ -18,6 +18,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
+import * as WorklerWorkspaceService from "../vcs/WorklerWorkspaceService.ts";
 import * as LayoutCommandApprovals from "./LayoutCommandApprovals.ts";
 import * as LayoutCommandApprovalWrites from "./LayoutCommandApprovalWrites.ts";
 import * as TaskFolders from "./TaskFolders.ts";
@@ -47,6 +48,8 @@ export interface TaskFoldersTestState {
 export const layerTaskFoldersWithGit = (
   state: TaskFoldersTestState,
   policy?: ManagedPolicyDocument,
+  /** With the real Workler library, and its "New isolated checkouts" setting. Without it, Git only. */
+  newCheckouts?: "workler" | "git",
 ) => {
   const layerWorkflow = Layer.unwrap(
     Effect.gen(function* () {
@@ -145,7 +148,12 @@ export const layerTaskFoldersWithGit = (
                   } as OrchestrationV2ThreadShell),
             ),
         }),
-        ServerSettings.layerTest(),
+        ServerSettings.layerTest(
+          newCheckouts === undefined
+            ? {}
+            : { useWorklerForNewWorkspaces: newCheckouts === "workler" },
+        ),
+        newCheckouts === undefined ? Layer.empty : WorklerWorkspaceService.layer,
         SqlitePersistence.layerMemory,
         Layer.effect(
           VcsProcess.VcsProcess,

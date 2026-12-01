@@ -31,8 +31,12 @@ const TaskFolderRow = Schema.Struct({
   anchor: Schema.String,
   projectPath: Schema.String,
   projectIsWorktree: Schema.BooleanFromBit,
+  projectWorklerName: Schema.NullOr(Schema.String),
   repositories: Schema.fromJsonString(Schema.Array(TaskFolderRepository)),
 });
+
+const fromRow = ({ projectWorklerName, ...row }: typeof TaskFolderRow.Type): TaskFolder =>
+  projectWorklerName === null ? row : { ...row, projectWorkler: { name: projectWorklerName } };
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -67,6 +71,7 @@ const make = Effect.gen(function* () {
     anchor,
     project_path AS "projectPath",
     project_is_worktree AS "projectIsWorktree",
+    dulli_project_workler_name AS "projectWorklerName",
     repositories_json AS "repositories"
   `;
 
@@ -102,7 +107,7 @@ const make = Effect.gen(function* () {
       ...new Set([...ancestors(named), ...ancestors(yield* realLocation(named))]),
     ];
     const rows = yield* findRows(candidates).pipe(Effect.mapError(failed));
-    return rows[0] ?? null;
+    return rows[0] === undefined ? null : fromRow(rows[0]);
   });
 
   const put: TaskFolderStore["Service"]["put"] = Effect.fn("TaskFolderStore.put")(function* (
@@ -114,23 +119,28 @@ const make = Effect.gen(function* () {
     yield* sql`
         INSERT INTO task_folders (
           root, real_root, project_id, project_root, anchor, project_path,
-          project_is_worktree, repositories_json, created_at
+          project_is_worktree, dulli_project_workler_name, repositories_json, created_at
         ) VALUES (
           ${taskFolder.root}, ${realRoot}, ${taskFolder.projectId}, ${taskFolder.projectRoot},
           ${taskFolder.anchor}, ${taskFolder.projectPath},
-          ${taskFolder.projectIsWorktree ? 1 : 0}, ${repositories}, ${createdAt}
+          ${taskFolder.projectIsWorktree ? 1 : 0}, ${taskFolder.projectWorkler?.name ?? null},
+          ${repositories}, ${createdAt}
         )
         ON CONFLICT (root) DO UPDATE SET
           real_root = excluded.real_root,
           project_path = excluded.project_path,
           project_is_worktree = excluded.project_is_worktree,
+          dulli_project_workler_name = excluded.dulli_project_workler_name,
           repositories_json = excluded.repositories_json
       `;
   }, Effect.mapError(failed));
 
   return TaskFolderStore.of({
     findContaining,
-    list: listRows(undefined).pipe(Effect.mapError(failed)),
+    list: listRows(undefined).pipe(
+      Effect.map((rows) => rows.map(fromRow)),
+      Effect.mapError(failed),
+    ),
     put,
     remove: Effect.fn("TaskFolderStore.remove")(function* (root) {
       yield* sql`DELETE FROM task_folders WHERE root = ${root}`.pipe(Effect.mapError(failed));

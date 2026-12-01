@@ -1423,6 +1423,17 @@ const make = Effect.gen(function* () {
       const checkout = yield* checkoutFor(realPath, workspaceRoot);
       return typeof checkout === "string" ? checkout : null;
     });
+    const clonePathReason = Effect.fn("StorageCleanup.clonePathReason")(function* (
+      clonePath: string,
+    ) {
+      const realPath = yield* fs.realPath(clonePath);
+      const realParent = yield* fs.realPath(path.dirname(clonePath));
+      if (realPath !== path.join(realParent, path.basename(clonePath)))
+        return "worktree is a symbolic link";
+      return roots.some((root) => inside(root, realPath))
+        ? null
+        : "outside the managed worktree folder";
+    });
     // The checks a single worktree passes before removal, for one checkout of a task folder.
     const inspectCheckout = Effect.fn("StorageCleanup.inspectCheckout")(
       function* (
@@ -1430,13 +1441,21 @@ const make = Effect.gen(function* () {
         branch: string | null,
         rules: WorktreeCleanupRules,
         settingsChanged: Effect.Effect<boolean, ServerSettingsError>,
+        /** A Workler clone, which task folders remove through Workler's own safety checks. */
+        clone: boolean,
       ) {
         const reason =
-          (yield* worktreePathReason(checkoutPath)) ??
+          (clone
+            ? yield* clonePathReason(checkoutPath)
+            : yield* worktreePathReason(checkoutPath)) ??
           ((yield* branchChanged(checkoutPath, branch)) ? "repository or branch changed" : null) ??
           (yield* localChangesReason(checkoutPath, rules));
         if (reason !== null) return { keep: reason, force: false, bytes: null };
-        const { bytes, reason: measureReason } = yield* measureWorktreeBounded(checkoutPath, true);
+        const { bytes, reason: measureReason } = yield* measureWorktreeBounded(
+          checkoutPath,
+          true,
+          clone,
+        );
         if (measureReason !== null) return { keep: measureReason, force: false, bytes };
         // Measuring takes time, and what follows deletes ignored files under these rules.
         if (yield* settingsChanged)
@@ -1828,6 +1847,7 @@ const make = Effect.gen(function* () {
                         thread.branch,
                         settings,
                         settingsChangedSinceCheck,
+                        checkout.workler !== undefined,
                       ),
                     ),
                     Effect.tap(({ bytes }) =>
