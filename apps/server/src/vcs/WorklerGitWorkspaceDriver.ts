@@ -18,6 +18,7 @@ import { parseRemoteNames, parseRemoteRefWithRemoteNames } from "../git/remoteRe
 import { ServerSettingsService } from "../serverSettings.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
+import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
 
 const MAX_WORKSPACE_NAME_ATTEMPTS = 100;
 const MAX_WORKSPACE_NAME_LENGTH = 96;
@@ -267,8 +268,10 @@ function normalizeManagedWorkspace(
 ): WorklerWorkspaceService.WorklerWorkspaceSummary | null {
   if (workspace.isMain || !workspace.isClone || workspace.broken !== null) return null;
   const workspacePath = path.normalize(path.resolve(workspace.path));
-  const workspacesRoot = path.join(path.normalize(path.resolve(root)), ".worktrees");
-  return isPathInside(path, workspacesRoot, workspacePath)
+  const projectRoot = path.normalize(path.resolve(root));
+  return WORKLER_WORKSPACES_DIRS.some((folder) =>
+    isPathInside(path, path.join(projectRoot, folder), workspacePath),
+  )
     ? { ...workspace, path: workspacePath }
     : null;
 }
@@ -509,10 +512,11 @@ export const withWorklerWorkspaceSupport = (input: {
       .inspectGroup(listInput.cwd)
       .pipe(Effect.orElseSucceed(() => null));
     if (group !== null) {
-      const root =
-        input.path.basename(input.path.dirname(listInput.cwd)) === ".worktrees"
-          ? input.path.dirname(input.path.dirname(listInput.cwd))
-          : listInput.cwd;
+      const root = WORKLER_WORKSPACES_DIRS.some(
+        (folder) => input.path.basename(input.path.dirname(listInput.cwd)) === folder,
+      )
+        ? input.path.dirname(input.path.dirname(listInput.cwd))
+        : listInput.cwd;
       const workspaces = yield* input.workler
         .listWorkspaces(root)
         .pipe(Effect.mapError((error) => mapWorklerError("GitVcsDriver.listRefs", root, error)));

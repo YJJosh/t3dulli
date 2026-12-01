@@ -461,7 +461,7 @@ export function parseMultiRepoCloneInput(input: string): {
     if (
       !isNetworkGitRemoteUrl(remoteUrl) ||
       name.length === 0 ||
-      [".", "..", ".git", ".worktrees", ".workler"].includes(name.toLowerCase())
+      [".", "..", ".git", ".worktrees", ".workspaces", ".workler"].includes(name.toLowerCase())
     ) {
       invalid.push(token);
       continue;

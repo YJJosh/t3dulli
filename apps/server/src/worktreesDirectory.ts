@@ -44,7 +44,10 @@ export function managedWorktreesDirectories(
   return [...directories];
 }
 
-// Only managed-folder/repo/branch or a registered project's .worktrees/name may be recreated.
+/** Where Workler puts a project's workspaces: `.workspaces`, or `.worktrees` in projects that already have it. */
+export const WORKLER_WORKSPACES_DIRS = [".workspaces", ".worktrees"] as const;
+
+// Only managed-folder/repo/branch or a registered project's Workler workspace may be recreated.
 export const makeIsManagedWorktreePath = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -90,7 +93,9 @@ export const makeIsManagedWorktreePath = Effect.gen(function* () {
       const projectRoot = yield* realLocation(workspaceRoot);
       if (
         !isFilesystemRoot(projectRoot, path) &&
-        path.dirname(candidate) === path.join(projectRoot, ".worktrees")
+        WORKLER_WORKSPACES_DIRS.some(
+          (folder) => path.dirname(candidate) === path.join(projectRoot, folder),
+        )
       )
         return true;
     }

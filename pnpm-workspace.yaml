@@ -373,3 +373,4 @@ minimumReleaseAgeExclude:
   - "@clerk/expo@4.17.6"
   - "@clerk/react@6.19.6"
   - "@clerk/shared@4.49.0"
+  - workler@0.5.0
