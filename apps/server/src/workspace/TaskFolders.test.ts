@@ -1,3 +1,4 @@
+import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -38,8 +39,9 @@ const layerFor = (
   state: TaskFoldersTestState,
   policy?: ManagedPolicyDocument,
   newCheckouts?: "workler" | "git",
+  worktreesDirectory?: string,
 ) =>
-  layerTaskFoldersWithGit(state, policy, newCheckouts).pipe(
+  layerTaskFoldersWithGit(state, policy, newCheckouts, worktreesDirectory).pipe(
     Layer.provideMerge(
       GitVcsDriver.layer.pipe(
         Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-task-folders-" })),
@@ -107,9 +109,13 @@ const withState = <A, E>(
   ) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof layerFor>> | Scope.Scope>,
   policy?: ManagedPolicyDocument,
   newCheckouts?: "workler" | "git",
+  worktreesDirectory?: string,
 ) => {
   const state: TaskFoldersTestState = { workspaceRoot: "/unset", trackedFolders: [], thread: null };
-  return test(state).pipe(Effect.provide(layerFor(state, policy, newCheckouts)), Effect.scoped);
+  return test(state).pipe(
+    Effect.provide(layerFor(state, policy, newCheckouts, worktreesDirectory)),
+    Effect.scoped,
+  );
 };
 
 it.live("lays a plain wrapper out as links around its repositories' worktrees", () =>
@@ -1729,6 +1735,32 @@ it.live("keeps linked worktrees when new isolated checkouts are Git worktrees", 
     undefined,
     "git",
   ),
+);
+
+it.live("keeps linked worktrees when the worktrees folder is inside a Git work tree", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    // Workler refuses a clone inside another work tree, as a T3 home in a repository puts it.
+    const outer = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-task-folders-outer-" }),
+    );
+    yield* Effect.sync(() => NodeChildProcess.execFileSync("git", ["init", "-q", outer]));
+    yield* withState(
+      (state) =>
+        Effect.gen(function* () {
+          const { worktreeCount, ctx, app } = yield* worklerProject(state);
+          const { taskFolder } = yield* create("feature", [{ path: app }]);
+
+          assert.isTrue(taskFolder.root.startsWith(outer));
+          assert.isUndefined(taskFolder.projectWorkler);
+          assert.isUndefined(taskFolder.repositories[0]!.workler);
+          assert.equal(yield* worktreeCount(ctx), 2);
+        }),
+      undefined,
+      "workler",
+      `${outer}/worktrees`,
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.live("removes the clones it made when one repository cannot be cloned", () =>

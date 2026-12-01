@@ -585,16 +585,34 @@ const make = Effect.gen(function* () {
     repositoryPath: taskFolder.projectRoot,
     workler: taskFolder.projectWorkler,
   });
+  // Workler refuses a clone inside another work tree, as a T3 home in a repository would place it.
+  const insideWorkTree = Effect.fnUntraced(function* (folder: string) {
+    let existing = folder;
+    while (!(yield* fileSystem.exists(existing).pipe(Effect.orElseSucceed(() => false)))) {
+      if (path.dirname(existing) === existing) return false;
+      existing = path.dirname(existing);
+    }
+    const result = yield* gitDriver
+      .execute({
+        operation: "TaskFolders.insideWorkTree",
+        cwd: existing,
+        args: ["rev-parse", "--is-inside-work-tree"],
+        allowNonZeroExit: true,
+      })
+      .pipe(Effect.orElseSucceed(() => null));
+    return result?.exitCode === 0 && result.stdout.trim() === "true";
+  });
   /** A project that lays its folder out with its own command always gets linked worktrees. */
   const newCheckoutsAreClones = Effect.fnUntraced(function* (
     operation: TaskFolderError["operation"],
     projectRoot: string,
+    root: string,
   ) {
     if (Option.isNone(workler) || (yield* worktreeLayout(projectRoot)) !== null) return false;
     const current = yield* settings.getSettings.pipe(
       Effect.mapError(fail(operation, "Could not read settings")),
     );
-    return current.useWorklerForNewWorkspaces;
+    return current.useWorklerForNewWorkspaces && !(yield* insideWorkTree(root));
   });
   // Workler clones nothing inside another work tree, so a checkout nested in one stays a worktree.
   const nestedIn = (worktreePath: string, others: ReadonlyArray<string>) =>
@@ -1437,7 +1455,7 @@ const make = Effect.gen(function* () {
             repositoriesStartedFromOrigin: false,
           };
         }
-        const clones = yield* newCheckoutsAreClones("create", taskPlan.projectRoot);
+        const clones = yield* newCheckoutsAreClones("create", taskPlan.projectRoot, root);
         if (taskPlan.projectIsRepository) {
           yield* fileSystem.makeDirectory(path.dirname(empty.projectPath), { recursive: true });
           const checkout = {
@@ -1701,7 +1719,11 @@ const make = Effect.gen(function* () {
           ) &&
           (recorded.length > 0
             ? recorded.some((checkout) => checkout.workler !== undefined)
-            : yield* newCheckoutsAreClones("add-repository", taskFolder.projectRoot));
+            : yield* newCheckoutsAreClones(
+                "add-repository",
+                taskFolder.projectRoot,
+                taskFolder.root,
+              ));
         let cloned: TaskFolderWorklerClone | undefined;
         yield* Effect.gen(function* () {
           yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true });

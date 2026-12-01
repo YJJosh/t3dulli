@@ -50,6 +50,7 @@ export const layerTaskFoldersWithGit = (
   policy?: ManagedPolicyDocument,
   /** With the real Workler library, and its "New isolated checkouts" setting. Without it, Git only. */
   newCheckouts?: "workler" | "git",
+  worktreesDirectory?: string,
 ) => {
   const layerWorkflow = Layer.unwrap(
     Effect.gen(function* () {
@@ -148,11 +149,12 @@ export const layerTaskFoldersWithGit = (
                   } as OrchestrationV2ThreadShell),
             ),
         }),
-        ServerSettings.layerTest(
-          newCheckouts === undefined
+        ServerSettings.layerTest({
+          ...(newCheckouts === undefined
             ? {}
-            : { useWorklerForNewWorkspaces: newCheckouts === "workler" },
-        ),
+            : { useWorklerForNewWorkspaces: newCheckouts === "workler" }),
+          ...(worktreesDirectory === undefined ? {} : { worktreesDirectory }),
+        }),
         newCheckouts === undefined ? Layer.empty : WorklerWorkspaceService.layer,
         SqlitePersistence.layerMemory,
         Layer.effect(
