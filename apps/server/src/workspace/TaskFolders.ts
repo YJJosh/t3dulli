@@ -1263,6 +1263,7 @@ const make = Effect.gen(function* () {
       } else if (input.forget) {
         yield* store.remove(taskFolder.root);
         neverLaidOut.delete(taskFolder.root);
+        claimedRoots.delete(taskFolder.root);
       }
     }
     return { removed, kept } satisfies TaskFolderRemoval;

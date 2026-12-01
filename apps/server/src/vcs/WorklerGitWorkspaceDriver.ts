@@ -46,7 +46,12 @@ const worklerName = (git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">,
     .pipe(
       Effect.map((result) => {
         const name = result.stdout.trim();
-        return result.exitCode === 0 && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) ? name : null;
+        // Also a valid ref component: names made with the Workler CLI can be `a..b` or `x.lock`.
+        return result.exitCode === 0 &&
+          /^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$/.test(name) &&
+          !name.endsWith(".lock")
+          ? name
+          : null;
       }),
       Effect.orElseSucceed(() => null),
     );
