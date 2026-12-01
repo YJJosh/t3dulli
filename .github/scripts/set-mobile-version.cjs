@@ -1,7 +1,9 @@
 const fs = require("node:fs");
 
 const CONFIG_PATH = "apps/mobile/app.config.ts";
-const VERSION_LINE = /^( {2}version: repoEnv\.T3CODE_MOBILE_VERSION \?\? ")[^"]+(".*)$/m;
+// T3 Dulli puts its fork release version before the override.
+const VERSION_LINE =
+  /^( {2}version: (?:dulliFork\?\.versionName \?\? )?repoEnv\.T3CODE_MOBILE_VERSION \?\? ")[^"]+(".*)$/m;
 
 // Replaces one string literal, so the result needs no formatter.
 function setMobileVersion(source, version) {

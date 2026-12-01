@@ -19,7 +19,7 @@ import {
 } from "./settingsSearch";
 
 /** Any environment whose server enables secret providers; gates the Secrets page, nav and search. */
-export function useHasSecretProvidersEnvironment() {
+function useHasSecretProvidersEnvironment() {
   const { environments } = useEnvironments();
   return environments.some((environment) =>
     hasFeatureFlag(environment.serverConfig, "secretProviders"),

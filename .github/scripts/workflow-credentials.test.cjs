@@ -267,7 +267,11 @@ test("every fork preview job that reads a secret or runs the PR's code waits in 
     assert.match(jobSteps[0], /^name: Confirm the PR is still open\n/, name);
     assert.ok(jobSteps.findIndex((step) => /secrets\.|actions\/checkout/.test(step)) > 0, name);
   }
-  assert.match(gated.preview, /^ {4}if: needs\.request\.outputs\.sha != ''$/m);
+  // T3 Dulli adds its repository guard to every job of this workflow.
+  assert.match(
+    gated.preview,
+    /^ {4}if: (?:needs\.request\.outputs\.sha != ''|\$\{\{ github\.repository == 'pingdotgg\/t3code' && \(needs\.request\.outputs\.sha != ''\) \}\})$/m,
+  );
   assert.doesNotMatch(comment, /secrets\.|^ +ref: |github\.event\.pull_request\.head/m);
 });
 
@@ -405,7 +409,11 @@ test("a fork preview label removed before the run builds nothing", async () => {
 test("a version override rewrites only the app version", () => {
   const config = read("../apps/mobile/app.config.ts");
   const next = setMobileVersion(config, "9.8.7");
-  assert.match(next, /^ {2}version: repoEnv\.T3CODE_MOBILE_VERSION \?\? "9\.8\.7",$/m);
+  // T3 Dulli's fork release version comes first.
+  assert.match(
+    next,
+    /^ {2}version: (?:dulliFork\?\.versionName \?\? )?repoEnv\.T3CODE_MOBILE_VERSION \?\? "9\.8\.7",$/m,
+  );
   assert.equal(setMobileVersion(next, "9.8.7"), next);
   assert.deepEqual(
     next.split("\n").filter((line, index) => line !== config.split("\n")[index]).length,
