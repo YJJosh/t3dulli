@@ -338,7 +338,9 @@ describe("WorklerGitWorkspaceDriver creation", () => {
       .pipe(
         Effect.flip,
         Effect.tap((error) =>
-          Effect.sync(() => assert.include(error.detail, "outside the repository's .worktrees")),
+          Effect.sync(() =>
+            assert.include(error.detail, "outside the repository's workspaces folder"),
+          ),
         ),
       );
   });
