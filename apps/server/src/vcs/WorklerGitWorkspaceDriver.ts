@@ -236,10 +236,8 @@ export const keepWorklerCloneRefs = Effect.fn("WorklerGitWorkspaceDriver.keepClo
   }
   if (fastForwardIfAllowed.length > 0) yield* fetchFromClone(fastForwardIfAllowed);
   const name = yield* worklerName(git, input.clone).pipe(
-    Effect.catch((error) =>
-      Effect.fail(
-        kept(`its Workler name couldn't be read, so its checkpoints weren't kept. ${error.detail}`),
-      ),
+    Effect.mapError((error) =>
+      kept(`its Workler name couldn't be read, so its checkpoints weren't kept. ${error.detail}`),
     ),
   );
   if (name !== null) {
