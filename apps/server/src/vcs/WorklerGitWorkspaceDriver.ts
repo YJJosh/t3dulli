@@ -517,31 +517,18 @@ export const withWorklerWorkspaceSupport = (input: {
 
   /**
    * The clone a missing checkout at `target` was, named after its folder. `.workspaces` is
-   * Workler's own folder; people keep Git worktrees in `.worktrees` too, so a checkout there is
-   * a clone only while Workler still lists it.
+   * Workler's own folder. People keep Git worktrees in `.worktrees` too, and Workler forgets a
+   * deleted clone, so a checkout there comes back as a Git worktree.
    */
   const workspacesFolderClone = Effect.fn("WorklerGitWorkspaceDriver.workspacesFolderClone")(
     function* (cwd: string, target: string) {
       const resolved = input.path.normalize(input.path.resolve(target));
       const folder = input.path.dirname(resolved);
-      const folderName = input.path.basename(folder);
-      if (!WORKLER_WORKSPACES_DIRS.some((name) => folderName === name)) return null;
+      if (input.path.basename(folder) !== ".workspaces") return null;
       const root = input.path.normalize(input.path.resolve(yield* resolveRoot(cwd)));
-      if (input.path.dirname(folder) !== root) return null;
-      const clone = { root, name: input.path.basename(resolved), path: resolved };
-      if (folderName === ".workspaces") return clone;
-      const listed = yield* input.workler.listWorkspaces(root).pipe(
-        Effect.map((workspaces) =>
-          workspaces.some(
-            (workspace) =>
-              !workspace.isMain &&
-              workspace.isClone &&
-              input.path.normalize(input.path.resolve(workspace.path)) === resolved,
-          ),
-        ),
-        Effect.orElseSucceed(() => false),
-      );
-      return listed ? clone : null;
+      return input.path.dirname(folder) === root
+        ? { root, name: input.path.basename(resolved), path: resolved }
+        : null;
     },
   );
 

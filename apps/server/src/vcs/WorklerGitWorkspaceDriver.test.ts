@@ -322,39 +322,21 @@ describe("WorklerGitWorkspaceDriver creation", () => {
     }),
   );
 
-  it.effect("keeps a Git worktree in .worktrees unless Workler lists a clone there", () =>
+  it.effect("keeps a Git worktree in .worktrees and for an explicit worktree kind", () =>
     Effect.gen(function* () {
-      const create = {
+      const gitCalls: Array<string> = [];
+      yield* makeDriver({ calls: gitCalls, enabled: true }).createWorktree({
         cwd: "/repo",
         path: "/repo/.worktrees/feature-work",
         refName: "feature/work",
-      } as const;
-      const gitCalls: Array<string> = [];
-      yield* makeDriver({ calls: gitCalls, enabled: true }).createWorktree(create);
-      assert.include(gitCalls, "git.create");
-      assert.notInclude(gitCalls.join(" "), "workler.create");
-
-      const cloneCalls: Array<string> = [];
-      const listed = {
-        name: "feature-work",
-        path: "/repo/.worktrees/feature-work",
-        isMain: false,
-        isClone: true,
-        broken: null,
-        branch: "feature/work",
-      };
-      yield* makeDriver({
-        calls: cloneCalls,
-        enabled: true,
-        workler: { listWorkspaces: () => Effect.succeed([listed]) },
-      }).createWorktree(create);
-      assert.notInclude(cloneCalls, "git.create");
-      assert.include(cloneCalls.join(" "), "workler.create:feature-work");
+      });
+      assert.deepEqual(gitCalls, ["git.create"]);
 
       const explicitCalls: Array<string> = [];
       yield* makeDriver({ calls: explicitCalls, enabled: true }).createWorktree({
-        ...create,
+        cwd: "/repo",
         path: "/repo/.workspaces/feature-work",
+        refName: "feature/work",
         checkoutKind: "worktree",
       });
       assert.deepEqual(explicitCalls, ["git.create"]);
