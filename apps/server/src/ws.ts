@@ -3096,6 +3096,15 @@ export const layerWsRpc = (
                   projectService.update({
                     commandId: CommandId.make(`project-clone-done:${project.projectId}`),
                     projectId: project.projectId,
+                    // Discovery skips dot folders and deep ones; tracking keeps every member.
+                    ...(project.members.length === 0
+                      ? {}
+                      : {
+                          trackedFolders: project.members.map((member) => ({
+                            path: `${project.workspaceRoot}/${member}`,
+                            name: member.split("/").at(-1) ?? member,
+                          })),
+                        }),
                   }),
                 ),
                 Effect.andThen(refreshGitStatus(project.workspaceRoot)),

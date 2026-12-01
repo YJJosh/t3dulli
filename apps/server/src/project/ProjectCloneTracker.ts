@@ -68,6 +68,8 @@ export interface ProjectCloneHooks {
   readonly onCloned: (input: {
     readonly projectId: ProjectId;
     readonly workspaceRoot: string;
+    /** A multi-repo clone's member folders, `/`-separated and relative to the workspace root. */
+    readonly members: ReadonlyArray<string>;
   }) => Effect.Effect<void>;
 }
 
@@ -266,7 +268,11 @@ export const make = Effect.gen(function* () {
       ),
       Effect.flatMap(() =>
         tracked.hooks
-          .onCloned({ projectId, workspaceRoot: tracked.input.destinationPath })
+          .onCloned({
+            projectId,
+            workspaceRoot: tracked.input.destinationPath,
+            members: tracked.input.multiRepo?.members.map((member) => member.path) ?? [],
+          })
           .pipe(Effect.ignoreCause({ log: true })),
       ),
       Effect.ignoreCause(),
