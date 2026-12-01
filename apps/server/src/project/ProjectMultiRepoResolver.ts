@@ -15,32 +15,17 @@ import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import * as MultiRepoWorkspaces from "../vcs/MultiRepoWorkspaces.ts";
+import { discoverFolders } from "../workspace/WorkspaceFolders.ts";
 
 const CACHE_CAPACITY = 512;
-// Snapshots resolve every project. A finished "Set up on this PC" clone and
-// "Make multi-repo project" refresh their entry. A `.workler` written, edited
-// or deleted by hand shows within this lifetime; re-checking a group is one
-// worker call plus a read of each member's `.git/config`.
+// Snapshots resolve every project. A finished "Set up on this PC" clone refreshes its entry.
+// A repository cloned or deleted by hand shows within this lifetime.
 const CACHE_TTL = Duration.minutes(1);
-
-/** The repositories a project folder groups, or could group. */
-export interface ProjectFolderRepositories {
-  /** The folder's multi-repo project, or null. */
-  readonly multiRepo: ProjectMultiRepo | null;
-  /** Repositories inside a plain folder that is not a multi-repo project yet; otherwise empty. */
-  readonly nestedRepositories: ReadonlyArray<string>;
-}
-
-const NOT_A_MULTI_REPO_FOLDER: ProjectFolderRepositories = {
-  multiRepo: null,
-  nestedRepositories: [],
-};
 
 /**
  * Clients use member remotes to deduplicate projects across environments and clone
- * them elsewhere, so local-path remotes count as absent. Plain folders expose
- * contained repositories so clients can offer to make a multi-repo project.
+ * them elsewhere, so local-path remotes count as absent. Members are the repositories
+ * upstream's discovery finds inside a project folder that is not a repository itself.
  */
 export class ProjectMultiRepoResolver extends Context.Service<
   ProjectMultiRepoResolver,
@@ -49,7 +34,7 @@ export class ProjectMultiRepoResolver extends Context.Service<
     readonly resolve: (
       workspaceRoot: string,
       options?: { readonly refresh?: boolean },
-    ) => Effect.Effect<ProjectFolderRepositories>;
+    ) => Effect.Effect<ProjectMultiRepo | null>;
   }
 >()("t3/project/ProjectMultiRepoResolver") {}
 
@@ -58,7 +43,6 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { baseDir } = yield* ServerConfig.ServerConfig;
-  const workspaces = yield* MultiRepoWorkspaces.MultiRepoWorkspaces;
   const git = yield* GitVcsDriver.GitVcsDriver;
 
   // Members are usually full clones, so their remotes are in `.git/config` and
@@ -98,27 +82,32 @@ export const make = Effect.gen(function* () {
   const describe = Effect.fn("ProjectMultiRepoResolver.describe")(function* (
     workspaceRoot: string,
   ) {
-    const members = yield* workspaces.members(workspaceRoot);
-    if (members === null) {
-      if (insideT3Home(workspaceRoot)) return NOT_A_MULTI_REPO_FOLDER;
-      return {
-        multiRepo: null,
-        nestedRepositories: yield* workspaces.nestedRepositories(workspaceRoot),
-      };
+    if (insideT3Home(workspaceRoot)) return null;
+    const root = path.resolve(workspaceRoot);
+    // A folder in a repository belongs to that repository's own clone.
+    for (let dir = root; ; dir = path.dirname(dir)) {
+      if (yield* fileSystem.exists(path.join(dir, ".git")).pipe(Effect.orElseSucceed(() => true)))
+        return null;
+      if (path.dirname(dir) === dir) break;
     }
+    const found = yield* discoverFolders(root).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    if (found.length === 0) return null;
     return {
-      multiRepo: {
-        members: yield* Effect.forEach(members, (member) =>
-          remoteUrl(path.join(workspaceRoot, member)).pipe(
-            Effect.map((url) => ({ path: member, remoteUrl: url })),
-          ),
+      members: yield* Effect.forEach(found, (folder) =>
+        remoteUrl(folder.path).pipe(
+          Effect.map((url) => ({
+            path: path.relative(root, folder.path).split(path.sep).join("/"),
+            remoteUrl: url,
+          })),
         ),
-      },
-      nestedRepositories: [],
+      ),
     };
   });
 
-  const cache = yield* Cache.makeWith<string, ProjectFolderRepositories>(describe, {
+  const cache = yield* Cache.makeWith<string, ProjectMultiRepo | null>(describe, {
     capacity: CACHE_CAPACITY,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? CACHE_TTL : Duration.zero),
   });

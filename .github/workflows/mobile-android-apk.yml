@@ -4,6 +4,10 @@ name: Mobile Android APK
 # Unchanged checks publish nothing.
 on:
   workflow_dispatch: null
+
+permissions:
+  contents: read
+
 concurrency:
   group: mobile-android-apk
   cancel-in-progress: false

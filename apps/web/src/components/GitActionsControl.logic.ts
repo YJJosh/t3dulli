@@ -401,7 +401,7 @@ export function resolveQuickAction(
         label: resolve(msg("Push", { $context: "verb, git action" })),
         disabled: false,
         kind: "run_action",
-        action: isDefaultRef ? "commit_push" : "push",
+        action: "push",
       };
     }
     return {
@@ -439,7 +439,7 @@ export function resolveQuickAction(
         label: resolve(msg("Push", { $context: "verb, git action" })),
         disabled: false,
         kind: "run_action",
-        action: isDefaultRef ? "commit_push" : "push",
+        action: "push",
       };
     }
     return {
@@ -696,29 +696,4 @@ export function resolveChangesTotals(
           )
         : null,
   };
-}
-
-/** Names a few repositories for a hint or toast, e.g. "api, web and 3 more". */
-export function summarizeRepositories(
-  repositories: ReadonlyArray<string>,
-  resolve: MessageResolver = m,
-  shown = 3,
-): string {
-  if (repositories.length <= 1) return repositories[0] ?? "";
-  if (repositories.length <= shown + 1) {
-    return resolve(
-      msg("{list} and {last}", {
-        $context: "joins repository names",
-        list: repositories.slice(0, -1).join(", "),
-        last: repositories.at(-1) ?? "",
-      }),
-    );
-  }
-  return resolve(
-    msg("{count, plural, one {{list} and {count} more} other {{list} and {count} more}}", {
-      $context: "repository names, then how many more",
-      list: repositories.slice(0, shown).join(", "),
-      count: repositories.length - shown,
-    }),
-  );
 }

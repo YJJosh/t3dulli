@@ -1,4 +1,3 @@
-import * as MultiRepoWorkspaces from "../vcs/MultiRepoWorkspaces.ts";
 import { describe, expect, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -36,6 +35,7 @@ import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.t
 import * as ServerSettings from "../serverSettings.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
+import * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
 
 const environmentId = EnvironmentId.make("environment-worktree-test");
@@ -71,6 +71,8 @@ const makeProjection = (overrides: ThreadFixture = {}): OrchestrationV2ThreadPro
       id: threadId,
       projectId,
       title: "Worktree test thread",
+      runtimeMode: "full-access",
+      interactionMode: "default",
       branch: null,
       worktreePath: null,
       archivedAt: null,
@@ -91,7 +93,6 @@ const project: Project = {
 } as Project;
 
 interface HarnessOptions {
-  readonly multiRepo?: boolean;
   readonly git?: Partial<GitWorkflowService.GitWorkflowService["Service"]>;
   readonly thread?: ThreadFixture | null;
   readonly threadReadError?: "projection" | "dispatch";
@@ -112,7 +113,6 @@ interface HarnessOptions {
   readonly projectReadFails?: boolean;
   readonly existingBranchWorktreePath?: string | null;
   readonly createWorktreeFails?: boolean;
-  readonly createWorktreeFailsAfterClaim?: boolean;
   readonly fetchWorktreeBaseFails?: boolean;
   readonly worktreeBaseMissing?: boolean;
   readonly removeWorktreeFails?: boolean;
@@ -120,8 +120,6 @@ interface HarnessOptions {
   readonly createWorktreeGate?: Effect.Effect<void>;
   readonly existsFails?: boolean;
 }
-
-const groupHeads = { api: "a".repeat(40), web: "b".repeat(40) };
 
 const makeHarness = (options: HarnessOptions = {}) => {
   const thread = options.thread === undefined ? {} : options.thread;
@@ -210,27 +208,19 @@ const makeHarness = (options: HarnessOptions = {}) => {
         : Effect.succeed({ commitSha: "abc123", remoteRefName: "origin/dev" }),
   );
   const createWorktree = vi.fn(
-    (
-      input: { readonly newRefName?: string | undefined; readonly path: string | null },
-      createOptions?: GitVcsDriver.CreateWorktreeOptions,
-    ) =>
+    (input: { readonly newRefName?: string | undefined; readonly path: string | null }) =>
       options.createWorktreeFails
         ? (Effect.fail("simulated worktree creation failure") as never)
-        : options.createWorktreeFailsAfterClaim
-          ? ((
-              createOptions?.progress?.onWorktreeClaimed?.("/worktrees/project/claimed") ??
-              Effect.void
-            ).pipe(Effect.andThen(Effect.fail("simulated failure after the claim"))) as never)
-          : (options.createWorktreeGate ?? Effect.void).pipe(
-              Effect.andThen(
-                Effect.succeed({
-                  worktree: {
-                    path: input.path ?? `/worktrees/project/${input.newRefName}`,
-                    refName: input.newRefName ?? "detached",
-                  },
-                }),
-              ),
+        : (options.createWorktreeGate ?? Effect.void).pipe(
+            Effect.andThen(
+              Effect.succeed({
+                worktree: {
+                  path: input.path ?? `/worktrees/project/${input.newRefName}`,
+                  refName: input.newRefName ?? "detached",
+                },
+              }),
             ),
+          ),
   );
   const listRefs = vi.fn((input: { readonly cwd: string; readonly query?: string | undefined }) =>
     Effect.succeed({
@@ -291,12 +281,6 @@ const makeHarness = (options: HarnessOptions = {}) => {
   const layer = WorktreeMcpService.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
-        Layer.mock(MultiRepoWorkspaces.MultiRepoWorkspaces)({
-          members: () => Effect.succeed(options.multiRepo ? ["api", "web"] : null),
-          fetchMembers: () => Effect.succeed([]),
-          checkoutMemberCommits: ({ root, checkout }) =>
-            root === checkout ? Effect.succeed(groupHeads) : Effect.die("not the group root"),
-        }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           dispatch,
           getThreadRecords,
@@ -329,6 +313,10 @@ const makeHarness = (options: HarnessOptions = {}) => {
         Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
           runForThread,
         } satisfies Partial<ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]>),
+        Layer.mock(TaskFolders.TaskFolders)({
+          plan: () => Effect.succeed(null),
+          find: () => Effect.succeed(null),
+        }),
         Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
           refreshStatus,
         } satisfies Partial<VcsStatusBroadcaster.VcsStatusBroadcaster["Service"]>),
@@ -536,7 +524,6 @@ describe("t3_worktree_handoff", () => {
       });
       expect(harness.createWorktree).toHaveBeenCalledWith(
         expect.objectContaining({ refName: "dev", baseRefName: "dev" }),
-        expect.anything(),
       );
       expect(result.startedFromOrigin).toBe(false);
     });
@@ -635,63 +622,16 @@ describe("t3_worktree_handoff", () => {
     }),
   );
 
-  it.effect.each([false, true])(
-    "creates a managed worktree even when a call names a path (group: %s)",
-    (multiRepo) => {
-      const harness = makeHarness({
-        multiRepo,
-        notARepo: multiRepo,
-        newWorktreesStartFromOrigin: true,
-      });
-      return Effect.gen(function* () {
-        const input = yield* decodeHandoffInput({
-          branch: "feature/elsewhere",
-          path: "/home/user/.ssh/checkout",
-        });
-        const result = yield* runHandoff(harness, input);
-        expect(harness.createWorktree).toHaveBeenCalledWith(
-          expect.objectContaining({ path: null }),
-          expect.anything(),
-        );
-        expect(result.worktreePath).toBe("/worktrees/project/feature/elsewhere");
-      });
-    },
-  );
-
-  it.effect.each([
-    { startFromOrigin: false, baseRef: undefined, options: { memberBaseCommits: groupHeads } },
-    { startFromOrigin: true, baseRef: undefined, options: undefined },
-    { startFromOrigin: false, baseRef: "main", options: { memberBaseCommits: groupHeads } },
-  ])(
-    "starts a group's members at their checked-out commits, ignoring baseRef (%o)",
-    ({ startFromOrigin, baseRef, options }) => {
-      const harness = makeHarness({ multiRepo: true, notARepo: true });
-      return Effect.gen(function* () {
-        const result = yield* runHandoff(harness, {
-          branch: "feature/group",
-          startFromOrigin,
-          ...(baseRef === undefined ? {} : { baseRef }),
-        });
-        expect(harness.createWorktree.mock.calls[0]?.[1]?.memberBaseCommits).toEqual(
-          options?.memberBaseCommits,
-        );
-        expect(result.baseRef).toBe("HEAD");
-      });
-    },
-  );
-
-  it.effect("removes a workspace that fails after it was claimed", () => {
-    const harness = makeHarness({ createWorktreeFailsAfterClaim: true });
+  it.effect("creates the worktree in the managed directory even when a call names a path", () => {
+    const harness = makeHarness();
     return Effect.gen(function* () {
-      const exit = yield* Effect.exit(runHandoff(harness, { branch: "feature/clash" }));
-      expectTypedFailure(exit, { _tag: "WorktreeMcpFailure", code: "operation_failed" });
-      expect(harness.removeWorktree).toHaveBeenCalledWith(
-        expect.objectContaining({ path: "/worktrees/project/claimed", force: true }),
-      );
-      expect(harness.deleteLocalBranch).toHaveBeenCalledWith(
-        expect.objectContaining({ refName: "feature/clash", force: true }),
-      );
-      expect(harness.dispatch).not.toHaveBeenCalled();
+      const input = yield* decodeHandoffInput({
+        branch: "feature/elsewhere",
+        path: "/home/user/.ssh/checkout",
+      });
+      const result = yield* runHandoff(harness, input);
+      expect(harness.createWorktree).toHaveBeenCalledWith(expect.objectContaining({ path: null }));
+      expect(result.worktreePath).toBe("/worktrees/project/feature/elsewhere");
     });
   });
 

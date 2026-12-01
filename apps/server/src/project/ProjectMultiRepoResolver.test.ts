@@ -8,12 +8,10 @@ import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import * as MultiRepoWorkspaces from "../vcs/MultiRepoWorkspaces.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ProjectMultiRepoResolver from "./ProjectMultiRepoResolver.ts";
 
 const TestLayer = ProjectMultiRepoResolver.layer.pipe(
-  Layer.provide(MultiRepoWorkspaces.layer),
   Layer.provideMerge(GitVcsDriver.layer),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-multi-repo-resolver-" })),
   Layer.provideMerge(VcsProcess.layer),
@@ -59,32 +57,17 @@ it.layer(TestLayer)("ProjectMultiRepoResolver", (it) => {
       ]);
       yield* git(path.join(root, "api"), ["worktree", "add", "-b", "linked", "../linked"]);
 
-      // Not a group yet: a plain folder of repositories, which could become one.
-      // The linked worktree has no `.git` folder of its own, as in Workler.
-      assert.deepEqual(yield* resolver.resolve(root), {
-        multiRepo: null,
-        nestedRepositories: ["api", "docs", "web"],
-      });
-
-      yield* fileSystem.writeFileString(
-        path.join(root, ".workler"),
-        "project api\nproject web\nproject docs\nproject linked\n",
+      // The linked worktree follows another repository, so it is no member of its own.
+      const resolved = yield* resolver.resolve(root);
+      assert.deepEqual(
+        [...(resolved?.members ?? [])].sort((left, right) => left.path.localeCompare(right.path)),
+        [
+          { path: "api", remoteUrl: "https://github.com/acme/api.git" },
+          { path: "docs", remoteUrl: null },
+          { path: "web", remoteUrl: null },
+        ],
       );
-      assert.deepEqual(yield* resolver.resolve(root, { refresh: true }), {
-        multiRepo: {
-          members: [
-            { path: "api", remoteUrl: "https://github.com/acme/api.git" },
-            { path: "web", remoteUrl: null },
-            { path: "docs", remoteUrl: null },
-            { path: "linked", remoteUrl: "https://github.com/acme/api.git" },
-          ],
-        },
-        nestedRepositories: [],
-      });
-      assert.deepEqual(yield* resolver.resolve(path.join(root, "api")), {
-        multiRepo: null,
-        nestedRepositories: [],
-      });
+      assert.isNull(yield* resolver.resolve(path.join(root, "api")));
     }).pipe(Effect.scoped),
   );
 
@@ -94,19 +77,18 @@ it.layer(TestLayer)("ProjectMultiRepoResolver", (it) => {
       const path = yield* Path.Path;
       const { baseDir } = yield* ServerConfig.ServerConfig;
       const resolver = yield* ProjectMultiRepoResolver.ProjectMultiRepoResolver;
-      const none = { multiRepo: null, nestedRepositories: [] };
 
       const outer = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-multi-repo-outer-" });
       yield* git(outer, ["init"]);
       yield* fileSystem.makeDirectory(path.join(outer, "vendor", "lib"), { recursive: true });
       yield* git(path.join(outer, "vendor", "lib"), ["init"]);
-      assert.deepEqual(yield* resolver.resolve(path.join(outer, "vendor")), none);
+      assert.isNull(yield* resolver.resolve(path.join(outer, "vendor")));
 
       // Scratch threads can hold repositories an agent cloned.
       const scratchThread = path.join(baseDir, "scratch", "thread-1");
       yield* fileSystem.makeDirectory(path.join(scratchThread, "clone"), { recursive: true });
       yield* git(path.join(scratchThread, "clone"), ["init"]);
-      assert.deepEqual(yield* resolver.resolve(path.join(baseDir, "scratch")), none);
+      assert.isNull(yield* resolver.resolve(path.join(baseDir, "scratch")));
     }).pipe(Effect.scoped),
   );
 });

@@ -1,5 +1,4 @@
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import * as WorklerWorkspaceService from "../vcs/WorklerWorkspaceService.ts";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -12,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
+import * as Queue from "effect/Queue";
 import { ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -22,6 +22,7 @@ import {
 } from "@t3tools/contracts";
 
 import * as ServerConfig from "../config.ts";
+import type { GitCloneProgressLine } from "../project/gitCloneProgress.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import type * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as SourceControlProviderRegistry from "./SourceControlProviderRegistry.ts";
@@ -361,6 +362,84 @@ it.effect("reports clone progress from git's stderr and keeps its error text on 
       error.detail,
       "fatal: early EOF fatal: unable to access 'https://github.com/octocat/t3code.git/': could not resolve host",
     );
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("reports a Git LFS download as progress only while its partial files change", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-source-control-clone-lfs-" });
+    const destinationPath = path.join(parent, "t3code");
+    const incomplete = path.join(destinationPath, ".git", "lfs", "incomplete");
+    const progress = yield* Queue.unbounded<GitCloneProgressLine>();
+    const firstDownloading = yield* Deferred.make<void>();
+    const firstLanded = yield* Deferred.make<void>();
+    const secondDownloading = yield* Deferred.make<void>();
+    const secondLanded = yield* Deferred.make<void>();
+    const filtering = "Filtering content:  50% (1/2), 1.50 MiB | 1.00 MiB/s";
+
+    const clone = yield* Effect.gen(function* () {
+      const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
+      return yield* service.cloneRepository(
+        { remoteUrl: CLONE_URLS.url, destinationPath },
+        { onProgress: (line) => Queue.offer(progress, line), timeoutMs: null },
+      );
+    }).pipe(
+      Effect.provide(
+        layer({
+          git: {
+            execute: (input) =>
+              Effect.gen(function* () {
+                yield* (
+                  input.progress?.onStderrLine?.("Updating files: 100% (3/3), done.") ?? Effect.void
+                );
+                yield* fs.makeDirectory(incomplete, { recursive: true });
+                yield* fs.writeFile(path.join(incomplete, "a.part"), new Uint8Array(1536 * 1024));
+                yield* Deferred.succeed(firstDownloading, undefined);
+                yield* Deferred.await(firstLanded);
+                yield* fs.remove(path.join(incomplete, "a.part"));
+                yield* fs.writeFile(path.join(incomplete, "b.part"), new Uint8Array(512 * 1024));
+                yield* input.progress?.onStderrLine?.(filtering) ?? Effect.void;
+                yield* Deferred.succeed(secondDownloading, undefined);
+                yield* Deferred.await(secondLanded);
+                yield* fs.remove(path.join(incomplete, "b.part"));
+                return processOutput();
+              }).pipe(Effect.orDie),
+          },
+        }),
+      ),
+      Effect.forkChild,
+    );
+
+    yield* Deferred.await(firstDownloading);
+    yield* TestClock.adjust("2 seconds");
+    assert.deepStrictEqual(yield* Queue.takeN(progress, 2), [
+      { stage: "checkout", percent: 100, detail: null },
+      {
+        stage: "checkout",
+        percent: null,
+        detail: "Downloading Git LFS objects: 1.5 MiB in progress",
+      },
+    ]);
+
+    yield* Deferred.succeed(firstLanded, undefined);
+    yield* Deferred.await(secondDownloading);
+    yield* TestClock.adjust("2 seconds");
+    assert.deepStrictEqual(yield* Queue.takeN(progress, 2), [
+      { stage: "checkout", percent: 50, detail: "1.50 MiB | 1.00 MiB/s" },
+      {
+        stage: "checkout",
+        percent: 50,
+        detail: "Downloading Git LFS objects: 0.5 MiB in progress",
+      },
+    ]);
+
+    // The second object stops growing: a transfer that really stalled must stay silent.
+    yield* TestClock.adjust("2 seconds");
+    yield* Deferred.succeed(secondLanded, undefined);
+    yield* Fiber.join(clone);
+    assert.strictEqual(yield* Queue.size(progress), 0);
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
@@ -912,7 +991,7 @@ it.effect("publish succeeds with status remote_added when the local repo has no 
   );
 });
 
-it.effect("clones real repositories into a usable group and discards it safely", () => {
+it.effect("clones real repositories into their folders and discards them safely", () => {
   const layer = SourceControlRepositoryService.layer.pipe(
     Layer.provide(
       Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
@@ -929,7 +1008,6 @@ it.effect("clones real repositories into a usable group and discards it safely",
     const path = yield* Path.Path;
     const git = yield* GitVcsDriver.GitVcsDriver;
     const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
-    const workler = yield* WorklerWorkspaceService.make;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-real-group-sources-" });
     const members = [];
     for (const member of ["api", "projects/web app"]) {
@@ -956,27 +1034,17 @@ it.effect("clones real repositories into a usable group and discards it safely",
       members,
     });
     yield* service.cloneMultiRepo(prepared);
-    assert.deepEqual(yield* workler.inspectGroup(prepared.destinationPath), {
-      projects: ["api", "projects/web app"],
-    });
-    const workspace = yield* workler.createWorkspace({
-      root: prepared.destinationPath,
-      name: "test",
-      branch: "test",
-    });
     assert.equal(
-      yield* fs.readFileString(path.join(workspace.path, "projects/web app/README.md")),
+      yield* fs.readFileString(path.join(prepared.destinationPath, "projects/web app/README.md")),
       "projects/web app",
     );
-    yield* workler.removeWorkspace({ root: prepared.destinationPath, name: "test", force: true });
     yield* service.discardMultiRepoClone(prepared);
     assert.isFalse(yield* fs.exists(path.join(prepared.destinationPath, "api")));
     assert.isFalse(yield* fs.exists(path.join(prepared.destinationPath, "projects")));
-    assert.isFalse(yield* fs.exists(path.join(prepared.destinationPath, ".workler")));
   }).pipe(Effect.scoped, Effect.provide(layer));
 });
 
-it.effect("clones every member of a multi-repo project, then lists them in .workler", () =>
+it.effect("clones every member of a multi-repo project into its folder", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -995,7 +1063,6 @@ it.effect("clones every member of a multi-repo project, then lists them in .work
     yield* Effect.gen(function* () {
       const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
       for (const [members, message] of [
-        // A `project` line in .workler cannot hold control characters.
         [[{ path: "api\nproject other", remoteUrl: "git@x:a/b.git" }], "not a folder inside"],
         [[{ path: "api\rweb", remoteUrl: "git@x:a/b.git" }], "not a folder inside"],
         [[{ path: "api\tweb", remoteUrl: "git@x:a/b.git" }], "not a folder inside"],
@@ -1037,10 +1104,6 @@ it.effect("clones every member of a multi-repo project, then lists them in .work
         "https://user:token@github.com/acme/api.git -> api",
         `git@github.com:acme/web.git -> ${path.join("projects", "web app")}`,
       ]);
-      assert.strictEqual(
-        yield* fs.readFileString(path.join(destinationPath, ".workler")),
-        'project api\nproject "projects/web app"\n',
-      );
 
       // A cancelled or failed setup leaves the destination as empty as it was.
       yield* service.discardMultiRepoClone(prepared);

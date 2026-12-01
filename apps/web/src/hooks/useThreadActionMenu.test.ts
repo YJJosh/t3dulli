@@ -27,7 +27,6 @@ const state = vi.hoisted(() => ({
       position: { x: number; y: number },
     ) => Promise<string | null>
   >(),
-  // REVIEW: the header menu now builds the same multi-repo setup items as the sidebar.
   setupMenu: {
     items: [] as ReadonlyArray<ContextMenuItem<string>>,
     setupsByAction: new Map<string, unknown>(),
@@ -51,6 +50,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("../state/session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
     scope === AuthOrchestrationOperateScope && state.granted.has(environmentId),
+  readEnvironmentScopeDenied: (environmentId: string) => !state.granted.has(environmentId),
 }));
 vi.mock("../state/entities", () => ({
   readEnvironmentServerConfigLoaded: () => true,
@@ -215,7 +215,6 @@ describe("thread menu permissions", () => {
     expect(onFind).toHaveBeenCalledExactlyOnceWith(target);
   });
 
-  // REVIEW: covers the header menu offering multi-repo setup like the sidebar's.
   it("offers multi-repo setup after Project settings and opens it in the palette", async () => {
     const intent = { environmentId: EnvironmentId.make("primary"), setup: { key: "k" } };
     state.setupMenu = {

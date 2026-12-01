@@ -212,7 +212,7 @@ describe("applyShellStreamEvent", () => {
         ...v2ShellSnapshot,
         snapshotSequence: 4,
         projects: [
-          { ...v2Project, repositoryIdentity: null, multiRepo, nestedRepositories: [] },
+          { ...v2Project, repositoryIdentity: null, multiRepo },
           { ...otherProject, repositoryIdentity: null, multiRepo },
         ],
       },
@@ -223,13 +223,10 @@ describe("applyShellStreamEvent", () => {
     expect(next.projects).toHaveLength(2);
     expect(next.projects[0]?.repositoryIdentity).toBeNull();
     expect(next.projects[0]?.multiRepo).toEqual(multiRepo);
-    expect(next.projects[0]?.nestedRepositories).toEqual([]);
     expect(next.projects[1]?.repositoryIdentity).toEqual(otherIdentity);
     expect(next.projects[1]?.multiRepo).toBeUndefined();
   });
 
-  // REVIEW: covers the reverse transitions (group removed by hand, older server
-  // omitting the fields) and locks in that an unchanged refresh keeps the object.
   it("resolved multi-repo null clears membership, an omitted one keeps it, and an unchanged refresh keeps the project object", () => {
     const multiRepo = {
       members: [{ path: "api", remoteUrl: "https://github.com/example/api.git" }],
@@ -237,7 +234,7 @@ describe("applyShellStreamEvent", () => {
     const previous = {
       ...v2ShellSnapshot,
       snapshotSequence: 5,
-      projects: [{ ...v2Project, repositoryIdentity: null, multiRepo, nestedRepositories: [] }],
+      projects: [{ ...v2Project, repositoryIdentity: null, multiRepo }],
     };
     const options = { resolvedRepositoryIdentityRoots: [v2Project.workspaceRoot] };
     const refresh = (project: (typeof v2ShellSnapshot.projects)[number]) =>
@@ -247,14 +244,8 @@ describe("applyShellStreamEvent", () => {
         options,
       );
 
-    const cleared = refresh({
-      ...v2Project,
-      repositoryIdentity: null,
-      multiRepo: null,
-      nestedRepositories: ["api"],
-    });
+    const cleared = refresh({ ...v2Project, repositoryIdentity: null, multiRepo: null });
     expect(cleared.projects[0]?.multiRepo).toBeNull();
-    expect(cleared.projects[0]?.nestedRepositories).toEqual(["api"]);
 
     const kept = refresh({ ...v2Project, repositoryIdentity: null });
     expect(kept.projects[0]?.multiRepo).toEqual(multiRepo);
