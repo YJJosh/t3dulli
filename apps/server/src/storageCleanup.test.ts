@@ -797,8 +797,14 @@ describe("checkpoint ref cleanup", () => {
         const deleted = yield* addThread("deleted", { deleted: true });
         yield* addThread("imported-deleted", { deleted: true, legacyOnly: true });
         const active = yield* addThread("active");
+        // A removed Workler clone keeps its checkpoints in the repository under its own name.
+        const kept = (ref: string) => ref.replace(/^refs\/t3\//, "refs/t3/kept-workler/ws-1/");
+        for (const ref of [deleted[0]!, active[0]!]) {
+          yield* command(repo, ["update-ref", kept(ref), "HEAD"]);
+        }
         const retained = [
           ...active,
+          kept(active[0]!),
           ...(yield* addThread("archived", { archived: true })),
           legacyCheckpointRef("unknown-owner", 0),
         ];
