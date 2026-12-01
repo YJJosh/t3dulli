@@ -284,17 +284,14 @@ export function repositoryGroupingDisplayNameOf(identity: RepositoryIdentity): s
 
 /** One repository of a multi-repo project. */
 export const ProjectMultiRepoMember = Schema.Struct({
-  /** Folder of the repository inside the project, `/`-separated, as listed in `.workler`. */
+  /** Folder of the repository inside the project, `/`-separated. */
   path: TrimmedNonEmptyString,
   /** The repository's `origin` fetch URL without credentials; null when it has none. */
   remoteUrl: Schema.NullOr(TrimmedNonEmptyString),
 });
 export type ProjectMultiRepoMember = typeof ProjectMultiRepoMember.Type;
 
-/**
- * A project folder that is not a repository itself but groups several (a
- * Workler project group: a `.workler` file listing the member folders).
- */
+/** A project folder that is not a repository itself but holds several. */
 export const ProjectMultiRepo = Schema.Struct({
   members: Schema.Array(ProjectMultiRepoMember),
 });

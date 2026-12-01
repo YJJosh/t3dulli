@@ -118,7 +118,6 @@ function makeWorkler(
 ): WorklerWorkspaceService.WorklerWorkspaceService["Service"] {
   return {
     inspectGroup: () => Effect.succeed(null),
-    initGroup: () => Effect.succeed({ projects: [] }),
     identifyWorkspace: () => Effect.succeed(null),
     listWorkspaces: () => {
       calls.push("workler.list");

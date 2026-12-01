@@ -48,7 +48,7 @@ export type ProjectCloneListEvent = typeof ProjectCloneListEvent.Type;
 
 /** One repository to clone into a multi-repo project folder. */
 export const ProjectCloneMember = Schema.Struct({
-  /** Folder inside the destination, `/`-separated, as listed in `.workler`. */
+  /** Folder inside the destination, `/`-separated. */
   path: TrimmedNonEmptyString,
   remoteUrl: TrimmedNonEmptyString,
 });
@@ -65,8 +65,7 @@ export const ProjectCloneStartInput = Schema.Struct({
   protocol: Schema.optional(SourceControlCloneProtocol),
   /**
    * Sets up a multi-repo project instead: clones every member into its folder
-   * of the destination, then writes the `.workler` that lists them. The
-   * single-repository fields are ignored. Needs the `multiRepoProjects`
+   * of the destination. The single-repository fields are ignored. Needs the `multiRepoProjects`
    * capability.
    */
   members: Schema.optional(Schema.Array(ProjectCloneMember).check(Schema.isMinLength(1))),

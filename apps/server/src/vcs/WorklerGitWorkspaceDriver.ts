@@ -502,7 +502,7 @@ export const withWorklerWorkspaceSupport = (input: {
         operation: "GitVcsDriver.createWorktree",
         command: "workler",
         cwd: createInput.cwd,
-        detail: "Workler returned a workspace path outside the repository's .worktrees directory.",
+        detail: "Workler returned a workspace path outside the repository's workspaces folder.",
       });
     }
 

@@ -11,9 +11,7 @@ import { workerThreadEnvironment } from "../process/workerThreadEnvironment.ts";
 
 type WorklerMethod =
   | "createWorkspace"
-  | "discoverProjects"
   | "identifyWorkspace"
-  | "initProject"
   | "inspectProject"
   | "listWorkspaces"
   | "removeWorkspace";
@@ -24,8 +22,6 @@ export type WorklerLibrary = Pick<typeof import("workler"), WorklerMethod>;
 export type WorklerWorkspaceErrorCode =
   | import("workler").WorklerErrorCode
   | "LIBRARY_UNAVAILABLE"
-  | "NOT_A_PLAIN_FOLDER"
-  | "NO_REPOSITORIES"
   | "UNEXPECTED";
 
 /** What one Workler library call threw, in a form that survives a worker thread. */
@@ -120,22 +116,8 @@ export class WorklerWorkspaceService extends Context.Service<
     readonly inspectGroup: (
       root: string,
     ) => Effect.Effect<WorklerGroup | null, WorklerWorkspaceError>;
-    /**
-     * Makes the plain folder at `root` a group of the repositories inside it,
-     * as `workler init` does. Returns an existing group unchanged.
-     */
-    readonly initGroup: (root: string) => Effect.Effect<WorklerGroup, WorklerWorkspaceError>;
   }
 >()("t3/vcs/WorklerWorkspaceService") {}
-
-/**
- * Workler's `canWriteConfigPath`: a member path a `.workler` line can hold.
- * Its `init` skips other repositories, and with none left writes a
- * single-repository template instead of a group.
- */
-export function canWriteProjectPath(value: string): boolean {
-  return !/[\r\n\\]/.test(value) && !(value.includes('"') && value.includes("'"));
-}
 
 const UNEXPECTED_DETAIL = "Workler workspace operation failed unexpectedly.";
 
@@ -297,31 +279,6 @@ export const makeFromRunner = (run: WorklerRunner): WorklerWorkspaceService["Ser
         ),
       ),
     ),
-    initGroup: Effect.fn("WorklerWorkspaceService.initGroup")(function* (root) {
-      const operation = "WorklerWorkspaceService.initGroup";
-      const refuse = (code: WorklerWorkspaceErrorCode, detail: string) =>
-        new WorklerWorkspaceError({ operation, root, code, detail });
-      const info = yield* read(call(operation, root, "inspectProject", [root]));
-      if (info.isGroup) return { projects: info.projects };
-      if (!info.exists) return yield* refuse("ROOT_NOT_FOUND", `${root} does not exist.`);
-      // `init` writes Workler's single-repository template when it finds
-      // nothing to group, so only a plain folder holding repositories gets here.
-      if (info.gitRepo) {
-        return yield* refuse("NOT_A_PLAIN_FOLDER", `${root} is a Git repository.`);
-      }
-      if (info.configFileExists) {
-        return yield* refuse(
-          "NOT_A_PLAIN_FOLDER",
-          info.configError ?? `${root} already has a .workler file that lists no repositories.`,
-        );
-      }
-      const found = yield* read(call(operation, root, "discoverProjects", [root]));
-      if (!found.some(canWriteProjectPath)) {
-        return yield* refuse("NO_REPOSITORIES", `No Git repositories were found in ${root}.`);
-      }
-      const result = yield* write(call(operation, root, "initProject", [root]));
-      return { projects: result.projects };
-    }),
   });
 };
 
