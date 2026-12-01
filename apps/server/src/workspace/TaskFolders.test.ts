@@ -1776,6 +1776,31 @@ it.live("leaves a folder that replaced a recorded Workler clone for cleanup to s
           reason: "not the recorded Workler clone",
         });
         assert.isTrue(yield* fileSystem.exists(path.join(appClone, "notes.txt")));
+
+        // Removing the thread's folder outright copies nothing from it into the repository.
+        yield* run(
+          appClone,
+          "-c",
+          "user.name=T",
+          "-c",
+          "user.email=t@t",
+          "commit",
+          "--allow-empty",
+          "-m",
+          "x",
+        );
+        yield* run(appClone, "tag", "foreign");
+        const outright = yield* taskFolders.remove({
+          root: taskFolder.root,
+          force: true,
+          forget: true,
+          projectCommands: "permitted",
+        });
+        assert.deepInclude(outright.kept, {
+          path: appClone,
+          reason: "not the recorded Workler clone",
+        });
+        assert.equal(yield* run(app, "tag", "--list", "foreign"), "");
       }),
     undefined,
     "workler",

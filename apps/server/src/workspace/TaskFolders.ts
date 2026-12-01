@@ -1010,6 +1010,7 @@ const make = Effect.gen(function* () {
       return true;
     });
 
+  const claimedRoots = new Set<string>();
   const allocateRoot = Effect.fn("TaskFolders.allocateRoot")(function* (
     taskPlan: TaskFolderPlan,
     branch: string,
@@ -1047,9 +1048,11 @@ const make = Effect.gen(function* () {
     yield* fileSystem
       .makeDirectory(path.dirname(base), { recursive: true })
       .pipe(Effect.mapError(allocateFailed));
-    // Made here, not just found free: two creations on one branch must not share a folder.
+    // Made here, not just found free: two creations on one branch must not share a folder. A
+    // Workler clone of the project briefly removes its root, so the claim is also kept in memory.
     for (let suffix = 1; ; suffix++) {
       const root = suffix === 1 ? base : `${base}-${suffix}`;
+      if (claimedRoots.has(root)) continue;
       const claimed = yield* fileSystem.makeDirectory(root).pipe(
         Effect.as(true),
         Effect.catchIf(
@@ -1058,7 +1061,10 @@ const make = Effect.gen(function* () {
         ),
         Effect.mapError(allocateFailed),
       );
-      if (claimed) return root;
+      if (claimed) {
+        claimedRoots.add(root);
+        return root;
+      }
     }
   });
 
@@ -1100,20 +1106,22 @@ const make = Effect.gen(function* () {
     const verdict = Effect.fnUntraced(function* (checkout: TaskFolderCheckout) {
       const known = verdicts.get(checkout.worktreePath);
       if (known !== undefined) return known;
-      const decided =
-        input.inspect === undefined
+      // Inspection cleans files and removal copies refs, so a folder that replaced the recorded
+      // clone is left alone.
+      const replaced =
+        checkout.workler !== undefined &&
+        (yield* exists(checkout.worktreePath)) &&
+        !(yield* isThreadCheckout(checkout));
+      const decided = replaced
+        ? {
+            keep: Option.isNone(workler)
+              ? "Workler is not available to check the clone"
+              : "not the recorded Workler clone",
+            force: false,
+          }
+        : input.inspect === undefined
           ? { keep: null, force: input.force }
-          : // Inspection cleans files, so a folder that replaced the recorded clone is left alone.
-            checkout.workler !== undefined &&
-              (yield* exists(checkout.worktreePath)) &&
-              !(yield* isThreadCheckout(checkout))
-            ? {
-                keep: Option.isNone(workler)
-                  ? "Workler is not available to check the clone"
-                  : "not the recorded Workler clone",
-                force: false,
-              }
-            : yield* input.inspect(checkout);
+          : yield* input.inspect(checkout);
       verdicts.set(checkout.worktreePath, decided);
       return decided;
     });
