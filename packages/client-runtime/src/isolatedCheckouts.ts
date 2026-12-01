@@ -43,10 +43,12 @@ export function effectiveCheckoutKind(
     : checkouts.defaultKind;
 }
 
-/** What a launch sends: nothing to a server that ignores it, else the effective kind. */
+/** What a launch sends: a kind the user picked that is still offered; otherwise the server's default applies. */
 export function checkoutKindToSend(
   checkouts: EnvironmentIsolatedCheckouts,
   picked: IsolatedCheckoutKind | undefined,
 ): IsolatedCheckoutKind | undefined {
-  return checkouts.honorsKind ? effectiveCheckoutKind(checkouts, picked) : undefined;
+  return checkouts.honorsKind && picked !== undefined && checkouts.offered.includes(picked)
+    ? picked
+    : undefined;
 }

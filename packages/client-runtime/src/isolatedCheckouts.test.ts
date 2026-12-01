@@ -24,14 +24,16 @@ describe("resolveEnvironmentIsolatedCheckouts", () => {
     expect(checkoutKindToSend(checkouts, "workspace")).toBeUndefined();
   });
 
-  it("sends the picked kind while offered, else the default", () => {
+  it("sends only a kind the user picked that is still offered", () => {
     const both = resolveEnvironmentIsolatedCheckouts(config({}, true));
     expect(checkoutKindToSend(both, "worktree")).toBe("worktree");
-    expect(checkoutKindToSend(both, undefined)).toBe("workspace");
+    // The server's default applies, with its quiet fallback where a workspace cannot be made.
+    expect(checkoutKindToSend(both, undefined)).toBeUndefined();
 
     const onlyWorktrees = resolveEnvironmentIsolatedCheckouts(
       config({ isolatedCheckouts: "worktree" }, true),
     );
     expect(effectiveCheckoutKind(onlyWorktrees, "workspace")).toBe("worktree");
+    expect(checkoutKindToSend(onlyWorktrees, "workspace")).toBeUndefined();
   });
 });
