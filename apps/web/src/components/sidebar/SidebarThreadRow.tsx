@@ -1285,8 +1285,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
 
   const diff = latestRunDiff(thread);
   // Only the trailing icons would remain, so the row moves them to the title line instead.
+  const profileId = thread.modelSelection.profileId ?? null;
   const metaLineEmpty =
     props.environmentLabel === null &&
+    profileId === null &&
     prBadge === null &&
     issueBadge === null &&
     diff === null &&
@@ -1300,11 +1302,16 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
             kind={props.environmentMachine}
             className="size-3.5 shrink-0 text-icon-muted"
           />
-          <span className="min-w-0 flex-1 truncate">{props.environmentLabel}</span>
+          <span className="min-w-0 truncate">{props.environmentLabel}</span>
         </>
-      ) : (
-        <span className="flex-1" />
-      )}
+      ) : null}
+      {profileId !== null ? (
+        <span className="min-w-0 truncate text-muted-foreground/70">
+          {props.environmentLabel !== null ? "· " : null}
+          {profileId}
+        </span>
+      ) : null}
+      <span className="flex-1" />
       {terminalStatusIcon}
       {prBadge}
       {issueBadge}
