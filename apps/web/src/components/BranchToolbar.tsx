@@ -936,18 +936,16 @@ export const BranchToolbar = memo(function BranchToolbar({
         />
       ) : null}
       {!showGitControls ? null : !showBranchControls ? (
-        startsNewWorktree ? (
+        startsNewWorktree && plainProjectBaseBranch !== "" ? (
           <span
             className="min-w-0 flex-initial truncate px-1.75 @xl/composer-surface:ml-auto"
             data-composer-context-control
           >
-            {plainProjectBaseBranch === ""
-              ? m(msg("Each repository starts from its own default branch"))
-              : m(
-                  msg("Repositories start from {branch} where they have it", {
-                    branch: plainProjectBaseBranch,
-                  }),
-                )}
+            {m(
+              msg("Repositories start from {branch} where they have it", {
+                branch: plainProjectBaseBranch,
+              }),
+            )}
           </span>
         ) : null
       ) : (

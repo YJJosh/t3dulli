@@ -1732,7 +1732,6 @@
   "4c5f99a07675c948": "Clipboard API is unavailable while copying workspace path.",
   "f4846e9fe12968b4": "Failed to copy workspace path to the clipboard.",
   "890241f6fe076db8": "Failed to copy path",
-  "8d886db368c482f5": "Each repository starts from its own default branch",
   "bb7586d989532f55": "Repositories start from {branch} where they have it",
   "cffdec4102b29e41": "Each model starts in its own workspace.",
   "8fbc792d713668c1": "Each model starts in its own worktree.",

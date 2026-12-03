@@ -1732,7 +1732,6 @@
   "4c5f99a07675c948": "L’API Presse-papiers n’est pas disponible pour copier le chemin de l’espace de travail.",
   "f4846e9fe12968b4": "Impossible de copier le chemin de l’espace de travail dans le presse-papiers.",
   "890241f6fe076db8": "Échec de la copie du chemin",
-  "8d886db368c482f5": "Chaque dépôt part de sa propre branche par défaut",
   "bb7586d989532f55": "Les dépôts partent de {branch} lorsqu’ils l’ont",
   "cffdec4102b29e41": "Chaque modèle démarre dans son propre espace de travail.",
   "8fbc792d713668c1": "Chaque modèle démarre dans son propre worktree.",

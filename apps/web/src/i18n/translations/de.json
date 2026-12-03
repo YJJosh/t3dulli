@@ -1731,7 +1731,6 @@
   "4c5f99a07675c948": "Die Zwischenablage-API ist beim Kopieren des Arbeitsbereichspfads nicht verfügbar.",
   "f4846e9fe12968b4": "Der Arbeitsbereichspfad konnte nicht in die Zwischenablage kopiert werden.",
   "890241f6fe076db8": "Pfad konnte nicht kopiert werden",
-  "8d886db368c482f5": "Jedes Repository startet von seinem eigenen Standard-Branch",
   "bb7586d989532f55": "Repositorys starten von {branch}, sofern sie ihn haben",
   "cffdec4102b29e41": "Jedes Modell startet in einem eigenen Workspace.",
   "8fbc792d713668c1": "Jedes Modell startet in einem eigenen Worktree.",

@@ -1013,13 +1013,7 @@ export function NewTaskDraftScreen(props: {
           />
         </View>
       ) : null}
-      {startsNewWorktree && !flow.isGitRepo ? (
-        <View className="min-h-8 min-w-0 shrink justify-center px-2">
-          <Text className="text-sm text-foreground-muted" numberOfLines={1}>
-            <T>Each repository starts from its own default branch</T>
-          </Text>
-        </View>
-      ) : (
+      {startsNewWorktree && !flow.isGitRepo ? null : (
         <View className="min-w-0 shrink">
           <ComposerInlineControl
             accessibilityLabel={
