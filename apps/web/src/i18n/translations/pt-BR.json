@@ -1732,7 +1732,6 @@
   "4c5f99a07675c948": "A API da área de transferência não está disponível ao copiar o caminho do workspace.",
   "f4846e9fe12968b4": "Falha ao copiar o caminho do workspace para a área de transferência.",
   "890241f6fe076db8": "Falha ao copiar o caminho",
-  "8d886db368c482f5": "Cada repositório começa a partir do seu próprio branch padrão",
   "bb7586d989532f55": "Os repositórios começam a partir de {branch} quando o têm",
   "cffdec4102b29e41": "Cada modelo começa no próprio espaço de trabalho.",
   "8fbc792d713668c1": "Cada modelo começa no próprio worktree.",

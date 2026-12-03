@@ -1732,7 +1732,6 @@
   "4c5f99a07675c948": "La API del portapapeles no está disponible al copiar la ruta del espacio de trabajo.",
   "f4846e9fe12968b4": "No se pudo copiar la ruta del espacio de trabajo al portapapeles.",
   "890241f6fe076db8": "No se pudo copiar la ruta",
-  "8d886db368c482f5": "Cada repositorio parte de su propia rama predeterminada",
   "bb7586d989532f55": "Los repositorios parten de {branch} cuando la tienen",
   "cffdec4102b29e41": "Cada modelo empieza en su propio espacio de trabajo.",
   "8fbc792d713668c1": "Cada modelo empieza en su propio worktree.",

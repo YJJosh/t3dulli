@@ -1732,7 +1732,6 @@
   "4c5f99a07675c948": "Urklipps-API:t är inte tillgängligt vid kopiering av arbetsytans sökväg.",
   "f4846e9fe12968b4": "Kunde inte kopiera arbetsytans sökväg till urklipp.",
   "890241f6fe076db8": "Det gick inte att kopiera sökvägen",
-  "8d886db368c482f5": "Varje repo utgår från sin egen standardgren",
   "bb7586d989532f55": "Repon utgår från {branch} där den finns",
   "cffdec4102b29e41": "Varje modell startar i sin egen arbetsyta.",
   "8fbc792d713668c1": "Varje modell startar i sin egen worktree.",
