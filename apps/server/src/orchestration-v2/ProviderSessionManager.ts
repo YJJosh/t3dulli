@@ -583,10 +583,14 @@ export const layerWithOptions = (
               browser: true,
               device: false,
               tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
+              toolsNames: new Set<string>(),
             };
           return yield* Effect.gen(function* () {
             const settings = yield* serverSettings.value.getSettings;
             const thread = yield* projectionStore.getThread(threadId);
+            const effective = resolveProjectSettings(settings, thread.projectId).settings;
+            // Every Tools server, switched on or off, keeps its name from profile servers.
+            const toolsNames: ReadonlySet<string> = new Set(Object.keys(effective.mcpServers));
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
               (entry) => entry.enableAgentBrowserAccess !== undefined,
@@ -610,9 +614,9 @@ export const layerWithOptions = (
                     threadId,
                     resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
                   ),
+                  toolsNames,
                 };
             }
-            const effective = resolveProjectSettings(settings, thread.projectId).settings;
             return {
               browser: effective.enableAgentBrowserAccess,
               device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
@@ -620,6 +624,7 @@ export const layerWithOptions = (
                 threadId,
                 resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
               ),
+              toolsNames,
             };
           }).pipe(
             Effect.catch((cause) =>
@@ -643,6 +648,7 @@ export const layerWithOptions = (
                   browser: false,
                   device: false,
                   tools: agentTools([], [...lastKnown, ...threadOff]),
+                  toolsNames: null,
                 };
               }),
             ),
@@ -726,25 +732,12 @@ export const layerWithOptions = (
             Effect.map((settings) => settings.mcpGatewayEnabled),
             Effect.orElseSucceed(() => false),
           );
-      /** Each thread's profile MCP servers, secrets read, from the session it runs in. */
-      const profileMcpServers = new Map<ThreadId, ReadonlyArray<ResolvedMcpServer>>();
-      const setProfileMcpServers = (
-        threadId: ThreadId,
-        servers: ReadonlyArray<ResolvedMcpServer>,
-      ) => {
-        if (servers.length === 0) profileMcpServers.delete(threadId);
-        else profileMcpServers.set(threadId, servers);
-      };
-      /**
-       * Profile servers go straight to the agent, after gateway routing, which only knows
-       * Settings → Tools. A Tools server of the same name wins.
-       */
-      const withProfileMcpServers = (threadId: ThreadId, tools: McpProviderSessionTools) => {
-        const taken = new Set(tools.servers.map((server) => server.name));
-        const added = (profileMcpServers.get(threadId) ?? []).filter(
-          (server) => !taken.has(server.name),
-        );
-        return added.length === 0
+      /** Profile servers go straight to the agent, after gateway routing, which only knows Tools. */
+      const withProfileMcpServers = (
+        tools: McpProviderSessionTools,
+        added: ReadonlyArray<ResolvedMcpServer>,
+      ) =>
+        added.length === 0
           ? tools
           : agentTools(
               [...tools.servers, ...added].toSorted((left, right) =>
@@ -752,7 +745,6 @@ export const layerWithOptions = (
               ),
               tools.disabledSkills,
             );
-      };
       /** Labs: points servers T3 signed in to at /mcp/up/<name>; anything else is unchanged. */
       const routeThroughGateway = Effect.fn("ProviderSessionManagerV2.routeThroughGateway")(
         function* (
@@ -764,6 +756,7 @@ export const layerWithOptions = (
             readonly authorizationHeader: string;
           },
           tools: McpProviderSessionTools,
+          profileServers: ReadonlyArray<ResolvedMcpServer>,
         ) {
           const routed = Option.isNone(mcpGateway)
             ? tools
@@ -776,7 +769,7 @@ export const layerWithOptions = (
                 authorizationHeader: credential.authorizationHeader,
                 tools,
               });
-          return withProfileMcpServers(threadId, routed);
+          return withProfileMcpServers(routed, profileServers);
         },
       );
       const gatewaySignInRequiredFor = (threadId: ThreadId) =>
@@ -791,6 +784,7 @@ export const layerWithOptions = (
       const prepareMcpSession = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
+        sessionProfileServers: ReadonlyArray<ResolvedMcpServer>,
       ): Effect.Effect<PreparedMcpCredential> =>
         options.configureMcp === false
           ? mcpSessions
@@ -804,7 +798,13 @@ export const layerWithOptions = (
                   browser: browserToolsAvailable,
                   device: deviceToolsAvailable,
                   tools,
+                  toolsNames,
                 } = yield* agentAccessSettings(threadId);
+                // Withheld with the user's servers when access can't be read.
+                const profileServers =
+                  toolsNames === null
+                    ? []
+                    : sessionProfileServers.filter(({ name }) => !toolsNames.has(name));
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);
@@ -862,6 +862,7 @@ export const layerWithOptions = (
                           providerInstanceId,
                           existing,
                           tools,
+                          profileServers,
                         ),
                       });
                     }).pipe(
@@ -902,6 +903,7 @@ export const layerWithOptions = (
                     providerInstanceId,
                     credential.config,
                     tools,
+                    profileServers,
                   ),
                   hasPendingWake: projectionStore
                     .getThreadRecords(threadId, ["runs", "subagents"])
@@ -918,7 +920,6 @@ export const layerWithOptions = (
         mcpCredentialId === undefined
           ? mcpSessionRegistry.revokeThread(threadId).pipe(
               Effect.tap(() => mcpSessions.clear(threadId)),
-              Effect.tap(() => Effect.sync(() => profileMcpServers.delete(threadId))),
               Effect.tap(() =>
                 Option.isSome(mcpGateway) ? mcpGateway.value.forgetThread(threadId) : Effect.void,
               ),
@@ -933,7 +934,6 @@ export const layerWithOptions = (
                 Effect.gen(function* () {
                   if ((yield* mcpSessions.read(threadId))?.providerSessionId === mcpCredentialId) {
                     yield* mcpSessions.clear(threadId);
-                    profileMcpServers.delete(threadId);
                   }
                 }),
               ),
@@ -2216,12 +2216,12 @@ export const layerWithOptions = (
             );
             if (attached !== undefined) {
               // Profiles apply per session, so a thread joining one gets its servers.
-              setProfileMcpServers(
+              const prepared = yield* prepareMcpSession(
                 input.threadId,
+                input.providerInstanceId,
                 (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId))
                   ?.profileMcpServers ?? [],
               );
-              const prepared = yield* prepareMcpSession(input.threadId, input.providerInstanceId);
               preparedForCleanup = prepared;
               if (prepared.mcpCredentialId !== undefined) {
                 const mcpCredentialId = prepared.mcpCredentialId;
@@ -3842,11 +3842,11 @@ export const layerWithOptions = (
                   instructionCharacters: profileInstructions.length,
                   mcpServers: profileServers.map((server) => server.name),
                 });
-              setProfileMcpServers(input.threadId, profileServers);
               const openedWithLinkedEnvironments = yield* readLinkedEnvironments;
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
+                profileServers,
               );
               const mcpCredentialId = prepared.mcpCredentialId;
               let reservationDropped = mcpCredentialId === undefined;
