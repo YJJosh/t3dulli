@@ -58,10 +58,13 @@ environment, so only add skills you trust.
 
 Define MCP servers once in **Settings → Profiles → MCP servers**, then tick them in each profile. A
 selected server is added to Claude, Codex and ACP Registry agent sessions, next to your servers in
-**Settings → Tools** and T3's. Other providers start without it. Names use lowercase letters, digits,
-`-` and `_`, starting with a letter, like servers in **Settings → Tools**; a session with an older
-server named otherwise does not start until you add it again under a new name. When both have a server with
-the same name, the one in **Settings → Tools** is used.
+**Settings → Tools** and T3's. An ACP agent that doesn't support URL servers gets only the command
+ones. Other providers start without them.
+
+Names use lowercase letters, digits, `-` and `_`, starting with a letter, like servers in
+**Settings → Tools**; a session with an older server named otherwise does not start until you add it
+again under a new name. When **Settings → Tools** has a server with the same name, that one is used,
+even when it is switched off there.
 
 A server is either a **URL** (with optional headers) or a **command** (with arguments and environment
 variables). `mcp-servers.json` uses the same shape as Claude's `.mcp.json`, so you can paste
