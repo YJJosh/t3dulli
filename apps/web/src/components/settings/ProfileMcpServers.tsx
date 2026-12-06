@@ -56,9 +56,9 @@ export function McpServersEditor(props: {
     <div className="space-y-3 px-3 py-3 sm:px-4">
       <p className="text-xs text-muted-foreground">
         <T>
-          Tick servers in a profile to add them to its Claude, Codex, Antigravity and ACP Registry
-          sessions. Other providers start without them. Plain values are copied to your other
-          machines with the profiles; use a secret provider for tokens.
+          Tick servers in a profile to add them to its sessions. Muse and Pi start without them.
+          Plain values are copied to your other machines with the profiles; use a secret provider
+          for tokens.
         </T>
       </p>
       {names.length > 0 ? (

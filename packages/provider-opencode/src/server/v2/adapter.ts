@@ -405,6 +405,7 @@ interface ThreadState {
   /** The user's MCP servers OpenCode may hold for this thread, kept until a removal succeeds. */
   userMcp: Array<{ readonly name: string; readonly directory: string }>;
   instructions: string | undefined;
+  readonly profileInstructions: string | undefined;
 }
 
 type TurnTerminal =
@@ -999,6 +1000,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       mcp: undefined,
       userMcp: [],
       instructions: undefined,
+      profileInstructions: input.profileInstructions,
     });
 
     const rootOf = (state: ThreadState): ThreadState => {
@@ -4726,6 +4728,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",
           harness: "OpenCode",
           model: turnInput.modelSelection.model,
+          profileInstructions: state.profileInstructions,
           runtimePolicy: turnInput.runtimePolicy,
         }),
         t3OrchestrationSystemPrompt(mcpAvailable, mcpSession?.capabilities?.has("device") === true),

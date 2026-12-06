@@ -57,7 +57,7 @@ environment, so only add skills you trust.
 ## MCP servers
 
 Define MCP servers once in **Settings → Profiles → MCP servers**, then tick them in each profile. A
-selected server is added to Claude, Codex, Antigravity and ACP Registry agent sessions, next to your servers in
+selected server is added to sessions of every provider except Muse and Pi, next to your servers in
 **Settings → Tools** and T3's. An ACP agent that doesn't support URL servers gets only the command
 ones. Other providers start without them.
 
@@ -112,6 +112,6 @@ to every environment, so do not put secrets in them. Add MCP servers in the MCP 
 here.
 
 Changes apply when a session starts or resumes, not to a turn that is running. Claude, Codex, Pi,
-Muse, Antigravity and ACP Registry agents support profile prompts and skills. Named provider settings
-apply only to Claude, Codex and Pi, and MCP servers only to Claude, Codex, Antigravity and ACP Registry agents. Cursor, OpenCode and
-other unsupported providers gray out the picker and start sessions normally.
+Muse, Antigravity, Kiro, fx and ACP Registry agents support profile prompts and skills. Cursor and
+OpenCode support profile prompts but not skills. Named provider settings apply only to Claude, Codex
+and Pi, and MCP servers to every provider except Muse and Pi.

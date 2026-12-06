@@ -11811,7 +11811,7 @@
   "d80eaf30d6283b71": "Save profiles to apply this change.",
   "542ee93c34590ecc": "Not on this machine",
   "442e6a388258fdb2": "Not defined",
-  "1a06f8c39a8c68a2": "For Claude, Codex, Antigravity and ACP Registry",
+  "0c501299c86cbb22": "For every provider except Muse and Pi",
   "4b896660005f31f6": [["profile"], " ", ["provider"], " provider settings"],
   "1327f20ad8a52cb1": "Provider default",
   "df2aa014c1bd1d45": [["provider"], ": Provider default"],

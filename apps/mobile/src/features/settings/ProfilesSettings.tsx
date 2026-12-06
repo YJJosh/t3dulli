@@ -468,7 +468,7 @@ function ProfilesEditor(props: {
                 description={
                   state.mcpServers?.mcpServers[name] === undefined
                     ? gt`Not defined`
-                    : gt`For Claude, Codex, Antigravity and ACP Registry`
+                    : gt`For every provider except Muse and Pi`
                 }
                 value={profile.mcpServers?.includes(name) === true}
                 disabled={disabled}

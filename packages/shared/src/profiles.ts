@@ -8,7 +8,18 @@ const EFFORT_OPTION_IDS: Partial<Record<string, string>> = {
 };
 
 export function supportsProfiles(driver: string): boolean {
-  return ["claudeAgent", "codex", "muse", "pi", "acpRegistry", "antigravity"].includes(driver);
+  return [
+    "claudeAgent",
+    "codex",
+    "muse",
+    "pi",
+    "acpRegistry",
+    "antigravity",
+    "cursor",
+    "opencode",
+    "kiro",
+    "fx",
+  ].includes(driver);
 }
 
 export function selectProfile(

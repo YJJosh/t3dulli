@@ -18,6 +18,10 @@ export const PROFILE_MCP_DRIVERS: ReadonlySet<string> = new Set([
   "codex",
   "acpRegistry",
   "antigravity",
+  "cursor",
+  "opencode",
+  "kiro",
+  "fx",
 ]);
 
 const isMcpServerName = Schema.is(McpServerName);
