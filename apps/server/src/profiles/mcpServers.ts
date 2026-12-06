@@ -1,16 +1,29 @@
 import {
   isSecretReference,
+  McpServerName,
+  type McpServerVariable,
   type ProfileMcpServer,
   type ProfileMcpValue,
+  type ResolvedMcpServer,
   type SecretReference,
 } from "@t3tools/contracts";
-import type { ProfileMcpServerLaunch } from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
-/** Drivers that can add a profile's MCP servers to one session. */
-export const PROFILE_MCP_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
+/** Drivers whose sessions read the thread's MCP servers; Muse and Pi do not; OpenCode has no profiles. */
+export const PROFILE_MCP_DRIVERS: ReadonlySet<string> = new Set([
+  "claudeAgent",
+  "codex",
+  "acpRegistry",
+  "antigravity",
+  "cursor",
+  "kiro",
+  "fx",
+]);
+
+const isMcpServerName = Schema.is(McpServerName);
 
 /**
  * The servers a session opens with, secrets read. Fails with a message for the user rather than
@@ -22,6 +35,11 @@ export const resolveProfileMcpServers = Effect.fn("Profiles.resolveMcpServers")(
   readonly resolver: Option.Option<SecretResolver.SecretResolver["Service"]>;
 }) {
   const entries = Object.entries(input.servers);
+  const badName = entries.find(([name]) => !isMcpServerName(name))?.[0];
+  if (badName !== undefined)
+    return yield* Effect.fail(
+      `MCP server "${badName}" needs a new name in Settings → Profiles: lowercase letters, digits, - and _, starting with a letter, at most 48 characters.`,
+    );
   const commands = entries.flatMap(([name, server]) => ("command" in server ? [name] : []));
   if (commands.length > 0 && !input.allowCommands)
     return yield* Effect.fail(
@@ -56,24 +74,24 @@ export const resolveProfileMcpServers = Effect.fn("Profiles.resolveMcpServers")(
     }
     secrets.set(reference, value);
   }
-  const literal = (values: Readonly<Record<string, ProfileMcpValue>> | undefined) =>
-    Object.fromEntries(
-      Object.entries(values ?? {}).map(([key, value]) => [
-        key,
-        isSecretReference(value) ? secrets.get(value)! : value,
-      ]),
+  const variables = (
+    values: Readonly<Record<string, ProfileMcpValue>> | undefined,
+  ): McpServerVariable[] =>
+    Object.entries(values ?? {}).map(([name, value]) =>
+      isSecretReference(value)
+        ? { name, value: secrets.get(value)!, sensitive: true }
+        : { name, value, sensitive: false },
     );
-  return Object.fromEntries(
-    entries.map(([name, server]): [string, ProfileMcpServerLaunch] => [
-      name,
+  return entries.map(([name, server]): ResolvedMcpServer => ({
+    name,
+    transport:
       "command" in server
         ? {
             type: "stdio",
             command: server.command,
             args: server.args ?? [],
-            env: literal(server.env),
+            env: variables(server.env),
           }
-        : { type: "http", url: server.url, headers: literal(server.headers) },
-    ]),
-  );
+        : { type: "http", url: server.url, headers: variables(server.headers) },
+  }));
 });

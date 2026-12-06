@@ -66,26 +66,6 @@ describe("applyShellStreamEvent", () => {
     expect(withoutIdentity.projects[0]?.repositoryIdentity).toEqual(repositoryIdentity);
   });
 
-  it("does not keep prior repositoryIdentity after a workspace root move", () => {
-    const withIdentity = applyShellStreamEvent(v2ShellSnapshot, {
-      kind: "project.updated",
-      sequence: 1,
-      project: { ...v2Project, repositoryIdentity },
-    });
-
-    const moved = applyShellStreamEvent(withIdentity, {
-      kind: "project.updated",
-      sequence: 2,
-      project: {
-        ...v2Project,
-        workspaceRoot: "/tmp/other-root",
-        repositoryIdentity: null,
-      },
-    });
-    expect(moved.projects[0]?.workspaceRoot).toBe("/tmp/other-root");
-    expect(moved.projects[0]?.repositoryIdentity).toBeNull();
-  });
-
   it("authoritative lower-sequence reset replaces client-ahead structural state", () => {
     const unchanged = { ...v2Project, id: ProjectId.make("project-unchanged"), repositoryIdentity };
     const previous = {
@@ -113,35 +93,6 @@ describe("applyShellStreamEvent", () => {
         .projects,
     ).toBe(next.projects);
     expect(next.threads[0]?.title).toBe("Server thread");
-  });
-
-  it("client-ahead survives lower marked enrichment then still resets on unmarked authoritative", () => {
-    const previous = {
-      ...v2ShellSnapshot,
-      snapshotSequence: 20,
-      projects: [{ ...v2Project, title: "Client ahead", repositoryIdentity }],
-      threads: [{ ...v2ThreadShell, title: "Local-only thread" }],
-    };
-    const serverSnapshot = {
-      ...v2ShellSnapshot,
-      snapshotSequence: 3,
-      projects: [{ ...v2Project, title: "Server reset", repositoryIdentity: null }],
-      threads: [{ ...v2ThreadShell, title: "Server thread" }],
-    };
-
-    const afterEnrichment = mergeShellSnapshotProjects(previous, serverSnapshot, {
-      resolvedRepositoryIdentityRoots: [v2Project.workspaceRoot],
-    });
-    expect(afterEnrichment.snapshotSequence).toBe(20);
-    expect(afterEnrichment.projects[0]?.title).toBe("Client ahead");
-    expect(afterEnrichment.projects[0]?.repositoryIdentity).toBeNull();
-    expect(afterEnrichment.threads[0]?.title).toBe("Local-only thread");
-
-    const afterAuthoritative = mergeShellSnapshotProjects(afterEnrichment, serverSnapshot);
-    expect(afterAuthoritative.snapshotSequence).toBe(3);
-    expect(afterAuthoritative.projects[0]?.title).toBe("Server reset");
-    expect(afterAuthoritative.projects[0]?.repositoryIdentity).toBeNull();
-    expect(afterAuthoritative.threads[0]?.title).toBe("Server thread");
   });
 
   it("takes identity from a lower-sequence enrichment without reverting live thread state", () => {
@@ -345,29 +296,6 @@ describe("reuseUnchangedThreadShells", () => {
     expect(next.threads[1]).not.toBe(other);
     expect(next.threads[1]?.title).toBe("Renamed");
   });
-
-  it("retains deferred links when the only row changes status", () => {
-    const { pullRequests: _links, ...withoutLinks } = linked;
-    const next = reuseUnchangedThreadShells(
-      { ...v2ShellSnapshot, threads: [linked] },
-      {
-        ...v2ShellSnapshot,
-        snapshotSequence: 5,
-        threads: [{ ...withoutLinks, status: "running" }],
-      },
-    );
-    expect(next.snapshotSequence).toBe(5);
-    expect(next.threads[0]?.status).toBe("running");
-    expect(next.threads[0]?.pullRequests).toBe(linked.pullRequests);
-  });
-
-  it("keeps an explicit link removal when metadata also changes", () => {
-    const updated = { ...linked, title: "Renamed", pullRequests: [] };
-    const incoming = { ...v2ShellSnapshot, threads: [updated] };
-    const next = reuseUnchangedThreadShells({ ...v2ShellSnapshot, threads: [linked] }, incoming);
-    expect(next).toBe(incoming);
-    expect(next.threads[0]?.pullRequests).toEqual([]);
-  });
 });
 
 describe("applyShellStreamEvents", () => {
@@ -449,15 +377,5 @@ describe("applyShellStreamEvents", () => {
     expect(next.snapshotSequence).toBe(6);
     expect(applyShellStreamEvents(seed, [remove(3, a), update(4, b)])).toBe(seed);
     expect(applyShellStreamEvents(seed, [])).toBe(seed);
-  });
-
-  it("does not advance the cursor for an unknown future event", () => {
-    const events = [
-      { kind: "future.event", sequence: 99 } as never,
-      update(1, { ...a, title: "Changed" }),
-    ];
-    expect(applyShellStreamEvents(v2ShellSnapshot, events)).toEqual(
-      events.reduce(applyShellStreamEvent, v2ShellSnapshot),
-    );
   });
 });

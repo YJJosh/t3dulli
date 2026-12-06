@@ -37,11 +37,11 @@ export function SettingsPhoneNotifications() {
         const permission = await runtime.runPromise(requestAgentNotificationPermission);
         if (permission.type !== "granted") {
           Dialog.alert(
-            gt("Notification permission needed"),
-            gt("Allow notifications in Android Settings, then try again."),
+            gt`Notification permission needed`,
+            gt`Allow notifications in Android Settings, then try again.`,
             [
-              { text: gt("Cancel"), style: "cancel" },
-              { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+              { text: gt`Cancel`, style: "cancel" },
+              { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
             ],
           );
           return;
@@ -51,21 +51,18 @@ export function SettingsPhoneNotifications() {
       setEnabled(next);
       if (next) {
         Dialog.alert(
-          gt("Allow background connection?"),
-          gt(
-            "For timely notifications with the screen off, allow {product} to run without battery optimization. Your server and tailnet must remain reachable.",
-            { product: "Dulli" },
-          ),
+          gt`Allow background connection?`,
+          gt`For timely notifications with the screen off, allow ${{ product: "Dulli" }} to run without battery optimization. Your server and tailnet must remain reachable.`,
           [
-            { text: gt("Not now"), style: "cancel" },
-            { text: gt("Battery settings"), onPress: batterySettings },
+            { text: gt`Not now`, style: "cancel" },
+            { text: gt`Battery settings`, onPress: batterySettings },
           ],
         );
       }
     } catch (error) {
       setEnabled(phoneNotificationsEnabled());
       Dialog.alert(
-        gt("Couldn't update notifications"),
+        gt`Couldn't update notifications`,
         error instanceof Error ? error.message : String(error),
       );
     }
@@ -83,24 +80,19 @@ export function SettingsPhoneNotifications() {
   }
 
   return (
-    <SettingsScreen title={gt("Notifications")}>
+    <SettingsScreen title={gt`Notifications`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-6 px-5 pt-4"
       >
-        <SettingsSection title={gt("Paired servers")}>
+        <SettingsSection title={gt`Paired servers`}>
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Background phone notifications")}
+            label={gt`Background phone notifications`}
             subtitle={
               available
-                ? gt(
-                    "Stay connected to your own servers for approvals, questions and finished turns. Shows a persistent {product} connected notification.",
-                    { product: "Dulli" },
-                  )
-                : gt("Install a newer {product} Android app to enable background notifications.", {
-                    product: "Dulli",
-                  })
+                ? gt`Stay connected to your own servers for approvals, questions and finished turns. Shows a persistent ${{ product: "Dulli" }} connected notification.`
+                : gt`Install a newer ${{ product: "Dulli" }} Android app to enable background notifications.`
             }
             value={enabled}
             disabled={!available || busy}
@@ -109,7 +101,7 @@ export function SettingsPhoneNotifications() {
           {enabled ? (
             <SettingsRow
               icon="bolt.circle"
-              label={gt("Battery optimization")}
+              label={gt`Battery optimization`}
               onPress={batterySettings}
             />
           ) : null}

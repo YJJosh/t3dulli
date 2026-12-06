@@ -47,9 +47,7 @@ export function CompactBrandTitle(
       aria-level={1}
       accessibilityLabel={
         props.accessibilityLabel ??
-        gt("{appName}, Threads", {
-          appName: resolveMobileBrandName(Constants.expoConfig?.extra?.appBrand),
-        })
+        gt`${{ appName: resolveMobileBrandName(Constants.expoConfig?.extra?.appBrand) }}, Threads`
       }
       accessible
       role="heading"

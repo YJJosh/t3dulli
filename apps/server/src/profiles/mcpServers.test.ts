@@ -28,19 +28,28 @@ it.effect("reads secrets, and refuses commands this machine has not allowed", ()
         allowCommands: true,
         resolver: resolver("secret"),
       }),
-      {
-        docs: {
-          type: "http",
-          url: "https://docs.example/mcp",
-          headers: { Authorization: "secret", "X-Plain": "plain" },
+      [
+        {
+          name: "docs",
+          transport: {
+            type: "http",
+            url: "https://docs.example/mcp",
+            headers: [
+              { name: "Authorization", value: "secret", sensitive: true },
+              { name: "X-Plain", value: "plain", sensitive: false },
+            ],
+          },
         },
-        local: {
-          type: "stdio",
-          command: "npx",
-          args: ["-y", "local-mcp"],
-          env: { TOKEN: "secret" },
+        {
+          name: "local",
+          transport: {
+            type: "stdio",
+            command: "npx",
+            args: ["-y", "local-mcp"],
+            env: [{ name: "TOKEN", value: "secret", sensitive: true }],
+          },
         },
-      },
+      ],
     );
     assert.include(
       yield* resolveProfileMcpServers({
@@ -59,5 +68,14 @@ it.effect("reads secrets, and refuses commands this machine has not allowed", ()
         }).pipe(Effect.flip),
         "MCP server docs could not read its credential",
       );
+    // Agents take the same names as Settings → Tools.
+    assert.include(
+      yield* resolveProfileMcpServers({
+        servers: { Docs: servers.docs },
+        allowCommands: false,
+        resolver: resolver("secret"),
+      }).pipe(Effect.flip),
+      'MCP server "Docs" needs a new name',
+    );
   }),
 );

@@ -6,7 +6,7 @@ import type {
   ProviderSettingsFile,
   ProviderSettingsOptions,
 } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { useState } from "react";
 
 import { Badge } from "../ui/badge";
@@ -37,10 +37,10 @@ import {
 
 type Entry = ClaudeProviderSettings | CodexProviderSettings | PiProviderSettings;
 
-const TRI_STATE_LABELS: Record<TriState, string> = {
-  default: msg("Default", { $context: "setting state, follows the provider default" }),
-  on: msg("On", { $context: "setting state" }),
-  off: msg("Off", { $context: "setting state" }),
+const TRI_STATE_LABELS: Record<TriState, string | Msg> = {
+  default: msg({ context: "setting state, follows the provider default" })`Default`,
+  on: msg({ context: "setting state" })`On`,
+  off: msg({ context: "setting state" })`Off`,
 };
 
 export interface ProviderSettingsEditorProps {
@@ -94,7 +94,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps) {
     <div className="space-y-3 px-3 py-3 sm:px-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ToggleGroup
-          aria-label={gt("Provider")}
+          aria-label={gt`Provider`}
           value={[driver]}
           onValueChange={(next) => {
             const value = next[0];
@@ -116,7 +116,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps) {
           disabled={props.optionsPending}
           onClick={props.onRefreshOptions}
         >
-          {props.optionsPending ? gt("Detecting…") : gt("Detect options again")}
+          {props.optionsPending ? gt`Detecting…` : gt`Detect options again`}
         </Button>
         {driver === "claudeAgent" && props.onClearClaudeList ? (
           <Button
@@ -172,7 +172,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps) {
           >
             <SelectTrigger
               size="sm"
-              aria-label={gt("{provider} settings", { provider: PROFILE_DRIVER_LABELS[driver] })}
+              aria-label={gt`${{ provider: PROFILE_DRIVER_LABELS[driver] }} settings`}
             >
               <SelectValue>{current}</SelectValue>
             </SelectTrigger>
@@ -186,8 +186,8 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps) {
           </Select>
         )}
         <Input
-          aria-label={gt("New settings name")}
-          placeholder={gt("New settings name")}
+          aria-label={gt`New settings name`}
+          placeholder={gt`New settings name`}
           value={newName}
           disabled={props.disabled}
           aria-invalid={newNameError !== null}
@@ -226,7 +226,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps) {
         <div className="space-y-3 rounded-lg border border-border/60 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              aria-label={gt("Rename settings")}
+              aria-label={gt`Rename settings`}
               placeholder={current}
               value={renameTo}
               disabled={props.disabled || props.dirty}
@@ -321,8 +321,8 @@ function DescriptionField(props: {
   const gt = useGT();
   return (
     <Input
-      aria-label={gt("Description")}
-      placeholder={gt("Description")}
+      aria-label={gt`Description`}
+      placeholder={gt`Description`}
       value={props.value ?? ""}
       disabled={props.disabled}
       onChange={(event) =>
@@ -496,8 +496,8 @@ function ClaudeForm(props: {
   return (
     <div className="space-y-3">
       <NameChecklist
-        title={gt("Blocked tools")}
-        description={gt("Claude may not use these. T3’s own tools are never blocked.")}
+        title={gt`Blocked tools`}
+        description={gt`Claude may not use these. T3’s own tools are never blocked.`}
         options={settingsOptions(
           props.options?.tools,
           entry.blockedTools ?? [],
@@ -508,16 +508,16 @@ function ClaudeForm(props: {
         onChange={(next) => set("blockedTools", next)}
       />
       <OptionalSwitch
-        title={gt("Bundled skills")}
-        description={gt("Skills that ship with Claude Code.")}
+        title={gt`Bundled skills`}
+        description={gt`Skills that ship with Claude Code.`}
         value={entry.bundledSkills}
         fallback
         disabled={disabled}
         onChange={(value) => set("bundledSkills", value)}
       />
       <NameChecklist
-        title={gt("Turned-off skills")}
-        description={gt("Installed Claude skills left out of the session.")}
+        title={gt`Turned-off skills`}
+        description={gt`Installed Claude skills left out of the session.`}
         options={settingsOptions(
           props.options?.skills,
           entry.disabledSkills ?? [],
@@ -528,8 +528,8 @@ function ClaudeForm(props: {
         onChange={(next) => set("disabledSkills", next)}
       />
       <NameChecklist
-        title={gt("Turned-off plugins")}
-        description={gt("Installed Claude plugins left out of the session.")}
+        title={gt`Turned-off plugins`}
+        description={gt`Installed Claude plugins left out of the session.`}
         options={settingsOptions(
           props.options?.plugins,
           entry.disabledPlugins ?? [],
@@ -539,17 +539,17 @@ function ClaudeForm(props: {
         disabled={disabled}
         onChange={(next) => set("disabledPlugins", next)}
       />
-      <FieldRow title={gt("Auto memory")} description={gt("Default follows your Claude settings.")}>
+      <FieldRow title={gt`Auto memory`} description={gt`Default follows your Claude settings.`}>
         <TriStateSelect
-          label={gt("Auto memory")}
+          label={gt`Auto memory`}
           value={triStateOf(entry.autoMemory)}
           disabled={disabled}
           onChange={(state) => set("autoMemory", booleanOfTriState(state))}
         />
       </FieldRow>
       <OptionalSwitch
-        title={gt("Co-author", { $context: "setting, commit attribution" })}
-        description={gt("Claude’s attribution on commits and pull requests.")}
+        title={gt({ context: "setting, commit attribution" })`Co-author`}
+        description={gt`Claude’s attribution on commits and pull requests.`}
         value={entry.coAuthor}
         fallback
         disabled={disabled}
@@ -564,8 +564,8 @@ function ClaudeForm(props: {
         onChange={(value) => set("chrome", value)}
       />
       <JsonField
-        title={gt("Advanced settings")}
-        description={gt("Further Claude Code settings keys, as JSON. Keys T3 needs are ignored.")}
+        title={gt`Advanced settings`}
+        description={gt`Further Claude Code settings keys, as JSON. Keys T3 needs are ignored.`}
         value={entry.settings}
         disabled={disabled}
         onChange={(value) => set("settings", value)}
@@ -608,8 +608,8 @@ function CodexForm(props: {
                   {feature.enabled === undefined
                     ? feature.name
                     : feature.enabled
-                      ? gt("{name} (on by default)", { name: feature.name })
-                      : gt("{name} (off by default)", { name: feature.name })}
+                      ? gt`${{ name: feature.name }} (on by default)`
+                      : gt`${{ name: feature.name }} (off by default)`}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   {feature.detected ? null : (
@@ -639,11 +639,8 @@ function CodexForm(props: {
       </div>
       {unapplied.length > 0 ? (
         <FieldRow
-          title={gt("Turned-off skills and plugins")}
-          description={gt(
-            "{names}. Codex cannot turn these off for one thread yet, so T3 does not apply them.",
-            { names: unapplied.join(", ") },
-          )}
+          title={gt`Turned-off skills and plugins`}
+          description={gt`${{ names: unapplied.join(", ") }}. Codex cannot turn these off for one thread yet, so T3 does not apply them.`}
         >
           <Button
             size="xs"
@@ -660,8 +657,8 @@ function CodexForm(props: {
         </FieldRow>
       ) : null}
       <JsonField
-        title={gt("Advanced config")}
-        description={gt("Further dotted config keys, as JSON. Keys T3 needs are refused.")}
+        title={gt`Advanced config`}
+        description={gt`Further dotted config keys, as JSON. Keys T3 needs are refused.`}
         value={entry.config}
         disabled={disabled}
         onChange={(value) => props.onChange(withKey(entry, "config", value))}
@@ -680,15 +677,15 @@ function PiForm(props: {
   return (
     <div className="space-y-3">
       <OptionalSwitch
-        title={gt("Pi skills")}
-        description={gt("Off starts Pi without its own skills. Profile skills are still listed.")}
+        title={gt`Pi skills`}
+        description={gt`Off starts Pi without its own skills. Profile skills are still listed.`}
         value={props.entry.skills}
         fallback
         disabled={props.disabled}
         onChange={(value) => props.onChange(withKey(props.entry, "skills", value))}
       />
       <OptionalSwitch
-        title={gt("Prompt templates")}
+        title={gt`Prompt templates`}
         value={props.entry.promptTemplates}
         fallback
         disabled={props.disabled}

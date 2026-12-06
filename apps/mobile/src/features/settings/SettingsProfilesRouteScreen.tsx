@@ -24,7 +24,7 @@ export function SettingsProfilesRouteScreen({
     ? availableTargets.find((target) => target.environmentId === requested)
     : selectedTargets[0];
   return (
-    <SettingsScreen title={gt("Profiles")}>
+    <SettingsScreen title={gt`Profiles`}>
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -34,7 +34,7 @@ export function SettingsProfilesRouteScreen({
       >
         <View className="gap-3">
           <Menu
-            accessibilityLabel={gt("Profiles environment")}
+            accessibilityLabel={gt`Profiles environment`}
             actions={availableTargets.map((target) => ({
               id: target.environmentId,
               title: target.label,
@@ -48,7 +48,7 @@ export function SettingsProfilesRouteScreen({
             }}
           >
             <Button
-              label={environment?.label ?? gt("Select a connected environment")}
+              label={environment?.label ?? gt`Select a connected environment`}
               disabled={availableTargets.length === 0}
               onPress={() => {}}
             />
@@ -64,8 +64,8 @@ export function SettingsProfilesRouteScreen({
         ) : (
           <Text className="text-foreground-muted">
             {requested
-              ? gt("This environment is not connected. Choose another environment above.")
-              : gt("Select a connected environment.")}
+              ? gt`This environment is not connected. Choose another environment above.`
+              : gt`Select a connected environment.`}
           </Text>
         )}
       </ScreenScrollView>

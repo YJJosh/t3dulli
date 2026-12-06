@@ -1,5 +1,4 @@
 import type { ResolvedProviderSettings } from "@t3tools/contracts";
-import type { ProfileMcpServerLaunch } from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as Schema from "effect/Schema";
 
 // These drive T3's plan/dialog, task tracking, and deferred MCP tool flows.
@@ -111,10 +110,7 @@ const definesMcpCommand = (key: string, entry: Schema.Json): boolean => {
   );
 };
 
-export function codexProfileConfig(
-  resolved: ResolvedProviderSettings | undefined,
-  mcpServers: Readonly<Record<string, ProfileMcpServerLaunch>> = {},
-) {
+export function codexProfileConfig(resolved: ResolvedProviderSettings | undefined) {
   const value = resolved?._tag === "codex" ? resolved.settings : {};
   const config: Record<string, Schema.Json> = {};
   const refused: string[] = [];
@@ -134,19 +130,6 @@ export function codexProfileConfig(
       refused.push(key);
     else config[key] = entry;
   }
-  // Whole tables, so a same-named server from Codex's own config is replaced, not merged into.
-  for (const [name, server] of Object.entries(mcpServers))
-    config[`mcp_servers.${name}`] =
-      server.type === "http"
-        ? {
-            url: server.url,
-            ...(Object.keys(server.headers).length === 0 ? {} : { http_headers: server.headers }),
-          }
-        : {
-            command: server.command,
-            args: server.args,
-            ...(Object.keys(server.env).length === 0 ? {} : { env: server.env }),
-          };
   return {
     config,
     refused,

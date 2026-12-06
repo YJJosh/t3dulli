@@ -47,13 +47,13 @@ export function AgentSecretVaults({
         </T>
       </p>
       {Object.keys(vaults).length === 0 ? (
-        <SettingsRow title={gt("No vaults shared with agents.")} />
+        <SettingsRow title={gt`No vaults shared with agents.`} />
       ) : (
         Object.keys(vaults).map((name) => (
           <SettingsRow
             key={name}
             title={name}
-            description={gt("Shared with agents on this environment")}
+            description={gt`Shared with agents on this environment`}
             control={
               !readOnly ? (
                 <div className="flex gap-1">
@@ -112,7 +112,7 @@ function VaultDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {name ? gt("Change token for {name}", { name }) : gt("Share an agent vault")}
+            {name ? gt`Change token for ${{ name }}` : gt`Share an agent vault`}
           </DialogTitle>
           <DialogDescription>
             <T>
@@ -167,7 +167,7 @@ function VaultDialog({
             <T>Cancel</T>
           </Button>
           <Button type="submit" form="agent-vault-form" disabled={!valid}>
-            {name ? gt("Save token") : gt("Share vault")}
+            {name ? gt`Save token` : gt`Share vault`}
           </Button>
         </DialogFooter>
       </DialogPopup>
