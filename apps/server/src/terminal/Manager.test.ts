@@ -1046,11 +1046,6 @@ it.layer(
   const readFileString = (filePath: string) =>
     Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.readFileString(filePath));
 
-  const writeFileString = (filePath: string, contents: string) =>
-    Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) =>
-      fs.writeFileString(filePath, contents),
-    );
-
   it.effect("handles an exit replayed during subscription after publishing startup", () =>
     Effect.gen(function* () {
       const ptyAdapter = new FakePtyAdapter();

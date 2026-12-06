@@ -144,7 +144,7 @@ type SettingsNavGroup = {
 
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 /** Agent vaults live on the Secrets page, so it shows even without secret providers. */
-export const SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+const SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("Preferences"),
     headingHidden: true,
