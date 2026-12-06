@@ -6,6 +6,7 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   createModelCapabilities,
   createModelSelection,
+  draftModelPickMatchesThread,
   getProviderOptionDescriptors,
   readCustomModelEntries,
   modelSelectionsEqual,
@@ -97,6 +98,19 @@ describe("descriptor helpers", () => {
       }),
     ).toBe(false);
     expect(modelSelectionsEqual(left, { ...reordered, model: "gpt-5.5" })).toBe(false);
+  });
+
+  it("treats a draft pick with another profile as a change", () => {
+    const thread = createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.4", [
+      { id: "fastMode", value: false },
+    ]);
+    expect(draftModelPickMatchesThread({ ...thread, options: [] }, thread)).toBe(true);
+    expect(
+      draftModelPickMatchesThread(
+        { ...thread, profileId: "reviewer" },
+        { ...thread, profileId: "coder" },
+      ),
+    ).toBe(false);
   });
 
   it("keeps the options when the current model is picked again", () => {

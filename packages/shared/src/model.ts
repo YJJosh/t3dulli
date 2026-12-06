@@ -122,10 +122,13 @@ export function modelSelectionsEqual(left: ModelSelection, right: ModelSelection
 export function draftModelPickMatchesThread(pick: ModelSelection, thread: ModelSelection): boolean {
   const withoutFastModeOff = (selection: ModelSelection) => {
     const fastMode = selection.options?.find((option) => option.id === "fastMode");
-    return createModelSelection(selection.instanceId, selection.model, [
-      ...(selection.options?.filter((option) => option.id !== "fastMode") ?? []),
-      ...(fastMode !== undefined && fastMode.value !== false ? [fastMode] : []),
-    ]);
+    return {
+      ...createModelSelection(selection.instanceId, selection.model, [
+        ...(selection.options?.filter((option) => option.id !== "fastMode") ?? []),
+        ...(fastMode !== undefined && fastMode.value !== false ? [fastMode] : []),
+      ]),
+      ...(selection.profileId === undefined ? {} : { profileId: selection.profileId }),
+    };
   };
   return modelSelectionsEqual(withoutFastModeOff(pick), withoutFastModeOff(thread));
 }
