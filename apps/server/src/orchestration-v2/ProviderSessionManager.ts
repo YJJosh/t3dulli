@@ -909,6 +909,7 @@ export const layerWithOptions = (
         mcpCredentialId === undefined
           ? mcpSessionRegistry.revokeThread(threadId).pipe(
               Effect.tap(() => mcpSessions.clear(threadId)),
+              Effect.tap(() => Effect.sync(() => profileMcpServers.delete(threadId))),
               Effect.tap(() =>
                 Option.isSome(mcpGateway) ? mcpGateway.value.forgetThread(threadId) : Effect.void,
               ),
