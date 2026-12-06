@@ -914,7 +914,7 @@ function ProfilesEditor(props: {
           {state.mcpServers !== undefined ? (
             <NamedChecklist
               title={gt`MCP servers`}
-              description={gt`Added to Claude and Codex sessions.`}
+              description={gt`Added to Claude, Codex and ACP Registry sessions.`}
               names={orderedNames(
                 profile.mcpServers ?? [],
                 Object.keys(props.mcpServers.mcpServers),
