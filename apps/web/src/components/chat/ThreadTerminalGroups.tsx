@@ -48,12 +48,12 @@ function TerminalGroup({
             <span aria-hidden="true">·</span>
             <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" />
             <span className="sr-only">,</span>
-            {gt("{count} failed", { count: failedCount, $context: "number of failed terminals" })}
+            {gt({ context: "number of failed terminals" })`${{ count: failedCount }} failed`}
           </>
         )}
       </button>
       {open && (
-        <ul aria-label={group === "running" ? gt("Running terminals") : gt("Settled terminals")}>
+        <ul aria-label={group === "running" ? gt`Running terminals` : gt`Settled terminals`}>
           {terminals.map((terminal) => {
             const failed = terminalFailed(terminal);
             return (
@@ -78,7 +78,7 @@ function TerminalGroup({
                     )}
                   />
                   {terminal.controller === "agent" && (
-                    <Bot aria-label={gt("Agent has control")} className="size-3 shrink-0" />
+                    <Bot aria-label={gt`Agent has control`} className="size-3 shrink-0" />
                   )}
                   <span
                     className={cn(

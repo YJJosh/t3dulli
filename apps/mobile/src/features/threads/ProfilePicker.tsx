@@ -34,12 +34,12 @@ export function ProfilePicker(props: {
   const supported = driver !== undefined && supportsProfiles(driver);
   return (
     <Menu
-      accessibilityLabel={gt("Profile", { $context: "noun, agent profile picker" })}
+      accessibilityLabel={gt({ context: "noun, agent profile picker" })`Profile`}
       onOpenMenu={fresh.refresh}
       actions={[
         {
           id: "",
-          title: gt("No profile"),
+          title: gt`No profile`,
           state: props.selection.profileId ? "off" : "on",
           attributes: { disabled: !supported },
         },
@@ -50,7 +50,7 @@ export function ProfilePicker(props: {
           attributes: { disabled: !supported || Boolean(profile.warning) },
           state: props.selection.profileId === id ? ("on" as const) : ("off" as const),
         })),
-        { id: "__edit_profiles__", title: gt("Edit profiles…") },
+        { id: "__edit_profiles__", title: gt`Edit profiles…` },
       ]}
       onPressAction={({ nativeEvent }) => {
         if (nativeEvent.event === "__edit_profiles__") {
@@ -70,26 +70,26 @@ export function ProfilePicker(props: {
           (provider) => provider.instanceId === picked.selection.instanceId,
         )?.driver;
         if (id && (!nextDriver || !supportsProfiles(nextDriver))) {
-          Dialog.alert(gt("Profiles not supported here"));
+          Dialog.alert(gt`Profiles not supported here`);
           return;
         }
         if (props.draftKey)
           updateComposerDraftSettings(props.draftKey, { modelSelection: picked.selection });
         else selectThreadModel(props, picked.selection);
         Dialog.alert(
-          gt("Profile selected"),
-          `${picked.notice ? `${picked.notice}\n\n` : ""}${gt("Applies at the next session start. Stop and restart the thread to apply immediately.")}`,
+          gt`Profile selected`,
+          `${picked.notice ? `${picked.notice}\n\n` : ""}${gt`Applies at the next session start. Stop and restart the thread to apply immediately.`}`,
         );
       }}
     >
       <Button
         onPress={() => {}}
         tone="text"
-        label={supported ? (props.selection.profileId ?? gt("No profile")) : gt("Profiles")}
+        label={supported ? (props.selection.profileId ?? gt`No profile`) : gt`Profiles`}
         accessibilityHint={
           supported
-            ? gt("Profile for the next session start")
-            : gt("This provider does not use profiles; open profile settings")
+            ? gt`Profile for the next session start`
+            : gt`This provider does not use profiles; open profile settings`
         }
         disabled={props.disabled}
       />

@@ -67,7 +67,7 @@ export function MultiRepoProjectForm(props: {
       if (inspected._tag === "Failure") throw squashAtomCommandFailure(inspected);
       const target = inspected.value;
       if (target.kind === "unavailable")
-        throw new Error(target.reason ?? gt("Choose another folder."));
+        throw new Error(target.reason ?? gt`Choose another folder.`);
       let projectId =
         props.projects.find(
           (project) =>
@@ -77,7 +77,7 @@ export function MultiRepoProjectForm(props: {
         const parsed = parseMultiRepoCloneInput(repositories);
         const members = selected?.members ?? parsed.members;
         if (members.length === 0 || (selected === null && parsed.invalid.length > 0)) {
-          throw new Error(gt("Enter Git URLs or owner/repo names for the repositories to clone."));
+          throw new Error(gt`Enter Git URLs or owner/repo names for the repositories to clone.`);
         }
         const result = await clone({
           environmentId: props.environmentId,
@@ -114,7 +114,7 @@ export function MultiRepoProjectForm(props: {
     void run()
       .catch((cause) => {
         setError(
-          cause instanceof Error ? cause.message : gt("Could not add the multi-repo project."),
+          cause instanceof Error ? cause.message : gt`Could not add the multi-repo project.`,
         );
       })
       .finally(() => {
@@ -141,15 +141,15 @@ export function MultiRepoProjectForm(props: {
         </T>
       </p>
       <Input
-        aria-label={gt("Project folder")}
-        placeholder={gt("Absolute project folder path")}
+        aria-label={gt`Project folder`}
+        placeholder={gt`Absolute project folder path`}
         value={folder}
         onChange={(event) => setFolder(event.target.value)}
         disabled={busy}
       />
       <Textarea
-        aria-label={gt("Repositories to clone")}
-        placeholder={gt("Git URLs or owner/repo names (only for an empty folder)")}
+        aria-label={gt`Repositories to clone`}
+        placeholder={gt`Git URLs or owner/repo names (only for an empty folder)`}
         value={repositories}
         onChange={(event) => {
           setRepositories(event.target.value);
@@ -170,7 +170,7 @@ export function MultiRepoProjectForm(props: {
           onClick={() => void submit()}
           disabled={busy || !folder.trim() || !canClone || !canCreate || !canInspect}
         >
-          {busy ? gt("Adding…") : gt("Add project")}
+          {busy ? gt`Adding…` : gt`Add project`}
         </Button>
       </div>
     </div>

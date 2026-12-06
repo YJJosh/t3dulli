@@ -210,13 +210,14 @@ export function createNewThreadHandler(router: AnyRouter) {
       if (!base) return base;
       const config = environmentServerConfigs.get(projectRef.environmentId);
       const id = targetServerSettings.defaultProfile ?? config?.profiles?.default;
+      const providers = config?.providers ?? [];
       const picked = selectProfile(
         base,
         id || null,
         id ? config?.profiles?.profiles[id] : undefined,
-        config?.providers ?? [],
+        providers,
       );
-      const driver = config?.providers.find(
+      const driver = providers.find(
         (provider) => provider.instanceId === picked.selection.instanceId,
       )?.driver;
       if (picked.notice) toastManager.add({ type: "warning", title: picked.notice });
@@ -340,9 +341,10 @@ export function createNewThreadHandler(router: AnyRouter) {
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
           });
         }
-        const storedDraft = getComposerDraft(emptyStoredDraftThread.draftId);
-        const storedDraftHasExplicitModelPick = hasExplicitComposerModelSelection(storedDraft);
-        if (!storedDraftHasExplicitModelPick) {
+        if (
+          !isDraftAlreadyOpen ||
+          !hasExplicitComposerModelSelection(getComposerDraft(emptyStoredDraftThread.draftId))
+        ) {
           applyStickyState(emptyStoredDraftThread.draftId);
           const modelSelectionOverride = resolveModelSelectionOverride(
             emptyStoredDraftThread.draftId,

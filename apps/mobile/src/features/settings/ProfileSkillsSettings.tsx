@@ -47,19 +47,17 @@ export function ProfileSkillsSettings(props: {
       }
     } else {
       const error = squashAtomCommandFailure(result);
-      setFailure(error instanceof Error ? error.message : gt("Could not update skills."));
+      setFailure(error instanceof Error ? error.message : gt`Could not update skills.`);
     }
   }
   return (
     <SettingsSection
-      title={gt("Skills")}
-      footer={gt(
-        "Skill commands run on the selected environment. Dependencies are installed on that machine only.",
-      )}
+      title={gt`Skills`}
+      footer={gt`Skill commands run on the selected environment. Dependencies are installed on that machine only.`}
     >
       <View className="gap-3 p-4">
         <Button
-          label={gt("Update all")}
+          label={gt`Update all`}
           loading={running}
           disabled={disabled}
           onPress={() => void runSkills({ _tag: "update" })}
@@ -81,7 +79,7 @@ export function ProfileSkillsSettings(props: {
               <Text className="text-sm text-foreground-muted">{entry.description}</Text>
             ) : null}
             <Text selectable className="text-sm text-foreground-muted">
-              {entry.source ?? gt("local", { $context: "skill source, installed locally" })}
+              {entry.source ?? gt({ context: "skill source, installed locally" })`local`}
             </Text>
             {entry.warning ? <Notice message={entry.warning} /> : null}
             {entry.needsInstall ? (
@@ -90,23 +88,21 @@ export function ProfileSkillsSettings(props: {
                   <T>Dependencies need installing on this machine.</T>
                 </Text>
                 <Button
-                  label={gt("Install dependencies")}
+                  label={gt`Install dependencies`}
                   disabled={disabled}
                   onPress={() => void runSkills({ _tag: "install", name: entry.name })}
                 />
               </>
             ) : null}
             <Button
-              label={gt("Remove")}
+              label={gt`Remove`}
               tone="danger"
               disabled={disabled}
               onPress={() =>
                 Dialog.confirm({
-                  title: gt("Remove skill “{name}”?", { name: entry.name }),
-                  message: gt(
-                    "Profiles using this skill will show a warning until you remove its reference or add it again.",
-                  ),
-                  confirmText: gt("Remove"),
+                  title: gt`Remove skill “${{ name: entry.name }}”?`,
+                  message: gt`Profiles using this skill will show a warning until you remove its reference or add it again.`,
+                  confirmText: gt`Remove`,
                   destructive: true,
                   onConfirm: () => void runSkills({ _tag: "remove", name: entry.name }),
                 })
@@ -118,10 +114,10 @@ export function ProfileSkillsSettings(props: {
           <T>Add skill</T>
         </Text>
         <TextInput
-          accessibilityLabel={gt("Skill source")}
+          accessibilityLabel={gt`Skill source`}
           className="rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
           placeholderTextColorClassName="accent-foreground-muted"
-          placeholder={gt("owner/repo or source URL")}
+          placeholder={gt`owner/repo or source URL`}
           autoCapitalize="none"
           autoCorrect={false}
           editable={!disabled}
@@ -129,10 +125,10 @@ export function ProfileSkillsSettings(props: {
           onChangeText={setSource}
         />
         <TextInput
-          accessibilityLabel={gt("Optional skill name")}
+          accessibilityLabel={gt`Optional skill name`}
           className="rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
           placeholderTextColorClassName="accent-foreground-muted"
-          placeholder={gt("Skill name (optional)")}
+          placeholder={gt`Skill name (optional)`}
           autoCapitalize="none"
           autoCorrect={false}
           editable={!disabled}
@@ -141,7 +137,7 @@ export function ProfileSkillsSettings(props: {
         />
         {skillError ? <Text className="text-sm text-danger-foreground">{skillError}</Text> : null}
         <Button
-          label={gt("Add skill")}
+          label={gt`Add skill`}
           disabled={disabled || !source.trim() || skillError !== null}
           onPress={() =>
             void runSkills({ _tag: "add", source: source.trim(), ...(skill ? { skill } : {}) })

@@ -95,7 +95,7 @@ export function ProfilesSettingsPanel() {
   if (!environment || scope.kind === "project" || scope.kind === "checkout") {
     return (
       <SettingsPageContainer>
-        <SettingsSection id="profiles" title={gt("Profiles")}>
+        <SettingsSection id="profiles" title={gt`Profiles`}>
           <p className="px-4 py-3 text-sm text-muted-foreground">
             <T>
               Profiles belong to an environment. Choose one to edit its profiles; saving copies them
@@ -183,13 +183,13 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
       editorQuery.refresh();
       toastManager.add({
         type: "warning",
-        title: gt("Profiles changed elsewhere"),
-        description: gt("They were reloaded. Make your change again."),
+        title: gt`Profiles changed elsewhere`,
+        description: gt`They were reloaded. Make your change again.`,
       });
     } else {
       toastManager.add({
         type: "error",
-        title: gt("Could not save profiles"),
+        title: gt`Could not save profiles`,
         description: failure.message,
       });
     }
@@ -205,8 +205,8 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
       editorQuery.refresh();
       toastManager.add({
         type: "warning",
-        title: gt("Profiles changed elsewhere"),
-        description: gt("This section was reloaded. Make your change again."),
+        title: gt`Profiles changed elsewhere`,
+        description: gt`This section was reloaded. Make your change again.`,
       });
       return;
     }
@@ -223,14 +223,9 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
       to === null &&
       (await requestConfirmDialog(
         users.length > 0
-          ? gt(
-              "Delete the {provider} settings “{name}”?\n{profiles} will use the provider default.",
-              { provider: PROFILE_DRIVER_LABELS[driver], name: from, profiles: users.join(", ") },
-            )
-          : gt("Delete the {provider} settings “{name}”?", {
-              provider: PROFILE_DRIVER_LABELS[driver],
-              name: from,
-            }),
+          ? gt`Delete the ${{ provider: PROFILE_DRIVER_LABELS[driver] }} settings “${{ name: from }}”?
+${{ profiles: users.join(", ") }} will use the provider default.`
+          : gt`Delete the ${{ provider: PROFILE_DRIVER_LABELS[driver] }} settings “${{ name: from }}”?`,
         { variant: "destructive" },
       )) !== true
     ) {
@@ -266,11 +261,9 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
     const users = profilesUsingMcpServer(savedProfiles, name);
     const confirmed = await requestConfirmDialog(
       users.length > 0
-        ? gt("Delete the MCP server “{name}”?\nIt is used by {profiles}.", {
-            name,
-            profiles: users.join(", "),
-          })
-        : gt("Delete the MCP server “{name}”?", { name }),
+        ? gt`Delete the MCP server “${{ name }}”?
+It is used by ${{ profiles: users.join(", ") }}.`
+        : gt`Delete the MCP server “${{ name }}”?`,
       { variant: "destructive" },
     );
     if (confirmed !== true) return;
@@ -299,11 +292,9 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
     const users = profilesUsingPrompt(savedProfiles, name);
     const confirmed = await requestConfirmDialog(
       users.length > 0
-        ? gt("Delete the prompt “{name}”?\nIt is used by {profiles}.", {
-            name,
-            profiles: users.join(", "),
-          })
-        : gt("Delete the prompt “{name}”?", { name }),
+        ? gt`Delete the prompt “${{ name }}”?
+It is used by ${{ profiles: users.join(", ") }}.`
+        : gt`Delete the prompt “${{ name }}”?`,
       { variant: "destructive" },
     );
     if (confirmed !== true) return;
@@ -347,7 +338,7 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
         <>
           <SettingsSection
             {...searchableSetting("profiles-list")}
-            title={gt("Profiles")}
+            title={gt`Profiles`}
             headerAction={
               <SaveActions
                 dirty={profiles.dirty}
@@ -368,7 +359,7 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
           </SettingsSection>
           <SettingsSection
             {...searchableSetting("profiles-provider-settings")}
-            title={gt("Provider settings")}
+            title={gt`Provider settings`}
             headerAction={
               <SaveActions
                 dirty={providerSettings.dirty}
@@ -414,7 +405,7 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
           {state.mcpServers !== undefined ? (
             <SettingsSection
               {...searchableSetting("profiles-mcp-servers")}
-              title={gt("MCP servers")}
+              title={gt`MCP servers`}
               headerAction={
                 <SaveActions
                   dirty={mcpServers.dirty}
@@ -449,7 +440,7 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
         <>
           <SettingsSection
             {...searchableSetting("profiles-prompts")}
-            title={gt("Prompts")}
+            title={gt`Prompts`}
             headerAction={
               <SaveActions
                 dirty={prompts.dirty}
@@ -489,16 +480,14 @@ function AllowMcpCommands({ environmentId }: { environmentId: EnvironmentId }) {
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   return (
     <SettingsRow
-      title={gt("Allow MCP commands")}
-      description={gt(
-        "Let profiles start command servers on this machine. Off by default, because profiles sync from your other machines. Sessions that need one fail to start until this is on.",
-      )}
+      title={gt`Allow MCP commands`}
+      description={gt`Let profiles start command servers on this machine. Off by default, because profiles sync from your other machines. Sessions that need one fail to start until this is on.`}
       control={
         <Switch
           checked={allowed}
           disabled={!canManage}
           onCheckedChange={(checked) => void update({ profilesMcpCommands: checked })}
-          aria-label={gt("Allow MCP commands")}
+          aria-label={gt`Allow MCP commands`}
         />
       }
     />
@@ -557,7 +546,7 @@ function FolderAndSync(props: {
   return (
     <SettingsSection
       {...searchableSetting("profiles")}
-      title={gt("Folder & sync")}
+      title={gt`Folder & sync`}
       headerAction={
         <span className="flex items-center gap-2">
           <Button size="xs" variant="outline" disabled={props.pending} onClick={props.onReload}>
@@ -569,24 +558,22 @@ function FolderAndSync(props: {
             disabled={snapshot.running}
             onClick={() => void syncProfilesNow()}
           >
-            {snapshot.running ? gt("Syncing…") : gt("Sync now")}
+            {snapshot.running ? gt`Syncing…` : gt`Sync now`}
           </Button>
         </span>
       }
     >
       <SettingsRow
-        title={gt("Profiles folder")}
+        title={gt`Profiles folder`}
         description={
           state?.folder ??
-          gt("Leave blank to use {path}. Profiles are copied to your other environments.", {
-            path: "<T3 home>/profiles",
-          })
+          gt`Leave blank to use ${{ path: "<T3 home>/profiles" }}. Profiles are copied to your other environments.`
         }
         control={
           <span className="flex items-center gap-2">
             <Input
-              aria-label={gt("Profiles folder")}
-              placeholder={gt("Default", { $context: "uses the default profiles folder" })}
+              aria-label={gt`Profiles folder`}
+              placeholder={gt({ context: "uses the default profiles folder" })`Default`}
               defaultValue={settings.profilesFolder}
               disabled={!canWriteSettings}
               onBlur={(event) => {
@@ -605,7 +592,7 @@ function FolderAndSync(props: {
                 if (result._tag === "Success") return;
                 toastManager.add({
                   type: "error",
-                  title: gt("Could not open the profiles folder"),
+                  title: gt`Could not open the profiles folder`,
                   description: failureMessage(result).message,
                 });
               }}
@@ -616,10 +603,8 @@ function FolderAndSync(props: {
         }
       />
       <SettingsRow
-        title={gt("Sync with other machines")}
-        description={gt(
-          "Copy profiles to and from your other connected machines. The latest change wins. Turn off to keep this machine's profiles to itself.",
-        )}
+        title={gt`Sync with other machines`}
+        description={gt`Copy profiles to and from your other connected machines. The latest change wins. Turn off to keep this machine's profiles to itself.`}
         control={
           <Switch
             checked={settings.profilesSync}
@@ -627,13 +612,13 @@ function FolderAndSync(props: {
             onCheckedChange={(checked) =>
               update({ profilesSync: checked }, { onSaved: () => void syncProfilesNow() })
             }
-            aria-label={gt("Sync with other machines")}
+            aria-label={gt`Sync with other machines`}
           />
         }
       />
       <SettingsRow
-        title={gt("Default profile for new threads")}
-        description={gt("Does not affect existing threads or delegated children.")}
+        title={gt`Default profile for new threads`}
+        description={gt`Does not affect existing threads or delegated children.`}
         control={
           <Select
             value={settings.defaultProfile ?? "__folder__"}
@@ -642,11 +627,11 @@ function FolderAndSync(props: {
               void update({ defaultProfile: value === "__folder__" ? null : value });
             }}
           >
-            <SelectTrigger size="sm" aria-label={gt("Default profile for new threads")}>
+            <SelectTrigger size="sm" aria-label={gt`Default profile for new threads`}>
               <SelectValue>
                 {settings.defaultProfile === null
-                  ? gt("Folder default")
-                  : settings.defaultProfile || gt("No profile")}
+                  ? gt`Folder default`
+                  : settings.defaultProfile || gt`No profile`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -761,7 +746,7 @@ function ProfilesEditor(props: {
 
   return (
     <div className="space-y-3 px-3 py-3 sm:px-4">
-      <ul className="flex flex-wrap gap-1.5" aria-label={gt("Profiles")}>
+      <ul className="flex flex-wrap gap-1.5" aria-label={gt`Profiles`}>
         {ids.map((id) => {
           const warning = state.catalog.profiles[id]?.warning;
           return (
@@ -775,7 +760,7 @@ function ProfilesEditor(props: {
                   setRenameTo("");
                 }}
               >
-                {file.default === id ? gt("{profile} (default)", { profile: id }) : id}
+                {file.default === id ? gt`${{ profile: id }} (default)` : id}
                 {warning ? " ⚠" : ""}
               </Button>
             </li>
@@ -784,8 +769,8 @@ function ProfilesEditor(props: {
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label={gt("New profile name")}
-          placeholder={gt("New profile name")}
+          aria-label={gt`New profile name`}
+          placeholder={gt`New profile name`}
           value={newName}
           disabled={props.disabled}
           aria-invalid={newNameError !== null}
@@ -815,7 +800,7 @@ function ProfilesEditor(props: {
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              aria-label={gt("Rename profile")}
+              aria-label={gt`Rename profile`}
               placeholder={current}
               value={renameTo}
               disabled={props.disabled}
@@ -862,7 +847,7 @@ function ProfilesEditor(props: {
               disabled={props.disabled}
               onClick={async () => {
                 const confirmed = await requestConfirmDialog(
-                  gt("Delete the profile “{profile}”?", { profile: current }),
+                  gt`Delete the profile “${{ profile: current }}”?`,
                   { variant: "destructive" },
                 );
                 if (confirmed === true) props.onChange(deleteProfile(file, current));
@@ -879,8 +864,8 @@ function ProfilesEditor(props: {
           </p>
           {renameError ? <p className="text-xs text-destructive">{renameError}</p> : null}
           <Input
-            aria-label={gt("Profile description")}
-            placeholder={gt("Description")}
+            aria-label={gt`Profile description`}
+            placeholder={gt`Description`}
             value={profile.description ?? ""}
             disabled={props.disabled}
             onChange={(event) =>
@@ -894,14 +879,14 @@ function ProfilesEditor(props: {
             }
           />
           <NamedChecklist
-            title={gt("Instructions")}
-            description={gt("Added to the agent’s instructions in this order.")}
+            title={gt`Instructions`}
+            description={gt`Added to the agent’s instructions in this order.`}
             names={orderedNames(
               profile.prompts,
               state.prompts.map(({ name }) => name),
             )}
             checked={profile.prompts}
-            missingLabel={gt("no prompt file")}
+            missingLabel={gt`no prompt file`}
             known={state.prompts.map(({ name }) => name)}
             disabled={props.disabled}
             onToggle={(name, on) =>
@@ -909,14 +894,14 @@ function ProfilesEditor(props: {
             }
           />
           <NamedChecklist
-            title={gt("Skills")}
-            description={gt("Listed for the agent to use.")}
+            title={gt`Skills`}
+            description={gt`Listed for the agent to use.`}
             names={orderedNames(
               profile.skills,
               state.skills.map(({ name }) => name),
             )}
             checked={profile.skills}
-            missingLabel={gt("not installed")}
+            missingLabel={gt`not installed`}
             known={state.skills.map(({ name }) => name)}
             warnings={Object.fromEntries(
               state.skills.flatMap((skill) => (skill.warning ? [[skill.name, skill.warning]] : [])),
@@ -928,14 +913,14 @@ function ProfilesEditor(props: {
           />
           {state.mcpServers !== undefined ? (
             <NamedChecklist
-              title={gt("MCP servers")}
-              description={gt("Added to Claude and Codex sessions.")}
+              title={gt`MCP servers`}
+              description={gt`Added to Claude and Codex sessions.`}
               names={orderedNames(
                 profile.mcpServers ?? [],
                 Object.keys(props.mcpServers.mcpServers),
               )}
               checked={profile.mcpServers ?? []}
-              missingLabel={gt("not defined")}
+              missingLabel={gt`not defined`}
               known={Object.keys(props.mcpServers.mcpServers)}
               disabled={props.disabled}
               onToggle={(name, on) =>
@@ -980,8 +965,8 @@ function ProfilesEditor(props: {
             <CollapsiblePanel>
               <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-3">
                 <Input
-                  aria-label={gt("Provider instance")}
-                  placeholder={gt("Provider instance")}
+                  aria-label={gt`Provider instance`}
+                  placeholder={gt`Provider instance`}
                   value={profile.provider ?? ""}
                   disabled={props.disabled}
                   onChange={(event) => {
@@ -996,8 +981,8 @@ function ProfilesEditor(props: {
                   }}
                 />
                 <Input
-                  aria-label={gt("Model")}
-                  placeholder={gt("Model")}
+                  aria-label={gt`Model`}
+                  placeholder={gt`Model`}
                   value={profile.model ?? ""}
                   disabled={props.disabled}
                   onChange={(event) =>
@@ -1011,8 +996,8 @@ function ProfilesEditor(props: {
                   }
                 />
                 <Input
-                  aria-label={gt("Effort", { $context: "model reasoning effort" })}
-                  placeholder={gt("Effort", { $context: "model reasoning effort" })}
+                  aria-label={gt({ context: "model reasoning effort" })`Effort`}
+                  placeholder={gt({ context: "model reasoning effort" })`Effort`}
                   value={profile.effort ?? ""}
                   disabled={props.disabled}
                   onChange={(event) =>
@@ -1116,9 +1101,9 @@ function ProviderSettingsPick(props: {
       >
         <SelectTrigger
           size="sm"
-          aria-label={gt("{provider} settings", { provider: PROFILE_DRIVER_LABELS[props.driver] })}
+          aria-label={gt`${{ provider: PROFILE_DRIVER_LABELS[props.driver] }} settings`}
         >
-          <SelectValue>{props.value ?? gt("Provider default")}</SelectValue>
+          <SelectValue>{props.value ?? gt`Provider default`}</SelectValue>
         </SelectTrigger>
         <SelectPopup>
           <SelectItem value={PROVIDER_DEFAULT}>
@@ -1126,7 +1111,7 @@ function ProviderSettingsPick(props: {
           </SelectItem>
           {names.map((name) => (
             <SelectItem key={name} value={name}>
-              {props.names.includes(name) ? name : gt("{name} (missing)", { name })}
+              {props.names.includes(name) ? name : gt`${{ name }} (missing)`}
             </SelectItem>
           ))}
         </SelectPopup>
@@ -1155,7 +1140,7 @@ function PromptsEditor(props: {
       <div className="flex flex-wrap items-center gap-2">
         {names.length > 0 ? (
           <Select value={current ?? ""} onValueChange={(value) => setSelected(value)}>
-            <SelectTrigger size="sm" aria-label={gt("Prompt")}>
+            <SelectTrigger size="sm" aria-label={gt`Prompt`}>
               <SelectValue>{current}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -1168,8 +1153,8 @@ function PromptsEditor(props: {
           </Select>
         ) : null}
         <Input
-          aria-label={gt("New prompt name")}
-          placeholder={gt("New prompt name")}
+          aria-label={gt`New prompt name`}
+          placeholder={gt`New prompt name`}
           value={newName}
           disabled={props.disabled}
           aria-invalid={newNameError !== null}
@@ -1202,7 +1187,7 @@ function PromptsEditor(props: {
       {current !== null ? (
         <>
           <Textarea
-            aria-label={gt("Prompt {name}", { name: current })}
+            aria-label={gt`Prompt ${{ name: current }}`}
             value={props.contents[current] ?? ""}
             disabled={props.disabled}
             onChange={(event) =>
@@ -1211,8 +1196,8 @@ function PromptsEditor(props: {
           />
           <p className="text-xs text-muted-foreground">
             {users.length > 0
-              ? gt("Used by {profiles}.", { profiles: users.join(", ") })
-              : gt("No profile uses this prompt.")}
+              ? gt`Used by ${{ profiles: users.join(", ") }}.`
+              : gt`No profile uses this prompt.`}
           </p>
         </>
       ) : (
@@ -1256,13 +1241,13 @@ function SkillsSection(props: {
   return (
     <SettingsSection
       {...searchableSetting("profiles-skills")}
-      title={gt("Skills")}
+      title={gt`Skills`}
       headerAction={
         <Button
           size="xs"
           variant="outline"
           disabled={disabled}
-          onClick={() => void runSkills({ _tag: "update" }, gt("Skills updated"))}
+          onClick={() => void runSkills({ _tag: "update" }, gt`Skills updated`)}
         >
           <T>Update all</T>
         </Button>
@@ -1282,7 +1267,7 @@ function SkillsSection(props: {
                     {entry.name}{" "}
                     <span className="font-normal text-muted-foreground">
                       {entry.source ??
-                        gt("local", { $context: "skill source, created in this folder" })}
+                        gt({ context: "skill source, created in this folder" })`local`}
                     </span>
                   </p>
                   {entry.description ? (
@@ -1304,7 +1289,7 @@ function SkillsSection(props: {
                       onClick={() =>
                         void runSkills(
                           { _tag: "install", name: entry.name },
-                          gt("Installed dependencies for {skill}", { skill: entry.name }),
+                          gt`Installed dependencies for ${{ skill: entry.name }}`,
                         )
                       }
                     >
@@ -1317,7 +1302,7 @@ function SkillsSection(props: {
                     disabled={disabled}
                     onClick={async () => {
                       const confirmed = await requestConfirmDialog(
-                        gt("Remove the skill “{skill}”?", { skill: entry.name }),
+                        gt`Remove the skill “${{ skill: entry.name }}”?`,
                         {
                           variant: "destructive",
                         },
@@ -1325,7 +1310,7 @@ function SkillsSection(props: {
                       if (confirmed === true) {
                         void runSkills(
                           { _tag: "remove", name: entry.name },
-                          gt("Removed {skill}", { skill: entry.name }),
+                          gt`Removed ${{ skill: entry.name }}`,
                         );
                       }
                     }}
@@ -1339,15 +1324,15 @@ function SkillsSection(props: {
         )}
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            aria-label={gt("Skill source")}
-            placeholder={gt("{example} or URL", { example: "owner/repo" })}
+            aria-label={gt`Skill source`}
+            placeholder={gt`${{ example: "owner/repo" }} or URL`}
             value={source}
             disabled={disabled}
             onChange={(event) => setSource(event.target.value)}
           />
           <Input
-            aria-label={gt("Skill name")}
-            placeholder={gt("Skill (optional)")}
+            aria-label={gt`Skill name`}
+            placeholder={gt`Skill (optional)`}
             value={skill}
             disabled={disabled}
             aria-invalid={skillError !== null}
@@ -1364,7 +1349,7 @@ function SkillsSection(props: {
                   source: source.trim(),
                   ...(skill === "" ? {} : { skill }),
                 },
-                gt("Skill added"),
+                gt`Skill added`,
               );
               if (added) {
                 setSource("");
@@ -1372,7 +1357,7 @@ function SkillsSection(props: {
               }
             }}
           >
-            {running ? gt("Running…") : gt("Add skill")}
+            {running ? gt`Running…` : gt`Add skill`}
           </Button>
         </div>
         {skillError ? <p className="text-xs text-destructive">{skillError}</p> : null}

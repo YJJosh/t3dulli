@@ -75,7 +75,7 @@ export function ProfilePicker(props: {
               (provider) => provider.instanceId === picked.selection.instanceId,
             )?.driver;
             if (id && (!selectedDriver || !supportsProfiles(selectedDriver))) {
-              toastManager.add({ type: "warning", title: gt("Profiles not supported here") });
+              toastManager.add({ type: "warning", title: gt`Profiles not supported here` });
               return;
             }
             useComposerDraftStore.getState().setModelSelection(props.target, picked.selection, {
@@ -85,16 +85,16 @@ export function ProfilePicker(props: {
             void apply(props.target);
             toastManager.add({
               type: "info",
-              title: picked.notice ?? gt("Profile selected for the next session start"),
+              title: picked.notice ?? gt`Profile selected for the next session start`,
             });
           }}
         >
           <ComposerSelectControl
             size={props.size}
-            aria-label={gt("Profile", { $context: "composer control, agent profile" })}
+            aria-label={gt({ context: "composer control, agent profile" })`Profile`}
           >
             <span data-composer-control-label className="max-w-20 truncate sm:max-w-32">
-              <SelectValue>{props.selection.profileId ?? gt("No profile")}</SelectValue>
+              <SelectValue>{props.selection.profileId ?? gt`No profile`}</SelectValue>
             </span>
             <ChevronDownIcon data-composer-control-chevron className="size-3.5 opacity-70" />
           </ComposerSelectControl>
@@ -123,8 +123,8 @@ export function ProfilePicker(props: {
       </TooltipTrigger>
       <TooltipPopup>
         {supported
-          ? gt("Profile for the next session start")
-          : gt("This provider doesn't use profiles")}
+          ? gt`Profile for the next session start`
+          : gt`This provider doesn't use profiles`}
       </TooltipPopup>
     </Tooltip>
   );

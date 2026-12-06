@@ -106,7 +106,7 @@ export function buildMultiRepoProjectSetupMenu(
     setupsByAction.set(id, { environmentId: environment.environmentId, setup });
     items.push({
       id,
-      label: m(msg("Set up on {environment}", { environment: environment.label })),
+      label: m(msg`Set up on ${{ environment: environment.label }}`),
       icon: "folder",
     });
   }

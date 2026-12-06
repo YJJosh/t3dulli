@@ -68,7 +68,7 @@ export function ProfilesSettings({ environment }: { environment: SettingsTarget 
     <>
       <ProfilesFolderSettings environment={environment} state={query.data} refresh={refresh} />
       {query.error ? <Notice tone="danger" message={query.error} /> : null}
-      <Button label={gt("Refresh profiles")} tone="text" onPress={refresh} />
+      <Button label={gt`Refresh profiles`} tone="text" onPress={refresh} />
       {query.data ? (
         <ProfilesEditor
           key={query.data.folder}
@@ -121,15 +121,13 @@ function ProfilesFolderSettings(props: {
         void syncProfilesNow();
     } else {
       const failure = squashAtomCommandFailure(result);
-      setError(
-        failure instanceof Error ? failure.message : gt("Could not save profiles settings."),
-      );
+      setError(failure instanceof Error ? failure.message : gt`Could not save profiles settings.`);
     }
   }
   return (
     <SettingsSection
-      title={gt("Folder & sync")}
-      footer={gt("Changes apply at the next session start, not to a running session.")}
+      title={gt`Folder & sync`}
+      footer={gt`Changes apply at the next session start, not to a running session.`}
     >
       <View className="gap-3 p-4">
         <Text className="text-sm text-foreground">
@@ -137,7 +135,7 @@ function ProfilesFolderSettings(props: {
         </Text>
         <TextInput
           key={settings.profilesFolder}
-          accessibilityLabel={gt("Profiles folder")}
+          accessibilityLabel={gt`Profiles folder`}
           className="rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
           autoCapitalize="none"
           autoCorrect={false}
@@ -157,18 +155,18 @@ function ProfilesFolderSettings(props: {
         </Text>
         <Text className="text-sm text-foreground-muted">
           {state
-            ? gt("Revision: {revision}", { revision: String(state.sync.revision) })
-            : gt("Revision: Unknown")}
+            ? gt`Revision: ${{ revision: String(state.sync.revision) }}`
+            : gt`Revision: Unknown`}
         </Text>
         <Menu
-          accessibilityLabel={gt("Default profile for new threads")}
+          accessibilityLabel={gt`Default profile for new threads`}
           actions={[
             {
               id: "__folder__",
-              title: gt("Folder default"),
+              title: gt`Folder default`,
               attributes: { disabled: !canWrite || saving },
             },
-            { id: "", title: gt("No profile"), attributes: { disabled: !canWrite || saving } },
+            { id: "", title: gt`No profile`, attributes: { disabled: !canWrite || saving } },
             ...Object.entries(catalog?.profiles ?? {}).map(([id, profile]) => ({
               id,
               title: id,
@@ -186,35 +184,31 @@ function ProfilesFolderSettings(props: {
             tone="text"
             label={
               settings.defaultProfile === null
-                ? gt("Default profile: Folder default")
+                ? gt`Default profile: Folder default`
                 : settings.defaultProfile
-                  ? gt("Default profile: {profile}", { profile: settings.defaultProfile })
-                  : gt("Default profile: No profile")
+                  ? gt`Default profile: ${{ profile: settings.defaultProfile }}`
+                  : gt`Default profile: No profile`
             }
             disabled={!canWrite || saving}
             onPress={() => {}}
           />
         </Menu>
         <ListToggleRow
-          label={gt("Sync with other machines")}
-          description={gt(
-            "The latest change wins. Turn off to keep this machine's profiles to itself.",
-          )}
+          label={gt`Sync with other machines`}
+          description={gt`The latest change wins. Turn off to keep this machine's profiles to itself.`}
           disabled={!canWrite || saving}
           value={settings.profilesSync}
           onValueChange={(value) => void update({ profilesSync: value })}
         />
         <ListToggleRow
-          label={gt("Allow MCP commands")}
-          description={gt(
-            "Let profiles start command servers on this machine. Off by default, because profiles sync from your other machines.",
-          )}
+          label={gt`Allow MCP commands`}
+          description={gt`Let profiles start command servers on this machine. Off by default, because profiles sync from your other machines.`}
           disabled={!canWrite || !canManageProviders || saving}
           value={settings.profilesMcpCommands}
           onValueChange={(value) => void update({ profilesMcpCommands: value })}
         />
         <Button
-          label={gt("Sync now")}
+          label={gt`Sync now`}
           disabled={!canSync || sync.running}
           onPress={() => {
             if (canSync) void syncProfilesNow().then(props.refresh);
@@ -269,7 +263,7 @@ function ProfilesEditor(props: {
   function changedElsewhere() {
     setDraft(null);
     props.refresh();
-    setNotice(gt("Profiles changed elsewhere. This section was reloaded. Make your change again."));
+    setNotice(gt`Profiles changed elsewhere. This section was reloaded. Make your change again.`);
   }
   async function save(create = false) {
     if (!canWrite || pending.current || (create ? state.exists : state.profiles === null)) return;
@@ -293,24 +287,24 @@ function ProfilesEditor(props: {
     setSaving(false);
     if (result._tag === "Success") {
       setDraft(null);
-      setNotice(gt("Profiles saved."));
+      setNotice(gt`Profiles saved.`);
     } else {
       const failure = squashAtomCommandFailure(result);
       if (isProfilesError(failure) && failure.reason === "conflict") changedElsewhere();
-      else setError(failure instanceof Error ? failure.message : gt("Could not save profiles."));
+      else setError(failure instanceof Error ? failure.message : gt`Could not save profiles.`);
     }
   }
   function nameProfile(id?: string) {
     Dialog.prompt({
-      title: id === undefined ? gt("Add profile") : gt("Rename profile"),
+      title: id === undefined ? gt`Add profile` : gt`Rename profile`,
       ...(id === undefined
         ? {}
-        : { message: gt("Threads that already use this profile keep its old name.") }),
+        : { message: gt`Threads that already use this profile keep its old name.` }),
       initialValue: id ?? "",
       confirmText:
         id === undefined
-          ? gt("Add", { $context: "verb, confirms adding a profile" })
-          : gt("Rename", { $context: "verb, confirms renaming a profile" }),
+          ? gt({ context: "verb, confirms adding a profile" })`Add`
+          : gt({ context: "verb, confirms renaming a profile" })`Rename`,
       onConfirm: (name) => {
         const validation = profileNameError(
           name,
@@ -328,8 +322,8 @@ function ProfilesEditor(props: {
   return (
     <>
       <SettingsSection
-        title={gt("Profiles")}
-        footer={gt("Prompts keep their order; newly enabled prompts are appended.")}
+        title={gt`Profiles`}
+        footer={gt`Prompts keep their order; newly enabled prompts are appended.`}
       >
         {state.error ? (
           <View className="p-4">
@@ -354,7 +348,7 @@ function ProfilesEditor(props: {
         {!state.exists ? (
           <View className="p-4">
             <Button
-              label={gt("Create profiles")}
+              label={gt`Create profiles`}
               disabled={!canWrite || saving}
               onPress={() => void save(true)}
             />
@@ -362,16 +356,14 @@ function ProfilesEditor(props: {
         ) : null}
         {state.exists && state.profiles === null ? (
           <Text className="p-4 text-foreground-muted">
-            {gt("Invalid {file} is never overwritten. Fix it on web or desktop.", {
-              file: "profiles.json",
-            })}
+            {gt`Invalid ${{ file: "profiles.json" }} is never overwritten. Fix it on web or desktop.`}
           </Text>
         ) : null}
         {Object.entries(file.profiles).map(([id, profile]) => (
           <View key={id} className="gap-3 border-t border-border-subtle py-4">
             <View className="gap-2 px-4">
               <Text className="font-t3-medium text-foreground">
-                {file.default === id ? gt("{name} · Default", { name: id }) : id}
+                {file.default === id ? gt`${{ name: id }} · Default` : id}
               </Text>
               {profile.description ? (
                 <Text className="text-sm text-foreground-muted">{profile.description}</Text>
@@ -381,7 +373,7 @@ function ProfilesEditor(props: {
               ) : null}
               <View className="flex-row flex-wrap gap-2">
                 <Button
-                  label={file.default === id ? gt("Clear default") : gt("Set default")}
+                  label={file.default === id ? gt`Clear default` : gt`Set default`}
                   tone="text"
                   disabled={disabled}
                   onPress={() =>
@@ -389,20 +381,20 @@ function ProfilesEditor(props: {
                   }
                 />
                 <Button
-                  label={gt("Rename", { $context: "verb, button that renames a profile" })}
+                  label={gt({ context: "verb, button that renames a profile" })`Rename`}
                   tone="text"
                   disabled={disabled}
                   onPress={() => nameProfile(id)}
                 />
                 <Button
-                  label={gt("Delete")}
+                  label={gt`Delete`}
                   tone="danger"
                   disabled={disabled}
                   onPress={() =>
                     Dialog.confirm({
-                      title: gt("Delete profile “{name}”?", { name: id }),
-                      message: gt("Save profiles to apply this change."),
-                      confirmText: gt("Delete"),
+                      title: gt`Delete profile “${{ name: id }}”?`,
+                      message: gt`Save profiles to apply this change.`,
+                      confirmText: gt`Delete`,
                       destructive: true,
                       onConfirm: () => edit(deleteProfile(file, id)),
                     })
@@ -421,7 +413,7 @@ function ProfilesEditor(props: {
                   description={
                     state.prompts.some((prompt) => prompt.name === name)
                       ? undefined
-                      : gt("Not on this machine")
+                      : gt`Not on this machine`
                   }
                   value={profile.prompts.includes(name)}
                   disabled={disabled}
@@ -445,7 +437,7 @@ function ProfilesEditor(props: {
                   description={
                     state.skills.some((skill) => skill.name === name)
                       ? undefined
-                      : gt("Not on this machine")
+                      : gt`Not on this machine`
                   }
                   value={profile.skills.includes(name)}
                   disabled={disabled}
@@ -475,8 +467,8 @@ function ProfilesEditor(props: {
                 label={name}
                 description={
                   state.mcpServers?.mcpServers[name] === undefined
-                    ? gt("Not defined")
-                    : gt("For {first} and {second}", { first: "Claude", second: "Codex" })
+                    ? gt`Not defined`
+                    : gt`For ${{ first: "Claude" }} and ${{ second: "Codex" }}`
                 }
                 value={profile.mcpServers?.includes(name) === true}
                 disabled={disabled}
@@ -499,21 +491,18 @@ function ProfilesEditor(props: {
                 return (
                   <Menu
                     key={driver}
-                    accessibilityLabel={gt("{profile} {provider} provider settings", {
-                      profile: id,
-                      provider: PROFILE_DRIVER_LABELS[driver],
-                    })}
+                    accessibilityLabel={gt`${{ profile: id }} ${{ provider: PROFILE_DRIVER_LABELS[driver] }} provider settings`}
                     actions={[
                       {
                         id: "",
-                        title: gt("Provider default"),
+                        title: gt`Provider default`,
                         state: current ? "off" : "on",
                         attributes: { disabled },
                       },
                       ...[...new Set([...names, ...(current ? [current] : [])])].map((name) => ({
                         id: name,
                         title: name,
-                        subtitle: names.includes(name) ? undefined : gt("Not on this machine"),
+                        subtitle: names.includes(name) ? undefined : gt`Not on this machine`,
                         attributes: { disabled },
                         state: current === name ? ("on" as const) : ("off" as const),
                       })),
@@ -538,9 +527,7 @@ function ProfilesEditor(props: {
                     <Button
                       label={
                         current === undefined
-                          ? gt("{provider}: Provider default", {
-                              provider: PROFILE_DRIVER_LABELS[driver],
-                            })
+                          ? gt`${{ provider: PROFILE_DRIVER_LABELS[driver] }}: Provider default`
                           : `${PROFILE_DRIVER_LABELS[driver]}: ${current}`
                       }
                       tone="text"
@@ -555,22 +542,22 @@ function ProfilesEditor(props: {
         ))}
         {state.profiles !== null ? (
           <View className="gap-3 p-4">
-            <Button label={gt("Add profile")} disabled={disabled} onPress={() => nameProfile()} />
+            <Button label={gt`Add profile`} disabled={disabled} onPress={() => nameProfile()} />
             {section.dirty ? (
               <Text className="text-sm text-foreground-muted">
                 {section.stale
-                  ? gt("Unsaved changes · Profiles changed elsewhere")
-                  : gt("Unsaved changes")}
+                  ? gt`Unsaved changes · Profiles changed elsewhere`
+                  : gt`Unsaved changes`}
               </Text>
             ) : null}
             <View className="flex-row flex-wrap gap-2">
               <Button
-                label={gt("Save profiles")}
+                label={gt`Save profiles`}
                 disabled={disabled || !section.dirty}
                 onPress={() => void save()}
               />
               <Button
-                label={gt("Discard")}
+                label={gt`Discard`}
                 tone="text"
                 disabled={saving || !section.dirty}
                 onPress={() => setDraft(null)}
@@ -579,7 +566,7 @@ function ProfilesEditor(props: {
           </View>
         ) : null}
       </SettingsSection>
-      <SettingsSection title={gt("Provider settings")} footer={gt("Edit on web or desktop")}>
+      <SettingsSection title={gt`Provider settings`} footer={gt`Edit on web or desktop`}>
         <View className="gap-3 p-4">
           {PROFILE_DRIVERS.map((driver) => (
             <View key={driver} className="gap-1">
@@ -606,7 +593,7 @@ function ProfilesEditor(props: {
           ))}
         </View>
       </SettingsSection>
-      <SettingsSection title={gt("Prompts")} footer={gt("Edit on web or desktop")}>
+      <SettingsSection title={gt`Prompts`} footer={gt`Edit on web or desktop`}>
         <View className="gap-3 p-4">
           {state.prompts.length === 0 ? (
             <Text className="text-foreground-muted">

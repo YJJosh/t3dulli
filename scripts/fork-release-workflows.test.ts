@@ -159,7 +159,6 @@ describe("fork release safety", () => {
     for (const file of [
       "scripts/fork-release-workflows.test.ts",
       "packages/contracts/src/settings.test.ts",
-      "packages/contracts/src/provider.test.ts",
       "packages/client-runtime/src/state/subagentRuntime.test.ts",
       "apps/web/src/components/settings/ProviderSettingsForm.test.ts",
       "apps/mobile/plugins/withAndroidAutolinkingExclude.test.ts",

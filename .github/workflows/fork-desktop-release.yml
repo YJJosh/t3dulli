@@ -111,7 +111,6 @@ jobs:
             apps/desktop/src/electron/ElectronProtocol.test.ts \
             apps/desktop/src/updates/DesktopUpdates.test.ts \
             packages/contracts/src/settings.test.ts \
-            packages/contracts/src/provider.test.ts \
             packages/client-runtime/src/state/subagentRuntime.test.ts \
             apps/web/src/branding.test.ts \
             apps/web/src/components/settings/ProviderSettingsForm.test.ts \

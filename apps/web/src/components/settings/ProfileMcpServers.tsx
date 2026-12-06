@@ -61,7 +61,7 @@ export function McpServersEditor(props: {
         </T>
       </p>
       {names.length > 0 ? (
-        <ul className="flex flex-wrap gap-1.5" aria-label={gt("MCP servers")}>
+        <ul className="flex flex-wrap gap-1.5" aria-label={gt`MCP servers`}>
           {names.map((name) => (
             <li key={name}>
               <Button
@@ -78,8 +78,8 @@ export function McpServersEditor(props: {
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label={gt("New MCP server name")}
-          placeholder={gt("New server name")}
+          aria-label={gt`New MCP server name`}
+          placeholder={gt`New server name`}
           value={newName}
           disabled={props.disabled}
           aria-invalid={newNameError !== null}
@@ -90,7 +90,7 @@ export function McpServersEditor(props: {
           disabled={props.disabled}
           onValueChange={(value) => setNewKind(value === "stdio" ? "stdio" : "http")}
         >
-          <SelectTrigger size="sm" aria-label={gt("New MCP server type")}>
+          <SelectTrigger size="sm" aria-label={gt`New MCP server type`}>
             <SelectValue>{m(KIND_LABELS[newKind])}</SelectValue>
           </SelectTrigger>
           <SelectPopup>
@@ -122,8 +122,8 @@ export function McpServersEditor(props: {
               {m(KIND_LABELS[kindOf(server)])}
             </Badge>
             <Input
-              aria-label={gt("MCP server description")}
-              placeholder={gt("Description")}
+              aria-label={gt`MCP server description`}
+              placeholder={gt`Description`}
               value={server.description ?? ""}
               disabled={props.disabled}
               onChange={(event) =>
@@ -148,8 +148,8 @@ export function McpServersEditor(props: {
           {"command" in server ? (
             <>
               <Input
-                aria-label={gt("MCP server command")}
-                placeholder={gt("Command, such as {example}", { example: "npx" })}
+                aria-label={gt`MCP server command`}
+                placeholder={gt`Command, such as ${{ example: "npx" }}`}
                 value={server.command}
                 disabled={props.disabled}
                 aria-invalid={serverError !== null}
@@ -157,8 +157,8 @@ export function McpServersEditor(props: {
               />
               {serverError ? <p className="text-xs text-destructive">{serverError}</p> : null}
               <Textarea
-                aria-label={gt("MCP server arguments")}
-                placeholder={gt("Arguments, one per line")}
+                aria-label={gt`MCP server arguments`}
+                placeholder={gt`Arguments, one per line`}
                 value={(server.args ?? []).join("\n")}
                 disabled={props.disabled}
                 onChange={(event) =>
@@ -176,8 +176,8 @@ export function McpServersEditor(props: {
               </p>
               <ValuesEditor
                 environmentId={props.environmentId}
-                title={gt("Environment variables")}
-                keyLabel={gt("Variable name")}
+                title={gt`Environment variables`}
+                keyLabel={gt`Variable name`}
                 values={server.env}
                 disabled={props.disabled}
                 onChange={(env) => setServer(withKey(server, "env", env))}
@@ -186,7 +186,7 @@ export function McpServersEditor(props: {
           ) : (
             <>
               <Input
-                aria-label={gt("MCP server URL")}
+                aria-label={gt`MCP server URL`}
                 placeholder="https://example.com/mcp"
                 value={server.url}
                 disabled={props.disabled}
@@ -196,8 +196,8 @@ export function McpServersEditor(props: {
               {serverError ? <p className="text-xs text-destructive">{serverError}</p> : null}
               <ValuesEditor
                 environmentId={props.environmentId}
-                title={gt("Headers", { $context: "HTTP request headers" })}
-                keyLabel={gt("Header name")}
+                title={gt({ context: "HTTP request headers" })`Headers`}
+                keyLabel={gt`Header name`}
                 values={server.headers}
                 disabled={props.disabled}
                 onChange={(headers) => setServer(withKey(server, "headers", headers))}
@@ -206,8 +206,8 @@ export function McpServersEditor(props: {
           )}
           <p className="text-xs text-muted-foreground">
             {users.length > 0
-              ? gt("Used by {profiles}.", { profiles: users.join(", ") })
-              : gt("No profile uses this server.")}
+              ? gt`Used by ${{ profiles: users.join(", ") }}.`
+              : gt`No profile uses this server.`}
           </p>
         </div>
       ) : (

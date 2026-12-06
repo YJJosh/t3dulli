@@ -37,6 +37,8 @@ export function SettingsRow(props: {
   const onPress = () => {
     if (props.target) {
       if (inList) openSettings(navigation, props.target);
+      // Profiles takes optional params, so React Navigation cannot type it within the union.
+      else if (props.target === "SettingsProfiles") navigation.navigate("SettingsProfiles");
       else navigation.navigate(props.target);
     } else if (props.fullScreenTarget) {
       navigation.navigate(props.fullScreenTarget);

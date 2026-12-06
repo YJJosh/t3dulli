@@ -1,5 +1,5 @@
 import type { TerminalSummary } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 
@@ -33,14 +33,10 @@ export function terminalGroupLabel(
 ): string {
   return group === "running"
     ? resolve(
-        msg("{count, plural, one {{count} running terminal} other {{count} running terminals}}", {
-          count,
-        }),
+        msg`${plural({ count }, { one: part`${{ count }} running terminal`, other: part`${{ count }} running terminals` })}`,
       )
     : resolve(
-        msg("{count, plural, one {{count} settled terminal} other {{count} settled terminals}}", {
-          count,
-        }),
+        msg`${plural({ count }, { one: part`${{ count }} settled terminal`, other: part`${{ count }} settled terminals` })}`,
       );
 }
 
@@ -48,15 +44,13 @@ export function terminalStatusLabel(
   summary: TerminalSummary,
   resolve: MessageResolver = m,
 ): string {
-  if (summary.status === "error") return resolve(msg("Error", { $context: "terminal status" }));
+  if (summary.status === "error") return resolve(msg({ context: "terminal status" })`Error`);
   if (summary.status === "exited") {
     return summary.exitCode === null || summary.exitCode === 0
-      ? resolve(msg("Exited", { $context: "terminal status" }))
-      : resolve(
-          msg("Exit {code}", { code: summary.exitCode, $context: "terminal status, exit code" }),
-        );
+      ? resolve(msg({ context: "terminal status" })`Exited`)
+      : resolve(msg({ context: "terminal status, exit code" })`Exit ${{ code: summary.exitCode }}`);
   }
   return summary.hasRunningSubprocess
-    ? resolve(msg("Running", { $context: "terminal status" }))
-    : resolve(msg("Idle", { $context: "terminal status" }));
+    ? resolve(msg({ context: "terminal status" })`Running`)
+    : resolve(msg({ context: "terminal status" })`Idle`);
 }

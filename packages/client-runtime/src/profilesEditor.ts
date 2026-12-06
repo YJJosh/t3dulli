@@ -8,7 +8,7 @@ import type {
   ProviderSettingsFile,
 } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export const PROFILE_DRIVERS = ["claudeAgent", "codex", "pi"] as const;
 
@@ -23,7 +23,7 @@ const PROFILE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 export function profileNameError(
   name: string,
   taken: ReadonlyArray<string>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (name.length === 0) return resolve(msg("Enter a name."));
   if (name.length > 128) return resolve(msg("Use at most 128 characters."));
@@ -37,7 +37,7 @@ export function profileNameError(
 export function mcpServerNameError(
   name: string,
   taken: ReadonlyArray<string>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (/^t3[-_]?code/i.test(name)) return resolve(msg("Names starting with t3-code are T3's own."));
   return profileNameError(name, taken, resolve);
@@ -49,15 +49,15 @@ export function mcpServerError(
     readonly url?: string;
     readonly command?: string;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (server.command !== undefined)
     return server.command.trim() === ""
-      ? resolve(msg("Enter a command, such as {example}.", { example: "npx" }))
+      ? resolve(msg`Enter a command, such as ${{ example: "npx" }}.`)
       : null;
   return /^https?:\/\/\S+$/.test(server.url ?? "")
     ? null
-    : resolve(msg("Enter a full URL, such as {example}.", { example: "https://example.com/mcp" }));
+    : resolve(msg`Enter a full URL, such as ${{ example: "https://example.com/mcp" }}.`);
 }
 
 export const EMPTY_MCP_SERVERS: McpServersFile = { mcpServers: {} };
@@ -294,7 +294,7 @@ export type JsonObjectParse =
   | { readonly ok: false; readonly error: string };
 
 /** Blank is no advanced keys; anything else must be a JSON object. */
-export function parseJsonObject(text: string, resolve: MFunctionType = mFallback): JsonObjectParse {
+export function parseJsonObject(text: string, resolve: M = mFallback): JsonObjectParse {
   if (text.trim() === "") return { ok: true, value: undefined };
   let value: unknown;
   try {
@@ -308,7 +308,7 @@ export function parseJsonObject(text: string, resolve: MFunctionType = mFallback
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return {
       ok: false,
-      error: resolve(msg("Enter a JSON object, like {example}.", { example: '{ "key": true }' })),
+      error: resolve(msg`Enter a JSON object, like ${{ example: '{ "key": true }' }}.`),
     };
   }
   // JSON.parse only produces JSON values.
@@ -369,7 +369,7 @@ export function syncStatusText(
     readonly canWrite: boolean;
     readonly status: ProfilesSyncStatus | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): { readonly text: string; readonly tone: "muted" | "warning" | "error" } {
   if (!input.connected) return { text: resolve(msg("Not connected")), tone: "muted" };
   if (!input.canWrite) {
@@ -380,17 +380,17 @@ export function syncStatusText(
   switch (status.kind) {
     case "inSync":
       return {
-        text: resolve(msg("In sync, revision {revision}", { revision: status.revision })),
+        text: resolve(msg`In sync, revision ${{ revision: status.revision }}`),
         tone: "muted",
       };
     case "updated":
       return {
-        text: resolve(msg("Updated just now, revision {revision}", { revision: status.revision })),
+        text: resolve(msg`Updated just now, revision ${{ revision: status.revision }}`),
         tone: "muted",
       };
     case "backup":
       return {
-        text: resolve(msg("Updated; its own changes were saved to {path}", { path: status.path })),
+        text: resolve(msg`Updated; its own changes were saved to ${{ path: status.path }}`),
         tone: "warning",
       };
     case "failed":
@@ -398,12 +398,12 @@ export function syncStatusText(
         text:
           status.message === ""
             ? resolve(msg("The sync failed."))
-            : resolve(msg("Failed: {message}", { message: status.message })),
+            : resolve(msg`Failed: ${{ message: status.message }}`),
         tone: "error",
       };
     case "off":
       return {
-        text: resolve(msg("Sync off, revision {revision}", { revision: status.revision })),
+        text: resolve(msg`Sync off, revision ${{ revision: status.revision }}`),
         tone: "muted",
       };
     case "unsupported":
