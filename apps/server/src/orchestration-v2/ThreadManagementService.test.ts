@@ -1229,7 +1229,7 @@ it.effect.each([
   {
     name: "an agent's thread on a provider without profiles takes none",
     createdBy: "agent" as const,
-    driver: "cursor",
+    driver: "opencode",
     expected: { model: "claude-opus-5-5" },
   },
   {

@@ -5472,7 +5472,7 @@ it.effect("ignores selected profiles for providers without profile support", () 
       Effect.provide(
         layerTest({
           state,
-          driver: ProviderDriverKind.make("cursor"),
+          driver: ProviderDriverKind.make("opencode"),
           serverSettingsLayer: ServerSettings.layerTest(),
           idleTimeoutMs: 60_000,
           beforeOpen: (input) =>
