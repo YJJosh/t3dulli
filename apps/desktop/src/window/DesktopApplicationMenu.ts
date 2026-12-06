@@ -98,8 +98,12 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       message:
         updateState.availableVersion === null
           ? m(msg`A new version of ${{ appName: environment.displayName }} is available.`)
-          : m(msg`${{ appName: environment.displayName }} ${{ version: updateState.availableVersion }} is available.`),
-      detail: m(msg`You're running ${{ appName: environment.displayName }} ${{ version: updateState.currentVersion }}.`),
+          : m(
+              msg`${{ appName: environment.displayName }} ${{ version: updateState.availableVersion }} is available.`,
+            ),
+      detail: m(
+        msg`You're running ${{ appName: environment.displayName }} ${{ version: updateState.currentVersion }}.`,
+      ),
       buttons: [m(msg({ context: "button, downloads an app update" })`Download`), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,
@@ -112,7 +116,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       message:
         updateState.availableVersion === null
           ? m(msg`A new version of ${{ appName: environment.displayName }} is already downloading.`)
-          : m(msg`${{ appName: environment.displayName }} ${{ version: updateState.availableVersion }} is already downloading.`),
+          : m(
+              msg`${{ appName: environment.displayName }} ${{ version: updateState.availableVersion }} is already downloading.`,
+            ),
       buttons: [m(msg("OK"))],
     });
   } else if (updateState.status === "downloaded") {
