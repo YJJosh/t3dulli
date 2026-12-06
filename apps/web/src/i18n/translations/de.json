@@ -17946,10 +17946,10 @@
     " senden"
   ],
   "66029954dc3532cb": "MCP-Server",
-  "550e97a19e7d79f1": [
+  "85dcfd8c5d1102b6": [
     "Sessions using ",
     ["names"],
-    " do not start. Add each again under a name of lowercase letters, digits, - and _, starting with a letter, then delete the old one."
+    " do not start. Add each again under a name of lowercase letters, digits, - and _, starting with a letter, at most 48 characters, then delete the old one."
   ],
   "ac6bca07472537bd": "New MCP server name",
   "3af6ba680636a90f": "New server name",

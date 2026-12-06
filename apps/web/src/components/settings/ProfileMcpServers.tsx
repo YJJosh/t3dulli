@@ -79,7 +79,7 @@ export function McpServersEditor(props: {
       ) : null}
       {badNames.length > 0 ? (
         <p className="text-xs text-destructive">
-          {gt`Sessions using ${{ names: badNames.join(", ") }} do not start. Add each again under a name of lowercase letters, digits, - and _, starting with a letter, then delete the old one.`}
+          {gt`Sessions using ${{ names: badNames.join(", ") }} do not start. Add each again under a name of lowercase letters, digits, - and _, starting with a letter, at most 48 characters, then delete the old one.`}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
