@@ -100,7 +100,7 @@ describe("references", () => {
     expect(mcpServerNameError("T3-code-x", [])).toBe("Names starting with t3-code are T3's own.");
     expect(mcpServerNameError("t3_code", [])).toBe("Names starting with t3-code are T3's own.");
     expect(mcpServerNameError("Docs", [])).toBe(
-      "Use lowercase letters, digits, - and _, starting with a letter.",
+      "Use lowercase letters, digits, - and _, starting with a letter, at most 48 characters.",
     );
     expect(mcpServerNameError("docs-2", [])).toBeNull();
     expect(mcpServerError({ url: "https://" })).not.toBeNull();

@@ -942,11 +942,9 @@ export const BranchToolbar = memo(function BranchToolbar({
             className="min-w-0 flex-initial truncate px-1.75 @xl/composer-surface:ml-auto"
             data-composer-context-control
           >
-            {plainProjectBaseBranch === ""
-              ? m(msg("Each repository starts from its own default branch"))
-              : m(
-                  msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`,
-                )}
+            {m(
+              msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`,
+            )}
           </span>
         ) : null
       ) : (

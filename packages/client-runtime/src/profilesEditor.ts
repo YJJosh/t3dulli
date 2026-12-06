@@ -1,12 +1,14 @@
 import type { ProfilesSyncStatus } from "./state/profilesSync.ts";
-import type {
-  ClaudeProviderSettings,
-  McpServersFile,
-  Profile,
-  ProfileProviderSettingsDriver,
-  ProfilesFile,
-  ProviderSettingsFile,
+import {
+  McpServerName,
+  type ClaudeProviderSettings,
+  type McpServersFile,
+  type Profile,
+  type ProfileProviderSettingsDriver,
+  type ProfilesFile,
+  type ProviderSettingsFile,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -34,6 +36,8 @@ export function profileNameError(
   return null;
 }
 
+const isMcpServerName = Schema.is(McpServerName);
+
 export function mcpServerNameError(
   name: string,
   taken: ReadonlyArray<string>,
@@ -41,8 +45,10 @@ export function mcpServerNameError(
 ): string | null {
   if (/^t3[-_]?code/i.test(name)) return resolve(msg("Names starting with t3-code are T3's own."));
   // Agents take the same names as Settings → Tools.
-  if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name))
-    return resolve(msg("Use lowercase letters, digits, - and _, starting with a letter."));
+  if (!isMcpServerName(name))
+    return resolve(
+      msg("Use lowercase letters, digits, - and _, starting with a letter, at most 48 characters."),
+    );
   return profileNameError(name, taken, resolve);
 }
 

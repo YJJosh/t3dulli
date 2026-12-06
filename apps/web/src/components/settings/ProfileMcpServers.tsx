@@ -44,6 +44,7 @@ export function McpServersEditor(props: {
   const [newName, setNewName] = useState("");
   const [newKind, setNewKind] = useState<Kind>("http");
   const newNameError = newName === "" ? null : mcpServerNameError(newName, names, m);
+  const badNames = names.filter((name) => mcpServerNameError(name, [], m) !== null);
   const users = current === null ? [] : profilesUsingMcpServer(props.profiles, current);
   const serverError = server === undefined ? null : mcpServerError(server, m);
   const setServer = (next: ProfileMcpServer) => {
@@ -55,9 +56,9 @@ export function McpServersEditor(props: {
     <div className="space-y-3 px-3 py-3 sm:px-4">
       <p className="text-xs text-muted-foreground">
         <T>
-          Tick servers in a profile to add them to its Claude, Codex and ACP Registry sessions.
-          Other providers start without them. Plain values are copied to your other machines with
-          the profiles; use a secret provider for tokens.
+          Tick servers in a profile to add them to its Claude, Codex, Antigravity and ACP Registry
+          sessions. Other providers start without them. Plain values are copied to your other
+          machines with the profiles; use a secret provider for tokens.
         </T>
       </p>
       {names.length > 0 ? (
@@ -75,6 +76,11 @@ export function McpServersEditor(props: {
             </li>
           ))}
         </ul>
+      ) : null}
+      {badNames.length > 0 ? (
+        <p className="text-xs text-destructive">
+          {gt`Sessions using ${{ names: badNames.join(", ") }} do not start. Add each again under a name of lowercase letters, digits, - and _, starting with a letter, then delete the old one.`}
+        </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Input

@@ -468,7 +468,7 @@ function ProfilesEditor(props: {
                 description={
                   state.mcpServers?.mcpServers[name] === undefined
                     ? gt`Not defined`
-                    : gt`For ${{ first: "Claude" }} and ${{ second: "Codex" }}`
+                    : gt`For Claude, Codex, Antigravity and ACP Registry`
                 }
                 value={profile.mcpServers?.includes(name) === true}
                 disabled={disabled}

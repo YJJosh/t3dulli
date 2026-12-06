@@ -61,7 +61,7 @@ export const Profile = Schema.Struct({
   description: Schema.optionalKey(TrimmedNonEmptyString),
   prompts: Schema.Array(ProfileId),
   skills: Schema.Array(ProfileId),
-  /** Names from `mcp-servers.json`, added to Claude, Codex and ACP Registry sessions. */
+  /** Names from `mcp-servers.json`, added to Claude, Codex, Antigravity and ACP Registry sessions. */
   mcpServers: Schema.optionalKey(Schema.Array(ProfileMcpServerName)),
   providerSettings: Schema.optionalKey(ProfileProviderSettingsRefs),
   provider: Schema.optionalKey(ProviderInstanceId),
