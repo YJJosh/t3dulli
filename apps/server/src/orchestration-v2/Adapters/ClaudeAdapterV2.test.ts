@@ -743,13 +743,18 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
       cwd: null,
       profileInstructions: "Profile instruction",
       environment: { CLAUDE_CONFIG_DIR: "/home/user/claude-lean" },
-      sdkSettings: { disableBundledSkills: true, autoMemoryEnabled: true },
+      sdkSettings: {
+        disableBundledSkills: true,
+        autoMemoryEnabled: true,
+        skillOverrides: { "grill-me": "off" },
+      },
       providerSettings: {
         _tag: "claudeAgent",
         id: "lean",
         settings: {
           bundledSkills: false,
           autoMemory: false,
+          disabledSkills: ["lint"],
           chrome: true,
           blockedTools: ["Read", "ExitPlanMode"],
           settings: { showThinkingSummaries: false },
@@ -764,6 +769,8 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
       disableBundledSkills: true,
       autoMemoryEnabled: false,
       showThinkingSummaries: true,
+      // The thread's switched-off skills stay off next to the profile's.
+      skillOverrides: { "grill-me": "off", lint: "off" },
     });
     assert.deepEqual(options.disallowedTools, ["Write", "Read"]);
     assert.isNull(options.extraArgs?.chrome);

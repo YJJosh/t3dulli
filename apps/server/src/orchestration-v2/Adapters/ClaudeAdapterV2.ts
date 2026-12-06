@@ -2763,13 +2763,26 @@ export function makeClaudeQueryOptions(input: {
     Object.keys(compiledSelection.settings).length === 0
       ? undefined
       : (compiledSelection.settings as ClaudeSdkSettings);
+  const launchSettings: Record<string, unknown> =
+    typeof input.sdkSettings === "object" && input.sdkSettings !== null ? input.sdkSettings : {};
+  const profileSettings: Record<string, unknown> = profile.settings;
+  // Both list switches by name, so the thread's off skills and plugins stay off with the profile's.
+  const mergedSwitches = Object.fromEntries(
+    (["skillOverrides", "enabledPlugins"] as const).flatMap((key) => {
+      const launch = launchSettings[key];
+      const own = profileSettings[key];
+      return typeof launch === "object" &&
+        launch !== null &&
+        typeof own === "object" &&
+        own !== null
+        ? [[key, { ...launch, ...own }]]
+        : [];
+    }),
+  );
   const baseSettings =
     Object.keys(profile.settings).length === 0
       ? input.sdkSettings
-      : ({
-          ...(typeof input.sdkSettings === "object" ? input.sdkSettings : {}),
-          ...profile.settings,
-        } as ClaudeSdkSettings);
+      : ({ ...launchSettings, ...profile.settings, ...mergedSwitches } as ClaudeSdkSettings);
   const querySettings =
     selectionSettings === undefined
       ? baseSettings
