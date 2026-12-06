@@ -88,6 +88,7 @@ vi.mock("../../../state/pull-requests", () => ({ composerPullRequests: {} }));
 vi.mock("../../../state/projects", () => ({ projectEnvironment: {} }));
 vi.mock("../../../state/orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../../../state/threads", () => ({ olderSettledThreads: {}, threadFamilies: {} }));
+vi.mock("../../../state/entities", () => ({ useServerConfigs: () => new Map() }));
 vi.mock("../../../state/vcs", () => ({
   vcsEnvironment: {
     branch: () => null,
