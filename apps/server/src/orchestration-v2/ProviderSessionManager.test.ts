@@ -5310,7 +5310,6 @@ it.effect("loads profiles only when opening a session and rereads them after clo
       }),
     );
     const resolved: unknown[] = [];
-    const mcpServers: unknown[] = [];
     const skillDirectories: unknown[] = [];
     const state = yield* Ref.make(emptyState);
     const opened: Array<string | undefined> = [];
@@ -5318,7 +5317,11 @@ it.effect("loads profiles only when opening a session and rereads them after clo
       const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const sink = yield* EventSink.EventSinkV2;
       const ids = yield* IdAllocator.IdAllocatorV2;
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       const threadId = ThreadId.make("thread-profile-refresh");
+      const mcpServerNames = mcpSessions
+        .read(threadId)
+        .pipe(Effect.map((session) => session?.tools?.servers.map((server) => server.name)));
       const providerSessionId = yield* ids.allocate.providerSession({
         providerInstanceId: modelSelection.instanceId,
         threadId,
@@ -5339,8 +5342,15 @@ it.effect("loads profiles only when opening a session and rereads them after clo
       assert.deepEqual(resolved, [
         { _tag: "codex", id: "lean", settings: { features: { memory_tool: false } } },
       ]);
-      assert.deepEqual(mcpServers, [
-        { docs: { type: "http", url: "https://docs.example/mcp", headers: { A: "b" } } },
+      assert.deepEqual((yield* mcpSessions.read(threadId))?.tools?.servers, [
+        {
+          name: "docs",
+          transport: {
+            type: "http",
+            url: "https://docs.example/mcp",
+            headers: [{ name: "A", value: "b", sensitive: false }],
+          },
+        },
       ]);
       yield* fs.writeFileString(
         `${root}/profiles/prompts/coding.md`,
@@ -5355,6 +5365,7 @@ it.effect("loads profiles only when opening a session and rereads them after clo
       yield* manager.open({ ...input, modelSelection: { ...modelSelection, profileId: null } });
       assert.isUndefined(opened.at(-1));
       assert.isUndefined(resolved.at(-1));
+      assert.deepEqual(yield* mcpServerNames, []);
       yield* manager.close(providerSessionId);
       const missing = yield* manager
         .open({ ...input, modelSelection: { ...modelSelection, profileId: "constructor" } })
@@ -5390,7 +5401,6 @@ it.effect("loads profiles only when opening a session and rereads them after clo
             Effect.sync(() => {
               opened.push(input.profileInstructions);
               resolved.push(input.providerSettings);
-              mcpServers.push(input.profileMcpServers);
               skillDirectories.push(input.profileSkillDirectories);
             }),
         }).pipe(Layer.provide(ServerConfig.layerTest(root, root))),

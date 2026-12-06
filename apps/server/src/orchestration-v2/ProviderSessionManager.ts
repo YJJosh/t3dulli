@@ -9,6 +9,7 @@ import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
+  type ResolvedMcpServer,
   isOrchestrationV2WorkActive,
   ModelSelection,
   type OrchestrationV2AppThread,
@@ -724,6 +725,26 @@ export const layerWithOptions = (
             Effect.orElseSucceed(() => false),
           );
       /** Labs: points servers T3 signed in to at /mcp/up/<name>; anything else is unchanged. */
+      /** Each thread's profile MCP servers, secrets read, from the session that opened it. */
+      const profileMcpServers = new Map<ThreadId, ReadonlyArray<ResolvedMcpServer>>();
+      /**
+       * Profile servers go straight to the agent, after gateway routing, which only knows
+       * Settings → Tools. A Tools server of the same name wins.
+       */
+      const withProfileMcpServers = (threadId: ThreadId, tools: McpProviderSessionTools) => {
+        const taken = new Set(tools.servers.map((server) => server.name));
+        const added = (profileMcpServers.get(threadId) ?? []).filter(
+          (server) => !taken.has(server.name),
+        );
+        return added.length === 0
+          ? tools
+          : agentTools(
+              [...tools.servers, ...added].toSorted((left, right) =>
+                left.name.localeCompare(right.name),
+              ),
+              tools.disabledSkills,
+            );
+      };
       const routeThroughGateway = Effect.fn("ProviderSessionManagerV2.routeThroughGateway")(
         function* (
           threadId: ThreadId,
@@ -735,16 +756,18 @@ export const layerWithOptions = (
           },
           tools: McpProviderSessionTools,
         ) {
-          if (Option.isNone(mcpGateway)) return tools;
-          return yield* mcpGateway.value.route({
-            enabled: yield* mcpGatewayEnabled,
-            providerInstanceId,
-            threadId,
-            credentialId: credential.providerSessionId,
-            endpoint: credential.endpoint,
-            authorizationHeader: credential.authorizationHeader,
-            tools,
-          });
+          const routed = Option.isNone(mcpGateway)
+            ? tools
+            : yield* mcpGateway.value.route({
+                enabled: yield* mcpGatewayEnabled,
+                providerInstanceId,
+                threadId,
+                credentialId: credential.providerSessionId,
+                endpoint: credential.endpoint,
+                authorizationHeader: credential.authorizationHeader,
+                tools,
+              });
+          return withProfileMcpServers(threadId, routed);
         },
       );
       const gatewaySignInRequiredFor = (threadId: ThreadId) =>
@@ -3719,7 +3742,7 @@ export const layerWithOptions = (
               yield* checkDriver(target, adapter.driver);
               let profileInstructions: string | undefined;
               let providerSettings: ResolvedProviderSettings | undefined;
-              let profileMcpServers: ProviderAdapter.ProviderAdapterV2OpenSessionInput["profileMcpServers"];
+              let profileServers: ReadonlyArray<ResolvedMcpServer> = [];
               let profileSkillDirectories: ReadonlyArray<string> | undefined;
               const profileId = input.modelSelection.profileId;
               if (
@@ -3768,7 +3791,7 @@ export const layerWithOptions = (
                   ? loaded.mcpServers[profileId]
                   : undefined;
                 if (servers !== undefined && PROFILE_MCP_DRIVERS.has(adapter.driver))
-                  profileMcpServers = yield* resolveProfileMcpServers({
+                  profileServers = yield* resolveProfileMcpServers({
                     servers,
                     allowCommands: settings.profilesMcpCommands,
                     resolver: secretResolver,
@@ -3789,8 +3812,10 @@ export const layerWithOptions = (
                   threadId: input.threadId,
                   providerSessionId: input.providerSessionId,
                   instructionCharacters: profileInstructions.length,
-                  mcpServers: Object.keys(profileMcpServers ?? {}),
+                  mcpServers: profileServers.map((server) => server.name),
                 });
+              if (profileServers.length === 0) profileMcpServers.delete(input.threadId);
+              else profileMcpServers.set(input.threadId, profileServers);
               const openedWithLinkedEnvironments = yield* readLinkedEnvironments;
               const prepared = yield* prepareMcpSession(
                 input.threadId,
@@ -3820,7 +3845,6 @@ export const layerWithOptions = (
                     promptSuggestions: promptSuggestionsEnabled,
                     ...(profileInstructions === undefined ? {} : { profileInstructions }),
                     ...(providerSettings === undefined ? {} : { providerSettings }),
-                    ...(profileMcpServers === undefined ? {} : { profileMcpServers }),
                     ...(profileSkillDirectories?.length ? { profileSkillDirectories } : {}),
                     ...(input.resumeFromSession === undefined
                       ? {}

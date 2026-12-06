@@ -3044,33 +3044,14 @@ export function claudeMcpQueryOverrides(input: {
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly readOnlySandbox: boolean;
   readonly allowedTools?: ReadonlyArray<string>;
-  readonly profileMcpServers?: ProviderAdapter.ProviderAdapterV2OpenSessionInput["profileMcpServers"];
 }): {
   readonly allowedTools?: ReadonlyArray<string>;
   readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
   readonly sdkSettings?: ClaudeSdkSettings;
 } {
   const session = input.mcpSession;
-  // Their tools are not pre-approved, so Claude asks before using them.
-  const profileServers = Object.entries(input.profileMcpServers ?? {}).map(
-    ([name, server]) =>
-      [
-        name,
-        server.type === "http"
-          ? { type: "http" as const, url: server.url, headers: { ...server.headers } }
-          : {
-              type: "stdio" as const,
-              command: server.command,
-              args: [...server.args],
-              env: { ...server.env },
-            },
-      ] as const,
-  );
   if (session === undefined) {
-    return {
-      ...(input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools }),
-      ...(profileServers.length === 0 ? {} : { mcpServers: Object.fromEntries(profileServers) }),
-    };
+    return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
   const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   const mcpAllowedTools = input.readOnlySandbox
@@ -3081,7 +3062,6 @@ export function claudeMcpQueryOverrides(input: {
   return {
     allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])),
     mcpServers: {
-      ...Object.fromEntries(profileServers),
       ...claudeUserMcpServers(tools.servers),
       [CLAUDE_T3_MCP_SERVER]: {
         type: "http",
@@ -14573,9 +14553,6 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             );
           const mcpOverrides = claudeMcpQueryOverrides({
             mcpSession,
-            ...(input.profileMcpServers === undefined
-              ? {}
-              : { profileMcpServers: input.profileMcpServers }),
             readOnlySandbox:
               sandboxPolicyKindForClaudeRuntimePolicy(turnInput.runtimePolicy) === "readOnly",
             ...(queryPolicy.allowedTools === undefined

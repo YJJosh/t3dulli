@@ -1767,11 +1767,6 @@ const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
 ]);
 const CODEX_DIRECT_ONLY_T3_TOOLS = ["t3_thread_wait", "delegate_task"];
 
-const isJsonObject = (
-  value: Schema.Json | undefined,
-): value is { readonly [key: string]: Schema.Json } =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** Names of the stdio MCP servers in a `config/read` config, the ones Codex starts per thread. */
 function codexStdioMcpServerNames(mcpServers: unknown): ReadonlyArray<string> {
   if (mcpServers === null || typeof mcpServers !== "object") return [];
@@ -1809,29 +1804,12 @@ function codexThreadRuntimeParams(input: {
           tool_timeout_sec: CODEX_T3_MCP_TOOL_TIMEOUT_SEC,
           http_headers: { Authorization: mcpSession.authorizationHeader },
         };
-  const threadId = input.threadId;
-  // A profile's stdio servers are whole tables here, so the thread id goes into their env.
-  const profileConfig =
-    threadId === null || input.profileConfig === undefined
-      ? input.profileConfig
-      : Object.fromEntries(
-          Object.entries(input.profileConfig).map(([key, value]) => {
-            if (
-              !/^mcp_servers\.[^.]+$/.test(key) ||
-              !isJsonObject(value) ||
-              typeof value.command !== "string"
-            )
-              return [key, value];
-            const env = isJsonObject(value.env) ? value.env : {};
-            return [key, { ...value, env: { ...env, [PortScanner.AGENT_THREAD_ENV]: threadId } }];
-          }),
-        );
   const tools = mcpSession?.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
-      ...profileConfig,
+      ...input.profileConfig,
       ...CODEX_THREAD_CONFIG,
       ...(input.reasoningEffort === undefined
         ? {}
@@ -2327,7 +2305,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     }),
     openSession: Effect.fn("CodexAdapterV2.openSession")(
       function* (input) {
-        const profile = codexProfileConfig(input.providerSettings, input.profileMcpServers);
+        const profile = codexProfileConfig(input.providerSettings);
         if (profile.refused.length > 0 || profile.unsupported)
           yield* Effect.logWarning("Profile contains unsupported or protected Codex settings", {
             refusedKeyCount: profile.refused.length,

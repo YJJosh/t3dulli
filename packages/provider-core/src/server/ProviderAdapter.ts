@@ -569,25 +569,9 @@ export const ProviderAdapterV2Error = Schema.Union([
 ]);
 export type ProviderAdapterV2Error = typeof ProviderAdapterV2Error.Type;
 
-/** A profile MCP server with its secrets read. It can hold credentials, so never log it. */
-export type ProfileMcpServerLaunch =
-  | {
-      readonly type: "http";
-      readonly url: string;
-      readonly headers: Readonly<Record<string, string>>;
-    }
-  | {
-      readonly type: "stdio";
-      readonly command: string;
-      readonly args: ReadonlyArray<string>;
-      readonly env: Readonly<Record<string, string>>;
-    };
-
 export interface ProviderAdapterV2OpenSessionInput {
   readonly profileInstructions?: string;
   readonly providerSettings?: ResolvedProviderSettings;
-  /** Only Claude and Codex receive these. */
-  readonly profileMcpServers?: Readonly<Record<string, ProfileMcpServerLaunch>>;
   /** Folders of the profile's selected skills, which a sandboxed agent may read. */
   readonly profileSkillDirectories?: ReadonlyArray<string>;
   readonly threadId: ThreadId;

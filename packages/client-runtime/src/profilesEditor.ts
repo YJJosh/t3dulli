@@ -40,6 +40,9 @@ export function mcpServerNameError(
   resolve: M = mFallback,
 ): string | null {
   if (/^t3[-_]?code/i.test(name)) return resolve(msg("Names starting with t3-code are T3's own."));
+  // Agents take the same names as Settings → Tools.
+  if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name))
+    return resolve(msg("Use lowercase letters, digits, - and _, starting with a letter."));
   return profileNameError(name, taken, resolve);
 }
 
