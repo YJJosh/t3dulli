@@ -368,6 +368,8 @@ interface LiveSessionEntry {
   /** Scope revocation to recorded credential ids so superseded sessions cannot revoke replacements opened before detach. */
   readonly mcpCredentialIdByThread: ReadonlyMap<ThreadId, string>;
   readonly supportsMultipleProviderThreads: boolean;
+  /** The opening thread's profile servers; threads that join the session get them too. */
+  readonly profileMcpServers: ReadonlyArray<ResolvedMcpServer>;
   readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly eventSubscribers: Ref.Ref<
@@ -724,9 +726,15 @@ export const layerWithOptions = (
             Effect.map((settings) => settings.mcpGatewayEnabled),
             Effect.orElseSucceed(() => false),
           );
-      /** Labs: points servers T3 signed in to at /mcp/up/<name>; anything else is unchanged. */
-      /** Each thread's profile MCP servers, secrets read, from the session that opened it. */
+      /** Each thread's profile MCP servers, secrets read, from the session it runs in. */
       const profileMcpServers = new Map<ThreadId, ReadonlyArray<ResolvedMcpServer>>();
+      const setProfileMcpServers = (
+        threadId: ThreadId,
+        servers: ReadonlyArray<ResolvedMcpServer>,
+      ) => {
+        if (servers.length === 0) profileMcpServers.delete(threadId);
+        else profileMcpServers.set(threadId, servers);
+      };
       /**
        * Profile servers go straight to the agent, after gateway routing, which only knows
        * Settings → Tools. A Tools server of the same name wins.
@@ -745,6 +753,7 @@ export const layerWithOptions = (
               tools.disabledSkills,
             );
       };
+      /** Labs: points servers T3 signed in to at /mcp/up/<name>; anything else is unchanged. */
       const routeThroughGateway = Effect.fn("ProviderSessionManagerV2.routeThroughGateway")(
         function* (
           threadId: ThreadId,
@@ -924,6 +933,7 @@ export const layerWithOptions = (
                 Effect.gen(function* () {
                   if ((yield* mcpSessions.read(threadId))?.providerSessionId === mcpCredentialId) {
                     yield* mcpSessions.clear(threadId);
+                    profileMcpServers.delete(threadId);
                   }
                 }),
               ),
@@ -2205,6 +2215,12 @@ export const layerWithOptions = (
               Effect.uninterruptible,
             );
             if (attached !== undefined) {
+              // Profiles apply per session, so a thread joining one gets its servers.
+              setProfileMcpServers(
+                input.threadId,
+                (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId))
+                  ?.profileMcpServers ?? [],
+              );
               const prepared = yield* prepareMcpSession(input.threadId, input.providerInstanceId);
               preparedForCleanup = prepared;
               if (prepared.mcpCredentialId !== undefined) {
@@ -3791,9 +3807,19 @@ export const layerWithOptions = (
                 const servers = Object.hasOwn(loaded.mcpServers, profileId)
                   ? loaded.mcpServers[profileId]
                   : undefined;
-                if (servers !== undefined && PROFILE_MCP_DRIVERS.has(adapter.driver))
+                if (servers !== undefined && PROFILE_MCP_DRIVERS.has(adapter.driver)) {
+                  // A Tools server of the same name wins even when off, so its profile twin
+                  // never starts, needs no command permission, and has no secrets read.
+                  const projectId = yield* projectionStore.getThread(input.threadId).pipe(
+                    Effect.map((thread) => thread.projectId),
+                    Effect.orElseSucceed(() => null),
+                  );
+                  const toolsNames = resolveProjectSettings(settings, projectId).settings
+                    .mcpServers;
                   profileServers = yield* resolveProfileMcpServers({
-                    servers,
+                    servers: Object.fromEntries(
+                      Object.entries(servers).filter(([name]) => !Object.hasOwn(toolsNames, name)),
+                    ),
                     allowCommands: settings.profilesMcpCommands,
                     resolver: secretResolver,
                   }).pipe(
@@ -3806,6 +3832,7 @@ export const layerWithOptions = (
                         }),
                     ),
                   );
+                }
               }
               if (profileInstructions !== undefined)
                 yield* Effect.logInfo("Profile applied to provider session", {
@@ -3815,8 +3842,7 @@ export const layerWithOptions = (
                   instructionCharacters: profileInstructions.length,
                   mcpServers: profileServers.map((server) => server.name),
                 });
-              if (profileServers.length === 0) profileMcpServers.delete(input.threadId);
-              else profileMcpServers.set(input.threadId, profileServers);
+              setProfileMcpServers(input.threadId, profileServers);
               const openedWithLinkedEnvironments = yield* readLinkedEnvironments;
               const prepared = yield* prepareMcpSession(
                 input.threadId,
@@ -3908,6 +3934,7 @@ export const layerWithOptions = (
                 supportsMultipleProviderThreads:
                   runtime.providerSession.capabilities.sessions
                     .supportsMultipleProviderThreadsPerSession,
+                profileMcpServers: profileServers,
                 runtime,
                 exposedRuntime,
                 eventSubscribers,

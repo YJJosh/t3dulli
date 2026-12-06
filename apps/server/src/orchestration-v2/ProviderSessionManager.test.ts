@@ -5283,6 +5283,7 @@ it.effect("loads profiles only when opening a session and rereads them after clo
             mcpServers: ["docs"],
           },
           runner: { prompts: [], skills: [], mcpServers: ["local"] },
+          builder: { prompts: [], skills: [], mcpServers: ["build"] },
           reviewer: { prompts: [], skills: ["review"] },
         },
       }),
@@ -5298,6 +5299,7 @@ it.effect("loads profiles only when opening a session and rereads them after clo
         mcpServers: {
           docs: { type: "http", url: "https://docs.example/mcp", headers: { A: "b" } },
           local: { command: "npx", args: ["local-mcp"] },
+          build: { command: "npx", args: ["build-mcp"] },
         },
       }),
     );
@@ -5352,6 +5354,22 @@ it.effect("loads profiles only when opening a session and rereads them after clo
           },
         },
       ]);
+      // A thread joining the shared session gets the session's profile servers.
+      const joiningThreadId = ThreadId.make("thread-profile-joining");
+      yield* sink.write({
+        events: [
+          yield* makeThreadCreatedEvent({
+            idAllocator: ids,
+            threadId: joiningThreadId,
+            now: yield* DateTime.now,
+          }),
+        ],
+      });
+      yield* manager.open({ ...input, threadId: joiningThreadId });
+      assert.deepEqual(
+        (yield* mcpSessions.read(joiningThreadId))?.tools?.servers.map((server) => server.name),
+        ["docs"],
+      );
       yield* fs.writeFileString(
         `${root}/profiles/prompts/coding.md`,
         "Updated profile instruction",
@@ -5374,18 +5392,23 @@ it.effect("loads profiles only when opening a session and rereads them after clo
       assert.include(missing.message, "no longer exists");
       // This machine has not allowed MCP commands.
       const command = yield* manager
-        .open({ ...input, modelSelection: { ...modelSelection, profileId: "runner" } })
+        .open({ ...input, modelSelection: { ...modelSelection, profileId: "builder" } })
         .pipe(Effect.flip);
       assert.include(command.message, "Allow MCP commands");
+      // The Tools server `local` wins even when off, so the profile's command never runs.
+      yield* manager.open({ ...input, modelSelection: { ...modelSelection, profileId: "runner" } });
+      assert.deepEqual(yield* mcpServerNames, []);
+      yield* manager.close(providerSessionId);
       yield* fs.remove(`${root}/profiles/prompts/coding.md`);
       const result = yield* manager.open(input).pipe(Effect.flip);
       assert.include(result.message, "coding.md");
-      assert.equal(opened.length, 3);
+      assert.equal(opened.length, 4);
       yield* manager.open({
         ...input,
         modelSelection: { ...modelSelection, profileId: "reviewer" },
       });
       assert.deepEqual(skillDirectories, [
+        undefined,
         undefined,
         undefined,
         undefined,
@@ -5396,7 +5419,14 @@ it.effect("loads profiles only when opening a session and rereads them after clo
         layerTest({
           state,
           idleTimeoutMs: 60_000,
-          serverSettingsLayer: ServerSettings.layerTest(),
+          serverSettingsLayer: ServerSettings.layerTest({
+            mcpServers: {
+              local: {
+                enabled: false,
+                transport: { type: "http", url: "https://local.example/mcp", headers: [] },
+              },
+            },
+          }),
           beforeOpen: (input) =>
             Effect.sync(() => {
               opened.push(input.profileInstructions);
