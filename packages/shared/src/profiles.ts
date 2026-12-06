@@ -16,7 +16,6 @@ export function supportsProfiles(driver: string): boolean {
     "acpRegistry",
     "antigravity",
     "cursor",
-    "opencode",
     "kiro",
     "fx",
   ].includes(driver);

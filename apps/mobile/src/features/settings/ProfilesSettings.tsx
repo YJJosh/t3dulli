@@ -468,7 +468,7 @@ function ProfilesEditor(props: {
                 description={
                   state.mcpServers?.mcpServers[name] === undefined
                     ? gt`Not defined`
-                    : gt`For every provider except Muse and Pi`
+                    : gt`For every provider except Muse, Pi and OpenCode`
                 }
                 value={profile.mcpServers?.includes(name) === true}
                 disabled={disabled}

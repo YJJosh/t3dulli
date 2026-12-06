@@ -12,14 +12,13 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-/** Drivers whose sessions read the thread's MCP servers; Muse and Pi do not. */
+/** Drivers whose sessions read the thread's MCP servers; Muse and Pi do not; OpenCode has no profiles. */
 export const PROFILE_MCP_DRIVERS: ReadonlySet<string> = new Set([
   "claudeAgent",
   "codex",
   "acpRegistry",
   "antigravity",
   "cursor",
-  "opencode",
   "kiro",
   "fx",
 ]);

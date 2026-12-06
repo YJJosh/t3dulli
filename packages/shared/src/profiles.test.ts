@@ -48,7 +48,7 @@ it("applies portable provider instances, warns on fallback, and keeps explicit o
   assert.isTrue(supportsProfiles("acpRegistry"));
   assert.isTrue(supportsProfiles("antigravity"));
   assert.isTrue(supportsProfiles("cursor"));
-  assert.isFalse(supportsProfiles("grok"));
+  assert.isFalse(supportsProfiles("opencode"));
 });
 
 it("sets effort through an ACP model's own reasoning option, and skips it without one", () => {
