@@ -2872,6 +2872,15 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                 },
               },
             },
+            {
+              name: "docs",
+              transport: {
+                type: "stdio",
+                command: "docs-mcp",
+                args: ["--stdio"],
+                env: [{ name: "TOKEN", value: "t", sensitive: true }],
+              },
+            },
           ],
           disabledSkills: ["grill-me"],
           fingerprint: "a",
@@ -2925,6 +2934,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         url: "https://gmailmcp.googleapis.com/mcp/v1",
         http_headers: {},
         oauth: { client_id: "client-id", client_secret: "client-secret" },
+      });
+      assert.deepEqual(config["mcp_servers.docs"], {
+        command: "docs-mcp",
+        args: ["--stdio"],
+        env: { TOKEN: "t", T3CODE_THREAD_ID: `thread-${scenario}` },
       });
       assert.isUndefined(config.mcp_servers);
       assert.deepEqual(config.skills, { config: [{ name: "grill-me", enabled: false }] });
