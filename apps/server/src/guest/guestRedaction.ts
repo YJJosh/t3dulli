@@ -130,7 +130,7 @@ export function guestTurnItem<I extends OrchestrationV2TurnItem>(item: I): I {
   }
 }
 
-function guestProjection(
+export function guestProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadProjection {
   return {

@@ -64,7 +64,7 @@ import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
 import {
   guestHistoryPage,
-  guestSnapshot,
+  guestProjection,
   guestStreamItem,
   guestTurnItem,
 } from "./guestRedaction.ts";
@@ -618,13 +618,16 @@ const make = Effect.gen(function* () {
     const untilExpiry = Effect.sleep(
       Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
     );
+    // Redacted before `dedupeBodies`, which would point checkpoint items at removed records.
     const bounded = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
-      projection: projectThreadProjectionForWire({
-        ...snapshot.projection,
-        turnItems: snapshot.projection.turnItems.map(withoutFileText),
-        visibleTurnItems: snapshot.projection.visibleTurnItems.map(rowWithoutFileText),
-      }),
+      projection: guestProjection(
+        projectThreadProjectionForWire({
+          ...snapshot.projection,
+          turnItems: snapshot.projection.turnItems.map(withoutFileText),
+          visibleTurnItems: snapshot.projection.visibleTurnItems.map(rowWithoutFileText),
+        }),
+      ),
     });
     const openingSnapshot = {
       kind: "snapshot" as const,
@@ -638,7 +641,7 @@ const make = Effect.gen(function* () {
     };
     const opening: ReadonlyArray<GuestStreamEvent> = [
       { type: "view", view: initialView },
-      { type: "thread", item: guestSnapshot(openingSnapshot) },
+      { type: "thread", item: openingSnapshot },
     ];
     const events = Stream.fromIterable(opening).pipe(
       Stream.concat(
