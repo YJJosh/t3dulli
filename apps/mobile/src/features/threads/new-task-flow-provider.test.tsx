@@ -319,6 +319,7 @@ it("does not send a saved draft to another project after its project is removed"
   using screen = setup();
   mocks.serverConfig.mockReturnValue({
     settings: DEFAULT_SERVER_SETTINGS,
+    environment: { capabilities: {} },
     providers: [
       {
         instanceId: "codex",
@@ -368,6 +369,7 @@ it("keeps the first line's indentation in a multiline first message", async () =
   using screen = setup();
   mocks.serverConfig.mockReturnValue({
     settings: DEFAULT_SERVER_SETTINGS,
+    environment: { capabilities: {} },
     providers: [
       {
         instanceId: "codex",
