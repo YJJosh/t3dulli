@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Constants from "expo-constants";
+import { resolveMobileBrandName } from "../../lib/mobileBranding";
 import * as Option from "effect/Option";
 import * as Speech from "expo-speech";
 import { plural, part, T, useGT } from "gt-react-native";
@@ -323,7 +325,7 @@ export function ReadAloudSection() {
                   ? readAloudController.stop()
                   : void readAloudController.start(
                       "preview",
-                      gt`This is T3 Code. Your agent’s response is ready to read aloud.`,
+                      gt`This is ${{ appName: resolveMobileBrandName(Constants.expoConfig?.extra?.appBrand) }}. Your agent’s response is ready to read aloud.`,
                       settings,
                     )
               }
