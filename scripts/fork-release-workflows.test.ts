@@ -92,10 +92,11 @@ describe("fork release safety", () => {
     "accepts canonical fork versions (%s)",
     (version) => {
       const normalized = version.replace(/^v/, "");
+      const upstream = normalized.replace(/-dulli\.\d+$/, "");
       expect(validateReleaseVersion(version)).toEqual({
         status: 0,
         stderr: "",
-        output: `version=${normalized}\ntag=v${normalized}\n`,
+        output: `version=${normalized}\ntag=v${normalized}\nupstream=v${upstream}\n`,
       });
     },
   );
