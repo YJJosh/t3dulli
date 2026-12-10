@@ -1361,6 +1361,7 @@ const enrichProjectShells = Effect.fn("ws.orchestrationV2.enrichProjectShells")(
               project: {
                 ...project,
                 repositoryIdentity: enrichment.repositoryIdentity,
+                ...(enrichment.multiRepo !== undefined ? { multiRepo: enrichment.multiRepo } : {}),
               },
               repositoryIdentityResolved: enrichment.repositoryIdentityResolved,
             })),
