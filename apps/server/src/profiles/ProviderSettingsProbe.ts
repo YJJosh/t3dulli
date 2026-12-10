@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { PiSettings } from "@t3tools/provider-pi/settings";
 import { detectPiProfileOptions } from "@t3tools/provider-pi/server";
+import { withVendorCliInstallPath } from "@t3tools/provider-core/server/instanceEnvironment";
 import { withCodexAppServerClient } from "../provider/CodexProvider.ts";
 
 const decodeCodex = Schema.decodeUnknownEffect(CodexSettings);
@@ -58,7 +59,11 @@ const make = Effect.gen(function* () {
             homePath: settings.homePath,
             launchArgs: settings.launchArgs,
             cwd: input.cwd,
-            environment: input.environment,
+            // As the Codex adapter: an existing Codex may be in the Welcome installer's folders.
+            environment:
+              settings.setupMode === "managed"
+                ? input.environment
+                : yield* withVendorCliInstallPath(input.environment),
           });
           const features: NonNullable<ProviderSettingsOptions["codex"]>["features"][number][] = [];
           let cursor: string | undefined;
