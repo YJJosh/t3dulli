@@ -758,7 +758,7 @@ it.effect("clones real repositories into their folders and discards them safely"
   const layer = SourceControlRepositoryService.layer.pipe(
     Layer.provide(
       Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-        resolveLink: () => undefined,
+        resolveLink: () => Effect.undefined,
       }),
     ),
     Layer.provideMerge(GitVcsDriver.layer),
