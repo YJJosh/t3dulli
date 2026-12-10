@@ -1,4 +1,6 @@
 {
+  "20bcb51b72f81d18": "Trotzdem laden",
+  "ff043b6f11a3c75e": "Diese Datei ist zu groß für die Vorschau.",
   "1cddd78588e82fc5": "Chats",
   "b6bcd5a674924f68": "Pull Requests",
   "fa6d4078ba835d1f": "Issues",
@@ -328,6 +330,18 @@
   "79be67c8885af022": "Neu verbinden",
   "d3525873a1d4f72a": "Neuer Tab",
   "25ac3bfd75b701a9": ["Neues Gerät bei ", ["environment"], " angemeldet"],
+  "eafabd7f251f7a5b": [
+    "Neues Gerät bei ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung"],
+        "other": [["count"], " Umgebungen"]
+      }
+    ],
+    " angemeldet"
+  ],
   "dc169b011b0738a6": [
     ["device"],
     " hat sich über ",
@@ -346,6 +360,25 @@
     " sich über ",
     ["product"],
     " verbunden. Warst du das nicht, entferne sie in T3 Code auf diesem Computer unter Einstellungen → Zugriff."
+  ],
+  "264a434905bff2fe": [
+    ["device"],
+    " hat sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne es in T3 Code auf jedem Computer unter Einstellungen → Zugriff."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät hat"],
+        "other": [["count"], " Geräte haben"]
+      }
+    ],
+    " sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne sie in T3 Code auf jedem Computer unter Einstellungen → Zugriff."
   ],
   "1b724aa461039271": "Ablehnen",
   "24cb27df6ff1c9fc": "Genehmigen",
@@ -452,11 +485,6 @@
   ],
   "7fcd2323ff2d0db8": "Sie ist möglicherweise unvollständig oder beschädigt. Speichere die ZIP-Datei, um sie in einer anderen App zu öffnen.",
   "c93f1b3dfbe58a92": "Zu groß zum Durchsuchen",
-  "c1d2d725cc63205d": [
-    "Durchsuchen funktioniert bis ",
-    ["size"],
-    ". Speichere die ZIP-Datei, um sie in einer anderen App zu öffnen."
-  ],
   "b401dc3c2f7e61bb": "Diese ZIP-Datei konnte nicht heruntergeladen werden",
   "8c18fd07bd45995d": "Prüfe die Verbindung zu dieser Umgebung und versuch es erneut.",
   "da7046455e7d4ecb": "ZIP-Datei wird geöffnet...",
@@ -557,6 +585,8 @@
     ]
   ],
   "1c4e9b198e796a3b": "Liste",
+  "ec7b0cdfbad3781b": "Letzte Suchanfragen",
+  "864ca44018ff0359": "Suchverlauf löschen",
   "9b5fb6b0463a9e37": "Umgebung",
   "51bac5d7ec223674": "Alle Umgebungen",
   "e5680bbaf9f83c44": "Projekt",
@@ -645,22 +675,37 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "In Arbeit",
-  "eb9aaa1c6dc69dd7": [["label"], " (", ["count"], ")"],
+  "9d9449dceadb1b2c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weiteren anzeigen"],
+        "other": [["count"], " weitere anzeigen"]
+      }
+    ]
+  ],
   "9b51a3499fc09585": "Benutzerdefiniert…",
+  "9f6b439458af058c": "Wird verbunden",
+  "6709f3d2bb833134": "Verbindung wird wiederhergestellt",
+  "7ca97056e5a14fad": "Offline",
   "eaea9892f463184a": "Genehmigung",
   "6e1d559a3856612e": "Eingabe",
   "9c1bd163f5d267d7": "Anfrage",
+  "a7c7e020c4e22e3b": "Wird eingerichtet",
+  "a64bf8a49e0b84ca": "Arbeitet",
+  "9842880493c5d4b3": "Wartet",
   "9a8534c8e2ca9b28": "Limitiert",
+  "ceaaa8a697aee9fd": "Ziel",
   "52faf41995975ee3": "Fertig",
   "b5c3f1ccd2e94ddb": "Du:",
   "94b8ad6efba40687": "Agent:",
-  "ceaaa8a697aee9fd": "Ziel",
+  "3b5b5a99c61ce092": "Aufgeweckt",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
   "ac0e7f48d9a9bd7e": "Zurückstellen",
   "b457763e63509c34": ["Wählen, wann ", ["title"], " zurückgestellt wird"],
   "ec4f6e28432c3506": "Zurückstellen bis",
-  "3b5b5a99c61ce092": "Aufgeweckt",
   "d49a2e7210b8429e": "Archivieren",
   "b824dc7196e552ef": [["title"], " archivieren"],
   "9a51a5f0242574c1": "Aufwecken",
@@ -860,6 +905,7 @@
   "255cee0e782b345c": "Neuer Thread in…",
   "a98430e73239726f": "Projekt hinzufügen",
   "534ca1f3a56c84db": "Einstellungen öffnen",
+  "0e3278a840d97202": "Thread-Zeilen",
   "03bc8a7318d5c286": "Umgebungen verwalten",
   "c1d65ff684515b18": "Geplante Aufgaben",
   "6c6f3fe0e66aed59": "Nutzung",
@@ -2127,7 +2173,6 @@
   "82d9625338708d43": "Einstellungen öffnen",
   "01b45ad6a6f25940": "Ungültiger QR-Code",
   "67fd501fd7aa6a46": "Der gescannte QR-Code wurde nicht erkannt.",
-  "9f6b439458af058c": "Wird verbunden",
   "43f4881f5172b3f8": "Zum Scannen tippen",
   "fe7ed9a799b19956": [
     "Scanne den Code von ",
@@ -2273,8 +2318,6 @@
     ["product"],
     ". Tunnel-Details werden automatisch aktualisiert."
   ],
-  "4511b9ef8154582f": "Bezeichnung",
-  "85ef3a0deeaf2ece": "Mein MacBook",
   "cecfa113874fcc15": "Verfügbar · Relay online",
   "f2435b5aff67d882": "Relay ist offline.",
   "8c90379238e33099": "Verfügbar · Relay-Status wird geprüft...",
@@ -2816,12 +2859,26 @@
   "11cb5459b77fda28": "code size",
   "561e086ad1cd4960": "zeilenumbruch",
   "77072a4b6cb262b4": "terminal size",
-  "0e3278a840d97202": "Thread-Zeilen",
   "66e03177c1329f70": "Thread-Liste",
+  "3e329da54aafd2e2": "anpassen",
+  "0e1cd5ee92d5ed0c": "Layout",
   "408d9b5a26f442ea": "row layout",
+  "35434155d8f79898": "seitenleiste",
+  "632bb9aa6f51568a": "Karte",
+  "67a361bd7daa857e": "Branch",
+  "b2be01ab9cd39f49": "worktree",
+  "b3fbb70881591bcc": "Projektname",
+  "e4a4479ddf39a081": "umgebung",
+  "49e19ccac406b144": "Rechner",
+  "9bc8966d1eed635d": "Pull Request",
+  "58482cb7c4347e82": "Issues",
+  "951f03c1893551ea": "Anbieter",
+  "b11b50911cfd025d": "Agenten",
+  "517bce632fda3004": "Subagenten",
+  "362e364a5e90281f": "spacer",
+  "543dbea675886ae9": "ausblenden",
   "4b115c9985529af1": "Zeilenhöhe",
   "a767e7723bf50c59": "density",
-  "362e364a5e90281f": "spacer",
   "b8bb7c3bbe8631d1": "Tableiste",
   "ee30bebc98b8ed97": "tab bar",
   "caca33642c7a381d": "tab-reihenfolge",
@@ -2867,7 +2924,6 @@
   "0be5e0749250664d": "agenten-credits",
   "2afe441fe47f1267": "standard-branch",
   "3a572375d74f0cb9": "automatisch pullen",
-  "b2be01ab9cd39f49": "worktree",
   "5db0520e5047df6e": "branch-benennung",
   "99bb2928628f0d6e": "branch-präfix",
   "e1bf0806ee9ffbe2": "submodule",
@@ -3019,16 +3075,17 @@
   "0406a08168fb1f93": "Mitte",
   "a115c2a37255cde3": "Unten",
   "8675caa4e8cd50ba": "Ausgeblendet",
-  "982f001ae8ae0e6c": "Dynamische Workflows zur mobilen App hinzufügen",
+  "21a55baa48b25330": "Workstation",
   "13bd2f6aaa42b18b": "Studio-Mac",
-  "a8c4fb20a2f35c12": "Den unzuverlässigen Deploy-Check reparieren",
-  "0a1c9427cbd01f9d": "Kurze Frage zur Seitenleiste",
+  "a5a2854d7f3271de": "Zufällig",
   "14860e8cd952d1ca": "Move left",
   "fd3cae74f96bbb15": "Move right",
   "5494c0c76b288c83": ["Move to ", ["line"]],
   "a5c5e9a93731c110": "Remove spacer",
   "6f46d1e4a4a928c3": "Hide",
   "a13bc493a12e15a3": "Vorschau",
+  "5ad5aa4104cfe16f": "Mehrere Umgebungen",
+  "0d53796ea75b937d": "Eine Umgebung",
   "c68cec0232ee1b47": "Layout",
   "3148c58704cd8838": "Tap any item to move it between lines, reorder it, or change its style.",
   "847b42ce4976b73a": "No hidden items",
@@ -3414,6 +3471,7 @@
   "6cd96f5df77bdddd": "unter dem Tempo",
   "0d005f86cce397b6": "Dieser Anbieter meldet derzeit keine Limits.",
   "809a44f7d19a7a67": "Nutzung verwalten",
+  "6742616f8bdf1698": ["Fork von ", ["title"]],
   "df92dd799e6892c1": "Fork konnte nicht bestätigt werden",
   "56ecc44609d48e5f": "Verbinde dich erneut und prüfe die Thread-Liste, bevor du es noch einmal versuchst.",
   "99cecd2c46bc6ed7": "Fork erstellt",
@@ -3746,6 +3804,7 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " offen · ", ["linked"], " verknüpft"],
+  "e24e37b097fc521a": ["In ", ["editor"], " öffnen"],
   "6e1ce29c65b7790b": [
     [
       "count",
@@ -4651,25 +4710,6 @@
   "c3ebf54d06929c29": [["label"], " aus"],
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Nutzung",
-  "7b421fa00833aeca": "Enter a name.",
-  "a3c61f57bc43822f": "Use at most 128 characters.",
-  "8886b948b2c2478e": "Use letters, digits, - and _, starting with a letter or digit.",
-  "2538513ad30fee21": "That name is taken.",
-  "3aa2c307d4857b00": "Names starting with t3-code are T3's own.",
-  "147aacd9489239f2": "Use lowercase letters, digits, - and _, starting with a letter, at most 48 characters.",
-  "bce64ad8447d0490": ["Enter a command, such as ", ["example"], "."],
-  "e1840df8b96603c2": ["Enter a full URL, such as ", ["example"], "."],
-  "11eec9f4247bad5c": "Invalid JSON.",
-  "9613c32f557178ef": ["Enter a JSON object, like ", ["example"], "."],
-  "4d31937626456359": "No permission to change settings",
-  "c1ea97de9fefd04a": "Not synced yet",
-  "c4a5c3169d49a414": ["In sync, revision ", ["revision"]],
-  "d831e961a381187e": ["Updated just now, revision ", ["revision"]],
-  "61e8f384ac5c132a": ["Updated; its own changes were saved to ", ["path"]],
-  "87f5c5e516d0058a": "The sync failed.",
-  "bf2da53a7af44cc5": ["Failed: ", ["message"]],
-  "bb37d4df158e00b2": ["Sync off, revision ", ["revision"]],
-  "6d007b7dd7ae00e9": "Its T3 version does not sync profiles",
   "a4656c0da1840e7b": [
     ["names"],
     " erfordert ",
@@ -6180,26 +6220,6 @@
       }
     ]
   ],
-  "bdfc6bd6475496e1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Used terminals ", ["count"], " time"],
-        "other": ["Used terminals ", ["count"], " times"]
-      }
-    ]
-  ],
-  "3e66e79052498a39": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to use terminals ", ["count"], " time"],
-        "other": ["Tried to use terminals ", ["count"], " times"]
-      }
-    ]
-  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -7028,6 +7048,7 @@
   "064952735a6b1186": "Abstand",
   "671bbeb40c37e051": "Dynamische Workflows zur mobilen App hinzufügen",
   "2e109cbe2e177777": "Kurze Frage zur Seitenleiste",
+  "a8c4fb20a2f35c12": "Den unzuverlässigen Deploy-Check reparieren",
   "d55514f06c3526dd": "Die Einstellungsbereiche umbenennen",
   "5a71c832489d5820": "Den Build-Cache beschleunigen",
   "b069ded57ef01684": "Die Onboarding-Texte prüfen",
@@ -7239,7 +7260,6 @@
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "78b74c9039fcde9a": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
-  "91944040850cf263": "Die Bezeichnung der Umgebung darf nicht leer sein.",
   "b621c5f18bf15dbe": [
     "Aktualisiere T3 Code auf ",
     ["host"],
@@ -7250,7 +7270,6 @@
     " ist nicht mit einer kompatiblen T3-Code-Version zurückgekommen."
   ],
   "967e098b5f1cd486": "Verfügbar",
-  "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Verbinde...",
   "fc6c336587b4276a": "Wartet auf Genehmigung durch den Host",
   "ad23f0f364e5ddc1": ["Verbindung fehlgeschlagen. Verbinde neu... Grund: ", ["error"]],
@@ -7268,7 +7287,6 @@
     " aus, das bereits gespeichert ist. Füge sie stattdessen in den Einstellungen dieser Umgebung als Route hinzu."
   ],
   "dbd54874f8c4c135": "Die Routenreihenfolge muss jede gespeicherte Route genau einmal enthalten.",
-  "29c315e16c5b92cc": "T3 Connect-Umgebungen können hier nicht umbenannt werden.",
   "35ae3cbd471897be": ["Verbindungsprofil ", ["connectionId"], " ist keine Bearer-Verbindung."],
   "da5aa1c1c5cb3638": ["Verbindungsprofil ", ["connectionId"], " ist keine SSH-Verbindung."],
   "05d5d32d5a866e9e": "Tailscale HTTPS",
@@ -8185,7 +8203,6 @@
   "89e943b7b71b1bef": "Diese Verbindung hat keinen Zugriff auf Diagnose und Nutzung.",
   "9f57a1daf0a75a15": "Sitzungsverlauf und Anmeldung",
   "a8c1a1e41c6653b5": "Nutzungsdatenbank und Go-Schlüssel",
-  "a3bf51268bc1a6eb": "Gesprächsverlauf",
   "38d3b175ee996092": "Kontonutzung von Cursor",
   "991b6ef93df44316": "Sitzungsverlauf",
   "ffe2543835965fb9": [["provider"], " wird aktualisiert…"],
@@ -10336,13 +10353,11 @@
   "83f1507db48c66df": "wird jetzt zurückgesetzt",
   "39adbae8d6cc5a6e": ["in ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
-  "c1686e1830394685": "Profiles",
   "816a5b426cba009e": "Archiv",
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Geplante Aufgabe bearbeiten",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "UI-Komponenten",
-  "880365adab3c2988": "Multi-repo project",
   "2fbd421139ce3c29": "Zurück",
   "515074fe681f38bb": "Zur Startseite",
   "ca91bde751481f6e": "Route nicht gefunden",
@@ -10351,9 +10366,7 @@
   "cf063d4a1ffd5c6e": "Durch diesen Kommentar wird die Nachricht zu lang zum Senden. Kürze ihn, um zu speichern und zu schließen.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Vorschau",
-  "11d80d67a8861a8c": "Beta",
   "72204cfcf2944f48": "Mobile Steuerung für deine laufenden Coding-Umgebungen",
-  "ed052a9db03205a9": [["appName"], ", Threads"],
   "fef8fba3d31d6e90": ["Hochladen von ", ["name"], " wiederholen"],
   "c487d01b5d9e8bf4": [["name"], " wird hochgeladen, ", ["percent"], " %"],
   "b7fc3c8b11777d62": [["name"], " öffnen"],
@@ -10454,7 +10467,6 @@
   "7cbaaa60f257a398": "Versuch es erneut. Wenn es weiterhin passiert, kopiere die Details für einen Fehlerbericht.",
   "aa068f21963581f9": ["Der lokale Verbindungskatalog konnte nicht gelöscht werden: ", ["cause"]],
   "8bac05ba4a2e72e0": ["Der lokale Verbindungskatalog konnte nicht migriert werden: ", ["cause"]],
-  "3546144e69e6741c": ["Could not mirror the local connection catalog: ", ["cause"]],
   "fae7a198c6fa085d": ["Die Identität des Mobilgeräts konnte nicht geladen werden: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
@@ -11085,37 +11097,6 @@
   "607d719bf7cd6933": [["environment"], " aktivieren"],
   "a35685d9ad9de747": "Verknüpfte Cloud-Umgebungen werden geladen.",
   "91ca3ba7b2f9d6b6": "Keine weiteren verknüpften Cloud-Umgebungen.",
-  "eafabd7f251f7a5b": [
-    "Neues Gerät bei ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Umgebung"],
-        "other": [["count"], " Umgebungen"]
-      }
-    ],
-    " angemeldet"
-  ],
-  "264a434905bff2fe": [
-    ["device"],
-    " hat sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne es in T3 Code auf jedem Computer unter Einstellungen → Zugriff."
-  ],
-  "6d9f3fb9c7f97392": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Gerät hat"],
-        "other": [["count"], " Geräte haben"]
-      }
-    ],
-    " sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne sie in T3 Code auf jedem Computer unter Einstellungen → Zugriff."
-  ],
   "30da3cd3e5597bc9": "Was du versuchen kannst",
   "561f8e3097bf9636": ["Details für ", ["environment"], " einklappen"],
   "e3bd74271920fc48": ["Details für ", ["environment"], " ausklappen"],
@@ -11208,7 +11189,6 @@
   "db1e3734340dd332": "Berechtigung für Pull-Request-Routing konnte nicht gespeichert werden",
   "f7b7925a1f069786": "Versuch es erneut, bevor du diese Ansicht verlässt.",
   "126e9cbfa92cec84": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
-  "6709f3d2bb833134": "Verbindung wird wiederhergestellt",
   "98ea6718b81be04d": ["Die Berechtigungen für ", ["environment"], " haben sich geändert"],
   "84e3d9146dd3e79f": "Diese Verbindung verwendet noch die alten Berechtigungen, daher sind einige Aktionen möglicherweise nicht mehr verfügbar. Kopple erneut über einen neuen Link mit den benötigten Berechtigungen.",
   "c3aeaa45820bf6e8": "Verstanden",
@@ -11347,8 +11327,6 @@
   "002002033d8524aa": ["„", ["title"], "“ wird entfernt."],
   "1abf6226cbbaa6cb": "Verwerfen",
   "12a912f709be37d3": "Die ausstehende Aufgabe konnte nicht entfernt werden.",
-  "ec7b0cdfbad3781b": "Letzte Suchanfragen",
-  "864ca44018ff0359": "Suchverlauf löschen",
   "6a66deb361123960": "Kommentar wird gepostet",
   "75a44bdd14d5f8f2": "Kommentieren",
   "77a81425efc4d055": "Sichtbarkeit des Kommentars",
@@ -11418,35 +11396,7 @@
   "d80ba0b64baf79e6": "Bereich verschmälern",
   "8451b629b604f32b": [["width"], " Punkte breit"],
   "f5e7433b460e2114": "Projekt nicht hinzugefügt",
-  "84805b77d2787ebf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " repository, from another machine"],
-        "other": [["count"], " repositories, from another machine"]
-      }
-    ]
-  ],
-  "c659248d6472017b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " repository, from ", ["machine"]],
-        "other": [["count"], " repositories, from ", ["machine"]]
-      }
-    ]
-  ],
   "3b89afbe41e33667": "Ordnerpfad",
-  "29257ed5fbde06b0": "One workspace across several repositories",
-  "8a4be092749034d6": "Set up from another machine",
-  "a8b941c91596db09": "Choose another folder.",
-  "a6aef54beb1cd1f9": "Enter Git URLs or owner/repo names to clone.",
-  "c09192d9edfcff4b": "Project creation started, but this client has not received it yet. Check the project list before trying again.",
-  "f0833b89293cdc7f": "Repositories to clone",
-  "cceb8c436b9e06bc": "Git URLs or owner/repo names",
-  "ded6131ad03ddf85": "Pick a folder with repositories, or an empty folder to clone into.",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "a648ff3ea5ccb1f3": "Kopieren fehlgeschlagen",
   "3446540566683f55": "Eine Person erwähnen",
@@ -11971,77 +11921,6 @@
   ],
   "97dc8d17b7903d75": "Aktualisieren",
   "29ae57a173db626e": "Noch keine neuere Version verfügbar.",
-  "caa9d3bb9302b646": "Could not update skills.",
-  "c5421d27704a8c73": "Skill commands run on the selected environment. Dependencies are installed on that machine only.",
-  "4b615738deb70c94": "Update all",
-  "66d99a4d252db0f7": "local",
-  "475120acb61f2058": "Install dependencies",
-  "4a3b255c69128856": ["Remove skill “", ["name"], "”?"],
-  "69d3cb40b1b37531": "Profiles using this skill will show a warning until you remove its reference or add it again.",
-  "315aee46c0290fe2": "Skill source",
-  "751a6689fd197016": "owner/repo or source URL",
-  "87f65281c565dd29": "Optional skill name",
-  "4744b48a6306456f": "Skill name (optional)",
-  "d5f8ae0410c40d70": "Add skill",
-  "329585d4b6c4c149": "Provider management permission is required to manage skills.",
-  "bc6d310014292b10": "No skills",
-  "686656302993d3fa": "Dependencies need installing on this machine.",
-  "8ec0442c1c7acd4b": "Add skill",
-  "0c76534a331afff5": "Refresh profiles",
-  "98b470cfdcca45d1": "Could not save profiles settings.",
-  "ac993d4c638ebacf": "Folder & sync",
-  "b8f26e32c0922c73": "Changes apply at the next session start, not to a running session.",
-  "e72ca83ece659d3a": "Profiles folder",
-  "aa04308ac5e49f70": ["Revision: ", ["revision"]],
-  "4c8b2944e3210e88": "Revision: Unknown",
-  "79efad332ea4971b": "Default profile for new threads",
-  "a5aed25e08158177": "Folder default",
-  "cc580deec4e2bcd4": "No profile",
-  "09f322c4cf23d415": "Default profile: Folder default",
-  "87052f3eaabae700": ["Default profile: ", ["profile"]],
-  "66825fdbb9aa0818": "Default profile: No profile",
-  "f17fb850dc474e96": "Sync with other machines",
-  "f58771578ce84134": "The latest change wins. Turn off to keep this machine's profiles to itself.",
-  "a9b9a31ba2c599b2": "Allow MCP commands",
-  "fd5a9e17c7571749": "Let profiles start command servers on this machine. Off by default, because profiles sync from your other machines.",
-  "ea9332c4741b2afe": "Sync now",
-  "a61a27ea29e02365": "Profiles changed elsewhere. This section was reloaded. Make your change again.",
-  "45c810d223f2ba70": "Profiles saved.",
-  "c643256928689e4f": "Could not save profiles.",
-  "9da6536d88c81f79": "Add profile",
-  "03dcc3c47261939f": "Rename profile",
-  "b8be8a615cef9a5a": "Threads that already use this profile keep its old name.",
-  "ead4cadf58c77616": "Add",
-  "121d9a6fd5e8158b": "Rename",
-  "130e8665baa4b20d": "Prompts keep their order; newly enabled prompts are appended.",
-  "16c69452716a4d2d": "Create profiles",
-  "5248133373e76433": ["Invalid ", ["file"], " is never overwritten. Fix it on web or desktop."],
-  "cbee88781834648a": [["name"], " · Default"],
-  "b1557313d6c35586": "Clear default",
-  "3b2670b84ddceeee": "Set default",
-  "6e907e8af240fddd": "Rename",
-  "e49ac1aadf835c54": ["Delete profile “", ["name"], "”?"],
-  "d80eaf30d6283b71": "Save profiles to apply this change.",
-  "542ee93c34590ecc": "Not on this machine",
-  "442e6a388258fdb2": "Not defined",
-  "a92bd9121e15cbca": "For every provider except Muse, Pi and OpenCode",
-  "4b896660005f31f6": [["profile"], " ", ["provider"], " provider settings"],
-  "1327f20ad8a52cb1": "Provider default",
-  "df2aa014c1bd1d45": [["provider"], ": Provider default"],
-  "41b08bdc5c2e98b1": "Unsaved changes · Profiles changed elsewhere",
-  "b2b0196ed100a298": "Unsaved changes",
-  "ceb3044023024a22": "Save profiles",
-  "8da2cb2319c96a81": "Discard",
-  "9de56438b790ea40": "Provider settings",
-  "05a9abf7621a062a": "Edit on web or desktop",
-  "cff6118bfb82a8c5": "Prompts",
-  "2ab3ec6a80ccf5a5": "Loading profiles…",
-  "bebfec6ba40fc4fe": "Profiles folder",
-  "d4b3fe97dd0501a8": "Anweisungen",
-  "4ebad3a0708124a9": "Skills",
-  "d11beda88dc3fc1a": "MCP servers",
-  "9abbd607316e903a": "Provider default only",
-  "28de21c5967a60ff": "No prompts",
   "4e75e24839ff0af8": [["name"], " aus dem Projekt entfernen"],
   "37e80263a4e725ab": "Entfernen",
   "fb3e47fd490abb12": "Thread-Suche leeren",
@@ -12128,32 +12007,6 @@
   "dfabc4c20ab78d41": "Keine Lizenzen entsprechen dieser Suche.",
   "3cb585534932b731": "Dieser Lizenzhinweis ist nicht verfügbar.",
   "df2361ee48971150": "Projektquelle",
-  "4ed3e5f0f11da18a": "Allow notifications in Android Settings, then try again.",
-  "a3e76518b0876eae": "Allow background connection?",
-  "580f48007fc6c55f": [
-    "For timely notifications with the screen off, allow ",
-    ["product"],
-    " to run without battery optimization. Your server and tailnet must remain reachable."
-  ],
-  "6f3a0ce3f25eb75c": "Battery settings",
-  "733b1f24386eec96": "Couldn't update notifications",
-  "2db632124d3dac19": "Paired servers",
-  "28580ba3ef9a3075": "Background phone notifications",
-  "8c570b4162ffb421": [
-    "Stay connected to your own servers for approvals, questions and finished turns. Shows a persistent ",
-    ["product"],
-    " connected notification."
-  ],
-  "9283ffe7de3f30c1": [
-    "Install a newer ",
-    ["product"],
-    " Android app to enable background notifications."
-  ],
-  "16134ea0970a324b": "Battery optimization",
-  "c679bf84a296829a": "Profiles environment",
-  "22a55107a7ecfc19": "Select a connected environment",
-  "ee48595fee5480ea": "This environment is not connected. Choose another environment above.",
-  "7bda22b8b93020b2": "Profiles belong to an environment, not a project.",
   "29a061fbe49d10e2": "Projekt konnte nicht aktualisiert werden",
   "968bcc4426330d6d": "Diese Verbindung kann es nicht mehr ändern.",
   "0a024541e6199e37": ["„", ["project"], "“ konnte nicht aktualisiert werden"],
@@ -12210,7 +12063,6 @@
     " auf der Anmeldeseite ein."
   ],
   "b10ae6065e6c2f3f": "Auf dieser Plattform nicht verfügbar",
-  "461d2709ee66419a": ["Über ", ["appName"]],
   "2c4a1f91841daf05": "Ein Thread, gleiche Unterhaltung",
   "f6073c3a3b8a7b7a": "Ein Thread, neue Sitzung",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
@@ -12259,20 +12111,8 @@
       "v": "v"
     }
   ],
-  "9985de993f124efb": "Neuer isolierter Checkout",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
-  "4bab3df07da748e1": "Isolierte Checkouts",
-  "3c906bbb03c18553": "Ein Worktree ist ein Git-Worktree. Ein Workspace ist ein eigenständiger Klon mit den Workler-Kopier-/Link-Regeln des Repositorys. Schalte eines aus, um es in der Checkout-Auswahl auszublenden.",
-  "527d79b887f4277d": "Worktrees und Workspaces",
-  "f3922bf92fe0d9e1": "Beide erscheinen in der Checkout-Auswahl.",
-  "a39ee92594f74ed6": "Nur Worktrees",
-  "d736cf8693bb3ece": "Nur Workspaces",
-  "6399a110150ab79e": "Standard für isolierte Checkouts",
-  "3d1b8da9e47cab06": "Workspace (Workler)",
-  "7ec847a8a734b7f6": "Ein unabhängiger Klon mit den Kopier-/Link-Regeln des Repositorys.",
-  "30fbc92aaa226ad7": "Worktree (Git)",
-  "d490e2cf922910ac": "Ein Git-Worktree des Projekts.",
   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
   "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
   "3c65f5fcf5915911": "Gemischt",
@@ -12285,10 +12125,7 @@
     " verwaltet und können hier nicht geändert werden."
   ],
   "ce2136b36f87b655": "Verbinde diese Umgebung, um ihre Einstellungen zu ändern.",
-  "21a55baa48b25330": "Workstation",
-  "a5a2854d7f3271de": "Zufällig",
-  "5ad5aa4104cfe16f": "Mehrere Umgebungen",
-  "0d53796ea75b937d": "Eine Umgebung",
+  "982f001ae8ae0e6c": "Dynamische Workflows zur mobilen App hinzufügen",
   "1b3952af39e1aec8": "Anordnung",
   "68e78f511158f38e": "Halte ein Element gedrückt, um es in eine andere Zeile oder zu „Ausgeblendet“ zu ziehen. Tippe auf den Titel, Branch oder Umgebung, um die Darstellung zu ändern. Der Status eines Threads, etwa „Arbeitet“ oder „Fertig“, erscheint anstelle der Zeit. Ist die Zeit ausgeblendet, bleibt der Status am Ende der oberen Zeile.",
   "6229a06c98d4204f": "Gleiche Höhe",
@@ -12370,10 +12207,6 @@
   ],
   "fd5639b545281ae6": "Es konnte nicht nach Updates gesucht werden.",
   "caa740edef55246a": "Zeitüberschreitung bei der Suche nach Updates. Versuch es erneut.",
-  "077f88d24d6ef78f": "phone",
-  "06041a14527be8de": "background",
-  "16096dcce22fd8b9": "paired servers",
-  "375127bff3e10486": "battery",
   "843add799b088347": "schriftgröße",
   "96cc94129a2d07b1": "code",
   "6478d64cbee44450": "diffs",
@@ -12384,20 +12217,6 @@
   "fd51ab16d2e59566": "befehle bearbeitungen suchen",
   "e80fbd234b8cb902": "arbeitsprotokoll",
   "3f9292c8eec80d91": "nur endgültige antworten",
-  "3e329da54aafd2e2": "anpassen",
-  "0e1cd5ee92d5ed0c": "Layout",
-  "35434155d8f79898": "seitenleiste",
-  "632bb9aa6f51568a": "Karte",
-  "67a361bd7daa857e": "Branch",
-  "b3fbb70881591bcc": "Projektname",
-  "e4a4479ddf39a081": "umgebung",
-  "49e19ccac406b144": "Rechner",
-  "9bc8966d1eed635d": "Pull Request",
-  "58482cb7c4347e82": "Issues",
-  "951f03c1893551ea": "Anbieter",
-  "b11b50911cfd025d": "Agenten",
-  "517bce632fda3004": "Subagenten",
-  "543dbea675886ae9": "ausblenden",
   "6bf89f76f3c14957": "tabs",
   "7dfe676a6cb0b4da": "neu anordnen",
   "de082c52595ec918": "tabs ausblenden",
@@ -12418,13 +12237,6 @@
   "c574c9ec59fa6145": "nutzungslimits",
   "0fd8b9a4441ca901": "automatisch fortsetzen",
   "4fa5f8de74277060": "thread-verhalten",
-  "748753fc517c3410": "profiles folder",
-  "7a874ef20d49694a": "sync now",
-  "095a39744fabb805": "default profile",
-  "1480e48fa57875b3": "provider settings",
-  "ad1b56ad74fa5d9e": "prompt text",
-  "6f6018edd7df132a": "skills",
-  "6ade92551cac3c53": "install dependencies",
   "71f9ecae9e2b676f": "co-autoren",
   "b97458947ebf9019": "in host-ordner klonen",
   "a9030c9eba6d00fd": "rechner verknüpfen",
@@ -12471,10 +12283,6 @@
   "6a76da9d92da023f": ["Zeile ", ["number"], ": ", ["line"]],
   "90de47fa94f44b62": "Tippe auf die erste und letzte Zeile, um einen Bereich auszuwählen.",
   "59d1d5892fa0fffc": "Wähle weniger Zeilen aus, um das Kontextlimit einzuhalten.",
-  "3530f8f9c35d9746": "Take over",
-  "17053c49fb2afaa3": "Give to agent",
-  "1c0f74f241b6fdec": "Typing also takes over",
-  "a4f4dd0c39b2e4be": "The agent can type here until you take over",
   "35deec95da214069": "Terminal wird geöffnet…",
   "31a015355ca74dc7": "Thread nicht verfügbar",
   "06f2a471c549be90": "Diese Terminal-Route braucht einen aktiven Thread und Arbeitsbereich.",
@@ -12686,7 +12494,6 @@
     }
   ],
   "bfa67bf6b0dd1bdf": "Branch wird gewechselt...",
-  "960523a9dcf0cff1": "Checkout",
   "2bc2042ad0d9099f": "Angehängter Thread nicht verfügbar",
   "e0739762afd0b0ff": [
     "„",
@@ -12706,8 +12513,6 @@
   "b36dbdd5a03a16ad": "Warte, bis der Import der geteilten Inhalte abgeschlossen ist.",
   "e6c73e602ae27cbf": "Öffnet die Projektauswahl",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
-  "3dbb64211aa57ddc": "Legt fest, wo der Thread läuft",
-  "6650848e98b37b95": "Wechselt zu einem neuen Workspace",
   "38b8880647a409b9": "Wechselt zu einem neuen Worktree",
   "7c5f3c52380bc996": "Wechselt zum aktuellen Checkout",
   "53d01f19a9e8e793": "Wählt die Repositorys aus, die der neue Worktree enthält",
@@ -12803,13 +12608,6 @@
   },
   "a5ab121035166e53": "Fülle die ausstehenden Antworten aus",
   "545e67cafc32dc6b": "Diese Verbindung kann keine Antworten absenden.",
-  "494365f7e374c46c": "Profile",
-  "cbe8373a7118bfbf": "Edit profiles…",
-  "a6ee864b752cb0e4": "Profiles not supported here",
-  "fd38bab1104e0bc4": "Profile selected",
-  "45cf3a0b62f0769d": "Applies at the next session start. Stop and restart the thread to apply immediately.",
-  "aa707196bb9f90ec": "Profile for the next session start",
-  "5c00f60a8a09ff1d": "This provider does not use profiles; open profile settings",
   "24072b0c95f5549b": [
     {
       "i": 1,
@@ -12926,7 +12724,6 @@
   "c37f986818531665": "Ausstehende Nachricht bearbeiten",
   "de5331276861cb54": "Nachricht kopieren",
   "afe99176d9110617": "Ab dieser Antwort forken",
-  "6742616f8bdf1698": ["Fork von ", ["title"]],
   "5280dada1f877583": "Antwort teilen",
   "da64789fe051c23a": "Datei",
   "bd1803359fc85c16": "Der Anhang konnte nicht geöffnet werden.",
@@ -12970,7 +12767,6 @@
   "a87c05459518cd4a": "Auf diesem Gerät wartet noch eine Nachricht auf den Versand. Sende oder verwirf sie zuerst.",
   "7fa8a4d836b4d075": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
   "195408eb265c7db4": "Dateien schließen",
-  "e24e37b097fc521a": ["In ", ["editor"], " öffnen"],
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Audio pausieren",
@@ -12979,6 +12775,7 @@
   "470e06009bb38fb8": "Nicht verfügbar · tippe auf Abspielen, um es erneut zu versuchen",
   "b3aaece85b792759": "Markdown-Bild",
   "280c97ea2a4db41e": "Bild wird geladen…",
+  "ed052a9db03205a9": [["appName"], ", Threads"],
   "5576fbfe6ee82d77": "Threads werden geladen…",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
   "de4527462589ccca": ["Keine Threads in ", ["project"]],
@@ -13140,7 +12937,6 @@
       }
     ]
   ],
-  "9cdc47e548dd330a": "Neuer Workspace",
   "3156e97be5954f86": "Aktueller Worktree",
   "f7f2709e6c390635": "Rechner konnte nicht gewechselt werden",
   "432b9348e3be0d06": "Der Server konnte die Triage nicht vorbereiten.",
@@ -13150,9 +12946,6 @@
   "fcbb0fb807f28ffe": "Anbieterkonto anzeigen",
   "ee1504893044fff8": "Thread maximieren",
   "97ef817cf428fd96": "Thread schließen",
-  "a7c7e020c4e22e3b": "Wird eingerichtet",
-  "a64bf8a49e0b84ca": "Arbeitet",
-  "9842880493c5d4b3": "Wartet",
   "d6b473a058bd2034": [
     [
       "count",
@@ -13191,16 +12984,6 @@
   "09c38219cc596953": "Klappt die erledigten Threads aus.",
   "e7de49df44a55333": "Verwerfen",
   "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
-  "9d9449dceadb1b2c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " weiteren anzeigen"],
-        "other": [["count"], " weitere anzeigen"]
-      }
-    ]
-  ],
   "2901319785f41e37": [["title"], " verwerfen"],
   "6ca37631ec036fbf": "Öffnet den Entwurf im Eingabefeld für neue Aufgaben. Nach links wischen zum Verwerfen.",
   "2e185af8a72e4ed3": "Wird gesendet, sobald die Umgebung wieder verbunden ist. Öffnet die Aufgabe zum Bearbeiten. Nach links wischen zum Löschen.",
@@ -13690,10 +13473,8 @@
     " beim Hinzufügen oder Veröffentlichen eines Projekts anbieten"
   ],
   "7b43c9e41d7bb5eb": "Name des neuen Branches",
-  "9ec70504a0c9a28d": "Neuer Worktree oder Workspace",
   "795d309da3ee9571": "Basis-Branch des Worktrees",
   "f85f86d550f7586e": "Branch-Name des Worktrees",
-  "953a39483d2b1317": "Workspace erstellen",
   "cc6d02876c26af67": "Commit abbrechen",
   "7842a9e016fbdf50": "Du bist auf dem Standard-Branch. Du kannst beim Committen einen neuen Branch erstellen.",
   "2e463c1f880b8d56": "Commit-Nachricht",
@@ -13782,5 +13563,589 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "206e7ded56e57bd0": "In Fotos gesichert",
+  "3ddbe29369a0f958": "Video ist zu groß, um es als Datei zu teilen",
+  "83eb023509d8d7e6": "Videos über 50 MB können nicht direkt geteilt werden. Sichere es stattdessen in Fotos oder teile einen temporären Link (Empfänger müssen diesen Server erreichen können).",
+  "9c628cb3fde9da73": "Videos über 50 MB können nicht direkt geteilt werden. Speichere es stattdessen auf deinem Gerät oder teile einen temporären Link (Empfänger müssen diesen Server erreichen können).",
+  "c8e72948aaef7156": "Gesichert",
+  "d7607321ec3bd1a8": "Sichern",
+  "5963543c7c6a2c47": "Haptik",
+  "b5db608b982cf547": "Haptik beim Streaming",
+  "83b0225b2d79b155": "Vibrieren, während Antworten gestreamt werden.",
+  "d10ff70f121a7296": "Haptik",
+  "b81bb062c27f461b": "Haptik beim Streaming",
+  "a1c25237e923958d": "Vibration",
+  "0a118e17be80ac33": "vibrieren",
+  "f86e7e678621647e": "Rechner konnte nicht hinzugefügt werden",
+  "8b883c038d6b98a6": "Rechner konnte nicht abgelehnt werden",
+  "c8b8bfa02ce2575d": "Rechner, die beitreten möchten",
+  "9a4c4e1a10272353": [
+    "Gemeldet: ",
+    ["platform"],
+    " ",
+    ["arch"],
+    ", ",
+    ["product"],
+    " ",
+    ["version"]
+  ],
+  "e126665a344fb619": ["Gesehen aus ", ["observed"]],
+  "ae12614ead202764": ["Angefragt ", ["time"]],
+  "7edc09b5a4d33940": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
+  "e302302d2510a1fc": "Warten auf die Verbindung des Rechners",
+  "b62ac288a6997417": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
+  "f574e91662aef3a8": "Ablehnen",
+  "01a419e11bbdf6df": "Rechner hinzufügen",
+  "60b223a4ed49fb07": "Der Schlüssel dieses Rechners hat sich geändert. Aktualisiere und vergleiche den Code erneut.",
+  "93cd1976850fed52": ["Relay hat die Rechneranfrage abgelehnt (", ["reason"], ")."],
+  "2bd26446508bc312": "Diese Rechneranfrage existiert nicht mehr.",
+  "c68e969fff89a16e": "Diese Rechneranfrage wurde bereits bearbeitet.",
+  "6fc38d4f0413a5d5": "Für diese Adresse warten zu viele Rechner.",
+  "ee5ae0984a30bebf": "Zeitüberschreitung beim Laden der Rechneranfragen.",
+  "d9496b9763a7f3b3": "Zeitüberschreitung beim Hinzufügen des Rechners.",
+  "54466884913fc9fd": "Zeitüberschreitung beim Ablehnen des Rechners.",
+  "3fee85a44fb6e14e": "Rechneranfragen konnten nicht geladen werden.",
+  "56aab9a5adf8bd92": "Rechneranfragen konnten nicht geladen werden:",
+  "64d07c90396d11ae": "Der Rechner konnte nicht hinzugefügt werden.",
+  "d94081fe7365f85b": "Der Rechner konnte nicht hinzugefügt werden:",
+  "a91876ba6f77c9da": "Der Rechner konnte nicht abgelehnt werden.",
+  "9d4f6d521e23b390": "Der Rechner konnte nicht abgelehnt werden:",
+  "92ec6fee3f2afee1": "Melde dich bei T3 Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
+  "53d86c6c1d6bd54c": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
+  "ed5a32eddd489a9d": "Warten auf die Verbindung des Rechners",
+  "60886391b6fa0380": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
+  "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
+  "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
+  "d8869422c5aa73ba": "schlichte Seitenleiste",
+  "389e6062b31e2e28": "nach Projekt gruppieren",
+  "d9de4536f5f3e2f0": "Projektordner",
+  "84efc629c189806a": [["project"], ", braucht dich"],
+  "0b27c2ea7684e0ce": [["project"], ", fehlgeschlagen"],
+  "14f5d6a341385b4b": [["project"], ", fertig"],
+  "330909a8f9f827e3": [["project"], ", arbeitet"],
+  "ef49c6f22f633457": "Angeheftet",
+  "aeb972e11dbabcdc": "Andere Umgebungen",
+  "58781dc210c29b9b": "Anheften",
+  "7e5ae6b7615b70f6": "Angeheftete Umgebungen stehen in der Umgebungsauswahl oben.",
+  "5ad6230195833b32": [["environment"], " loslösen"],
+  "d386d27d93fd803a": [["environment"], " anheften"],
+  "3f48a92617b7e6ce": "Angeheftet",
+  "f505b62311ba6476": "Andere Umgebungen",
+  "3b4b7b3a42fdd919": [["title"], " loslösen"],
+  "d026e4c5624bd14c": [["title"], " anheften"],
+  "efe351f7ec99eea8": "Diese Antwort konnte nicht vorgelesen werden.",
+  "15dd6ee655517763": "Wiedergabe konnte nicht fortgesetzt werden.",
+  "a64fc1719e73c34e": "Ab hier vorlesen",
+  "96596a9c1cf43dcc": "Vorlesen fehlgeschlagen",
+  "728880184d08afe6": [["speed"], "×"],
+  "e8390228d598643b": "Vorlesen",
+  "968670dbddfefcad": "Sprache wird vorbereitet",
+  "945aec5c9eb93728": "Vorlesen pausieren",
+  "a5f0bcfda41e0b8c": "Vorlesen fortsetzen",
+  "ee5965c6551e270b": "Zur aktuellen Stelle",
+  "da71f3e542e592d1": "Vorlesen wird vorbereitet",
+  "93efe2d31392f93f": "Pausiert",
+  "1651b2b4470b3502": "Wird vorgelesen",
+  "49c5e715b09877f2": ["Wiedergabegeschwindigkeit: ", ["speed"], "×"],
+  "60170ec8d73e9796": "Wiedergabegeschwindigkeit",
+  "88e63f144acff25e": "Vorlesen beenden",
+  "912fdb97fe4427d7": "Sprachausgabe abbrechen",
+  "09b131a81b2a523b": "Die Anmeldung bei OpenRouter konnte nicht gestartet werden. Versuche es erneut.",
+  "02157f2744ed96c4": "OpenRouter hat diese Anmeldung nicht akzeptiert. Melde dich erneut an.",
+  "293d38ac52586556": "OpenRouter ist nicht erreichbar. Versuche es erneut.",
+  "e395a22746810e5d": "Diese OpenRouter-Anmeldung ist abgelaufen. Melde dich erneut an.",
+  "f4abbd30baa9742f": "OpenRouter hat diesen Code nicht akzeptiert. Melde dich erneut an.",
+  "3b93e2367d454a12": "Code von OpenRouter",
+  "f7fb3d2fbe739eec": "Abschließen",
+  "efe494823426a7f9": "Erneut anmelden",
+  "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
+  "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
+  "394673f8222519ae": "oder füge einen API-Schlüssel ein",
+  "e26f668651d90a25": "Sprachmodelle konnten nicht geladen werden. Prüfen Sie die Verbindung zur Umgebung und die Einrichtung des Sprachservers.",
+  "d36051f565e7adbe": "Das Modell konnte nicht heruntergeladen werden. Prüfen Sie die Verbindung und den Speicherplatz der Umgebung.",
+  "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuchen Sie es erneut.",
+  "60558c23fb38674e": [
+    ["environment"],
+    " hat keinen ",
+    ["company"],
+    "-API-Schlüssel. Fügen Sie unter „Sprach-API-Schlüssel“ einen hinzu."
+  ],
+  "8bdac2b9db9ce1c8": [
+    ["environment"],
+    " hat keinen ",
+    ["company"],
+    "-API-Schlüssel. Bitten Sie dort eine Administratorin oder einen Administrator, einen hinzuzufügen."
+  ],
+  "06b1ecea7b15828d": ["Antworten mit ", ["name"], " vorlesen?"],
+  "df21c22cb39ef294": [
+    "Antworten, die Sie abspielen, werden über ",
+    ["environment"],
+    " an ",
+    ["company"],
+    " gesendet, abgerechnet über dessen API-Schlüssel. Der Schlüssel wird mit dem Diktat geteilt."
+  ],
+  "2c4482a559531ded": "Der API-Schlüssel konnte nicht entfernt werden.",
+  "086ef2384b10a2f5": "Gehostete Anbieter erhalten den Antworttext über Ihre ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn Sie den Thread verlassen.",
+  "261386581f512a13": "Sprachanbieter",
+  "38a217dd7e45602f": "Nicht verfügbare Umgebung",
+  "dae732e30148d98c": "Aus",
+  "16686b85fec51704": "Systemstimmen",
+  "1b2183fa95a0b204": [["provider"], " über ", ["environment"]],
+  "53e6bb4bce806746": "nicht verfügbare Umgebung",
+  "b4ce3aedbbaf7da7": "Modell",
+  "0bd010593ad7eac7": "Modell auswählen",
+  "19e2a9ff13a49122": "Stimme",
+  "3a00471c7a24c9ca": "Standard",
+  "b971c34c2a6001c1": "Geschwindigkeit",
+  "ba2f91d150210d07": "Wiedergabe im Hintergrund",
+  "06159fe223ae0433": "Codeblöcke überspringen",
+  "95be9183d2878d55": "Vorschau beenden",
+  "92d17671e6a4dff8": "Vorschau abspielen",
+  "184c28e16922152d": "Das ist T3 Code. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
+  "635dac88b4f0e978": ["Download von ", ["name"], " abbrechen"],
+  "f3df412f1662e110": [["percent"], " % heruntergeladen"],
+  "693ea2b78c273b2a": "Installiert",
+  "71c234bec79ffadf": "Wort-Timing",
+  "3c7e71927fd34fac": "Folgt jedem gesprochenen Wort genau und beginnt das Vorlesen direkt bei dem Wort, das du auswählst. Ohne Wort-Timing wird die Hervorhebung geschätzt. Das Modell ist nur für die nicht-kommerzielle Nutzung bestimmt.",
+  "6824eba4ad58e35a": "Download des Wort-Timings abbrechen",
+  "6914a3bab90407f8": "Wort-Timing-Modell löschen",
+  "b505803356e13d70": "Wort-Timing-Modell herunterladen",
+  "c35628263e6e2ba7": "Sprach-API-Schlüssel",
+  "c44bc64b55144f60": "Leer lassen, um den bereits für das Diktat gespeicherten Schlüssel weiter zu verwenden.",
+  "1aa522c85e766100": "API-Schlüssel zum Vorlesen",
+  "c15ce71d3ff93003": "Der API-Schlüssel konnte nicht gespeichert werden.",
+  "0f1e41a02b11074e": "Geteilten API-Schlüssel entfernen",
+  "822380c2ff0a8309": [["company"], "-Schlüssel entfernen?"],
+  "2f23198e53411826": [
+    "Alle, die ",
+    ["company"],
+    " auf ",
+    ["environment"],
+    " für Diktat oder Vorlesen nutzen, verlieren den Zugriff."
+  ],
+  "3676d2dcea905d5c": "In einer Umgebung",
+  "b41f90384de12038": ["Cloud über ", ["environment"]],
+  "5022f68899d7f68b": "Sprachmodelle suchen",
+  "191adbb054026bc0": "Vorlese-Stimme",
+  "95392c8b9041ca83": "Standardstimme",
+  "97f5396b2104de65": "Stimmen suchen",
+  "419f24b0e03a8fc0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Alle ", ["count"], " Stimmen anzeigen"],
+        "other": ["Alle ", ["count"], " Stimmen anzeigen"]
+      }
+    ]
+  ],
+  "172bd168010e1783": "Kein Sprachmodell passt.",
+  "15cf1e5f6faf65ee": "Keine Stimme passt.",
+  "2a2fa55f8a6965af": "Zielvorgabe",
+  "a49ef781dc54ea85": "Ziel kopieren",
+  "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an",
+  "48be2e3b88eaa9d1": "Auswählen",
+  "eef86042b35e9374": "Threads auswählen",
+  "e881e0167d419c25": [["title"], " (ausgewählt)"],
+  "d94129ffe0e9924e": [["title"], " (nicht ausgewählt)"],
+  "4155b76a259950e4": ["Erledigen (", ["count"], ")"],
+  "6b3182e820b112bf": ["Erledigt aufheben (", ["count"], ")"],
+  "9880288bddc83b5a": ["Archivieren (", ["count"], ")"],
+  "09c559484f1464e3": ["Zurückstellen (", ["count"], ")"],
+  "28fac855eaafbc19": ["Aufwecken (", ["count"], ")"],
+  "cf2eb95127c7b368": ["Anheften (", ["count"], ")"],
+  "b94750dcbef2bb4d": ["Loslösen (", ["count"], ")"],
+  "d5c00487eb087c4c": ["Titel neu erzeugen (", ["count"], ")"],
+  "d16419640330f989": "Titel neu erzeugen",
+  "0dd9c50df357f591": ["Als ungelesen markieren (", ["count"], ")"],
+  "fc5b2a4b55f5fcc0": ["Löschen (", ["count"], ")"],
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausgewählt"],
+        "other": [["count"], " ausgewählt"]
+      }
+    ]
+  ],
+  "80573729671bc914": "Auswahl abbrechen",
+  "f47d10ffa0b3695e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht erledigt werden"],
+        "other": [["count"], " Threads konnten nicht erledigt werden"]
+      }
+    ]
+  ],
+  "039627a71a320b43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Erledigt-Status von ", ["count"], " Thread konnte nicht aufgehoben werden"],
+        "other": ["Erledigt-Status von ", ["count"], " Threads konnte nicht aufgehoben werden"]
+      }
+    ]
+  ],
+  "0d201fedf15c35be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht zurückgestellt werden"],
+        "other": [["count"], " Threads konnten nicht zurückgestellt werden"]
+      }
+    ]
+  ],
+  "767a48d6d8f93ee5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht aufgeweckt werden"],
+        "other": [["count"], " Threads konnten nicht aufgeweckt werden"]
+      }
+    ]
+  ],
+  "589c51f650ba0b4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht angeheftet werden"],
+        "other": [["count"], " Threads konnten nicht angeheftet werden"]
+      }
+    ]
+  ],
+  "0ed2ab439be022b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht losgelöst werden"],
+        "other": [["count"], " Threads konnten nicht losgelöst werden"]
+      }
+    ]
+  ],
+  "a7d31a790bc73175": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Titel konnte nicht neu erzeugt werden"],
+        "other": [["count"], " Titel konnten nicht neu erzeugt werden"]
+      }
+    ]
+  ],
+  "892bb98d33e1ccf2": "Der Thread konnte nicht als ungelesen markiert werden.",
+  "4c0c891c91aca1dd": "Thread konnte nicht als ungelesen markiert werden",
+  "a34a4a636f193311": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht als ungelesen markiert werden"],
+        "other": [["count"], " Threads konnten nicht als ungelesen markiert werden"]
+      }
+    ]
+  ],
+  "34967004640915a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht archiviert werden"],
+        "other": [["count"], " Threads konnten nicht archiviert werden"]
+      }
+    ]
+  ],
+  "67b15904fced4288": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread löschen?"],
+        "other": [["count"], " Threads löschen?"]
+      }
+    ]
+  ],
+  "46d17a7af9b7dd41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Dieser ",
+          ["count"],
+          " Thread wird dauerhaft gelöscht, einschließlich des Terminalverlaufs."
+        ],
+        "other": [
+          "Diese ",
+          ["count"],
+          " Threads werden dauerhaft gelöscht, einschließlich ihres Terminalverlaufs."
+        ]
+      }
+    ]
+  ],
+  "5fb8231d1d42c797": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht gelöscht werden"],
+        "other": [["count"], " Threads konnten nicht gelöscht werden"]
+      }
+    ]
+  ],
+  "2e7823c3a1ea0564": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread erledigt"],
+        "other": [["count"], " Threads erledigt"]
+      }
+    ]
+  ],
+  "665b0fefb5dad10b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread zurückgestellt"],
+        "other": [["count"], " Threads zurückgestellt"]
+      }
+    ]
+  ],
+  "30592e2c1fb19357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread losgelöst"],
+        "other": [["count"], " Threads losgelöst"]
+      }
+    ]
+  ],
+  "aee6ee218f9a6d73": "Hebt die Auswahl dieses Threads auf.",
+  "7e2ae05570ad9a39": "Wählt diesen Thread aus.",
+  "56ef974c72b05473": "Foto aufnehmen",
+  "b3e9819921187846": "Die Kamera konnte nicht geöffnet werden.",
+  "ee904ce2d9eb12e8": "Dieses Bild konnte nicht geladen werden.",
+  "3b4425712658dc07": "Erlaube T3 Code in den Einstellungen, Fotos hinzuzufügen.",
+  "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
+  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
+  "7b421fa00833aeca": "Enter a name.",
+  "a3c61f57bc43822f": "Use at most 128 characters.",
+  "8886b948b2c2478e": "Use letters, digits, - and _, starting with a letter or digit.",
+  "2538513ad30fee21": "That name is taken.",
+  "3aa2c307d4857b00": "Names starting with t3-code are T3's own.",
+  "147aacd9489239f2": "Use lowercase letters, digits, - and _, starting with a letter, at most 48 characters.",
+  "bce64ad8447d0490": ["Enter a command, such as ", ["example"], "."],
+  "e1840df8b96603c2": ["Enter a full URL, such as ", ["example"], "."],
+  "11eec9f4247bad5c": "Invalid JSON.",
+  "9613c32f557178ef": ["Enter a JSON object, like ", ["example"], "."],
+  "4d31937626456359": "No permission to change settings",
+  "c1ea97de9fefd04a": "Not synced yet",
+  "c4a5c3169d49a414": ["In sync, revision ", ["revision"]],
+  "d831e961a381187e": ["Updated just now, revision ", ["revision"]],
+  "61e8f384ac5c132a": ["Updated; its own changes were saved to ", ["path"]],
+  "87f5c5e516d0058a": "The sync failed.",
+  "bf2da53a7af44cc5": ["Failed: ", ["message"]],
+  "bb37d4df158e00b2": ["Sync off, revision ", ["revision"]],
+  "6d007b7dd7ae00e9": "Its T3 version does not sync profiles",
+  "bdfc6bd6475496e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used terminals ", ["count"], " time"],
+        "other": ["Used terminals ", ["count"], " times"]
+      }
+    ]
+  ],
+  "3e66e79052498a39": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use terminals ", ["count"], " time"],
+        "other": ["Tried to use terminals ", ["count"], " times"]
+      }
+    ]
+  ],
+  "c1686e1830394685": "Profiles",
+  "880365adab3c2988": "Multi-repo project",
+  "3546144e69e6741c": ["Could not mirror the local connection catalog: ", ["cause"]],
+  "84805b77d2787ebf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " repository, from another machine"],
+        "other": [["count"], " repositories, from another machine"]
+      }
+    ]
+  ],
+  "c659248d6472017b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " repository, from ", ["machine"]],
+        "other": [["count"], " repositories, from ", ["machine"]]
+      }
+    ]
+  ],
+  "29257ed5fbde06b0": "One workspace across several repositories",
+  "8a4be092749034d6": "Set up from another machine",
+  "a8b941c91596db09": "Choose another folder.",
+  "a6aef54beb1cd1f9": "Enter Git URLs or owner/repo names to clone.",
+  "c09192d9edfcff4b": "Project creation started, but this client has not received it yet. Check the project list before trying again.",
+  "f0833b89293cdc7f": "Repositories to clone",
+  "cceb8c436b9e06bc": "Git URLs or owner/repo names",
+  "ded6131ad03ddf85": "Pick a folder with repositories, or an empty folder to clone into.",
+  "caa9d3bb9302b646": "Could not update skills.",
+  "c5421d27704a8c73": "Skill commands run on the selected environment. Dependencies are installed on that machine only.",
+  "4b615738deb70c94": "Update all",
+  "66d99a4d252db0f7": "local",
+  "475120acb61f2058": "Install dependencies",
+  "4a3b255c69128856": ["Remove skill “", ["name"], "”?"],
+  "69d3cb40b1b37531": "Profiles using this skill will show a warning until you remove its reference or add it again.",
+  "315aee46c0290fe2": "Skill source",
+  "751a6689fd197016": "owner/repo or source URL",
+  "87f65281c565dd29": "Optional skill name",
+  "4744b48a6306456f": "Skill name (optional)",
+  "d5f8ae0410c40d70": "Add skill",
+  "329585d4b6c4c149": "Provider management permission is required to manage skills.",
+  "bc6d310014292b10": "No skills",
+  "686656302993d3fa": "Dependencies need installing on this machine.",
+  "8ec0442c1c7acd4b": "Add skill",
+  "0c76534a331afff5": "Refresh profiles",
+  "98b470cfdcca45d1": "Could not save profiles settings.",
+  "ac993d4c638ebacf": "Folder & sync",
+  "b8f26e32c0922c73": "Changes apply at the next session start, not to a running session.",
+  "e72ca83ece659d3a": "Profiles folder",
+  "aa04308ac5e49f70": ["Revision: ", ["revision"]],
+  "4c8b2944e3210e88": "Revision: Unknown",
+  "79efad332ea4971b": "Default profile for new threads",
+  "a5aed25e08158177": "Folder default",
+  "cc580deec4e2bcd4": "No profile",
+  "09f322c4cf23d415": "Default profile: Folder default",
+  "87052f3eaabae700": ["Default profile: ", ["profile"]],
+  "66825fdbb9aa0818": "Default profile: No profile",
+  "f17fb850dc474e96": "Sync with other machines",
+  "f58771578ce84134": "The latest change wins. Turn off to keep this machine's profiles to itself.",
+  "a9b9a31ba2c599b2": "Allow MCP commands",
+  "fd5a9e17c7571749": "Let profiles start command servers on this machine. Off by default, because profiles sync from your other machines.",
+  "ea9332c4741b2afe": "Sync now",
+  "a61a27ea29e02365": "Profiles changed elsewhere. This section was reloaded. Make your change again.",
+  "45c810d223f2ba70": "Profiles saved.",
+  "c643256928689e4f": "Could not save profiles.",
+  "9da6536d88c81f79": "Add profile",
+  "03dcc3c47261939f": "Rename profile",
+  "b8be8a615cef9a5a": "Threads that already use this profile keep its old name.",
+  "ead4cadf58c77616": "Add",
+  "121d9a6fd5e8158b": "Rename",
+  "130e8665baa4b20d": "Prompts keep their order; newly enabled prompts are appended.",
+  "16c69452716a4d2d": "Create profiles",
+  "5248133373e76433": ["Invalid ", ["file"], " is never overwritten. Fix it on web or desktop."],
+  "cbee88781834648a": [["name"], " · Default"],
+  "b1557313d6c35586": "Clear default",
+  "3b2670b84ddceeee": "Set default",
+  "6e907e8af240fddd": "Rename",
+  "e49ac1aadf835c54": ["Delete profile “", ["name"], "”?"],
+  "d80eaf30d6283b71": "Save profiles to apply this change.",
+  "542ee93c34590ecc": "Not on this machine",
+  "442e6a388258fdb2": "Not defined",
+  "a92bd9121e15cbca": "For every provider except Muse, Pi and OpenCode",
+  "4b896660005f31f6": [["profile"], " ", ["provider"], " provider settings"],
+  "1327f20ad8a52cb1": "Provider default",
+  "df2aa014c1bd1d45": [["provider"], ": Provider default"],
+  "41b08bdc5c2e98b1": "Unsaved changes · Profiles changed elsewhere",
+  "b2b0196ed100a298": "Unsaved changes",
+  "ceb3044023024a22": "Save profiles",
+  "8da2cb2319c96a81": "Discard",
+  "9de56438b790ea40": "Provider settings",
+  "05a9abf7621a062a": "Edit on web or desktop",
+  "cff6118bfb82a8c5": "Prompts",
+  "2ab3ec6a80ccf5a5": "Loading profiles…",
+  "bebfec6ba40fc4fe": "Profiles folder",
+  "d4b3fe97dd0501a8": "Anweisungen",
+  "4ebad3a0708124a9": "Skills",
+  "d11beda88dc3fc1a": "MCP servers",
+  "9abbd607316e903a": "Provider default only",
+  "28de21c5967a60ff": "No prompts",
+  "4ed3e5f0f11da18a": "Allow notifications in Android Settings, then try again.",
+  "a3e76518b0876eae": "Allow background connection?",
+  "580f48007fc6c55f": [
+    "For timely notifications with the screen off, allow ",
+    ["product"],
+    " to run without battery optimization. Your server and tailnet must remain reachable."
+  ],
+  "6f3a0ce3f25eb75c": "Battery settings",
+  "733b1f24386eec96": "Couldn't update notifications",
+  "2db632124d3dac19": "Paired servers",
+  "28580ba3ef9a3075": "Background phone notifications",
+  "8c570b4162ffb421": [
+    "Stay connected to your own servers for approvals, questions and finished turns. Shows a persistent ",
+    ["product"],
+    " connected notification."
+  ],
+  "9283ffe7de3f30c1": [
+    "Install a newer ",
+    ["product"],
+    " Android app to enable background notifications."
+  ],
+  "16134ea0970a324b": "Battery optimization",
+  "c679bf84a296829a": "Profiles environment",
+  "22a55107a7ecfc19": "Select a connected environment",
+  "ee48595fee5480ea": "This environment is not connected. Choose another environment above.",
+  "7bda22b8b93020b2": "Profiles belong to an environment, not a project.",
+  "461d2709ee66419a": ["Über ", ["appName"]],
+  "9985de993f124efb": "Neuer isolierter Checkout",
+  "4bab3df07da748e1": "Isolierte Checkouts",
+  "3c906bbb03c18553": "Ein Worktree ist ein Git-Worktree. Ein Workspace ist ein eigenständiger Klon mit den Workler-Kopier-/Link-Regeln des Repositorys. Schalte eines aus, um es in der Checkout-Auswahl auszublenden.",
+  "527d79b887f4277d": "Worktrees und Workspaces",
+  "f3922bf92fe0d9e1": "Beide erscheinen in der Checkout-Auswahl.",
+  "a39ee92594f74ed6": "Nur Worktrees",
+  "d736cf8693bb3ece": "Nur Workspaces",
+  "6399a110150ab79e": "Standard für isolierte Checkouts",
+  "3d1b8da9e47cab06": "Workspace (Workler)",
+  "7ec847a8a734b7f6": "Ein unabhängiger Klon mit den Kopier-/Link-Regeln des Repositorys.",
+  "30fbc92aaa226ad7": "Worktree (Git)",
+  "d490e2cf922910ac": "Ein Git-Worktree des Projekts.",
+  "077f88d24d6ef78f": "phone",
+  "06041a14527be8de": "background",
+  "16096dcce22fd8b9": "paired servers",
+  "375127bff3e10486": "battery",
+  "748753fc517c3410": "profiles folder",
+  "7a874ef20d49694a": "sync now",
+  "095a39744fabb805": "default profile",
+  "1480e48fa57875b3": "provider settings",
+  "ad1b56ad74fa5d9e": "prompt text",
+  "6f6018edd7df132a": "skills",
+  "6ade92551cac3c53": "install dependencies",
+  "3530f8f9c35d9746": "Take over",
+  "17053c49fb2afaa3": "Give to agent",
+  "1c0f74f241b6fdec": "Typing also takes over",
+  "a4f4dd0c39b2e4be": "The agent can type here until you take over",
+  "960523a9dcf0cff1": "Checkout",
+  "3dbb64211aa57ddc": "Legt fest, wo der Thread läuft",
+  "6650848e98b37b95": "Wechselt zu einem neuen Workspace",
+  "494365f7e374c46c": "Profile",
+  "cbe8373a7118bfbf": "Edit profiles…",
+  "a6ee864b752cb0e4": "Profiles not supported here",
+  "fd38bab1104e0bc4": "Profile selected",
+  "45cf3a0b62f0769d": "Applies at the next session start. Stop and restart the thread to apply immediately.",
+  "aa707196bb9f90ec": "Profile for the next session start",
+  "5c00f60a8a09ff1d": "This provider does not use profiles; open profile settings",
+  "9cdc47e548dd330a": "Neuer Workspace",
+  "9ec70504a0c9a28d": "Neuer Worktree oder Workspace",
+  "953a39483d2b1317": "Workspace erstellen"
 }
