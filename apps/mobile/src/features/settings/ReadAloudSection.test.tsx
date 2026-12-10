@@ -25,6 +25,7 @@ vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => AsyncResult.success({ readAloud: mocks.settings }),
 }));
 // Its provider logo loads Expo's image module, which this test environment does not run.
+vi.mock("expo-constants", () => ({ default: { expoConfig: {} } }));
 vi.mock("./OpenRouterSignIn", () => ({ OpenRouterSignIn: () => null }));
 vi.mock("../../state/preferences", () => ({
   mobilePreferencesAtom: {},
