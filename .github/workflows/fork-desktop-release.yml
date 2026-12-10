@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "T3 Dulli version (0.<minor>.<patch>-dulli.<build>, e.g. 0.1.13-dulli.1)"
+        description: "T3 Dulli version (0.<minor>.<patch>-dulli.<build>, e.g. 0.1.15-dulli.1)"
         required: true
         type: string
 
@@ -26,6 +26,7 @@ jobs:
     outputs:
       version: ${{ steps.release_meta.outputs.version }}
       tag: ${{ steps.release_meta.outputs.tag }}
+      upstream: ${{ steps.release_meta.outputs.upstream }}
       previous_tag: ${{ steps.previous_tag.outputs.previous_tag }}
       ref: ${{ github.sha }}
     steps:
@@ -78,6 +79,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "upstream=v$base" >> "$GITHUB_OUTPUT"
 
       # Release notes compare against the previous Dulli tag. GitHub's own guess
       # can land on upstream tags that this fork also carries.
@@ -871,7 +873,7 @@ jobs:
           generate_release_notes: true
           previous_tag: ${{ needs.preflight.outputs.previous_tag }}
           body: |
-            T3 Dulli community build from `YJJosh/t3dulli`, based on upstream v0.1.13.
+            T3 Dulli community build from `YJJosh/t3dulli`, based on upstream ${{ needs.preflight.outputs.upstream }}.
 
             Install the CLI with `npm install -g @yjosh/t3`, then run `t3`.
 

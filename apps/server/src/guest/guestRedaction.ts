@@ -130,7 +130,7 @@ export function guestTurnItem<I extends OrchestrationV2TurnItem>(item: I): I {
   }
 }
 
-function guestProjection(
+export function guestProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadProjection {
   return {
@@ -197,7 +197,7 @@ function guestEvent(event: OrchestrationV2DomainEvent): OrchestrationV2DomainEve
   }
 }
 
-export function guestSnapshot<S extends { readonly projection: OrchestrationV2ThreadProjection }>(
+function guestSnapshot<S extends { readonly projection: OrchestrationV2ThreadProjection }>(
   snapshot: S,
 ): S {
   return { ...snapshot, projection: guestProjection(snapshot.projection) };
