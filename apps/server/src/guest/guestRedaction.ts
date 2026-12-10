@@ -197,7 +197,7 @@ function guestEvent(event: OrchestrationV2DomainEvent): OrchestrationV2DomainEve
   }
 }
 
-export function guestSnapshot<S extends { readonly projection: OrchestrationV2ThreadProjection }>(
+function guestSnapshot<S extends { readonly projection: OrchestrationV2ThreadProjection }>(
   snapshot: S,
 ): S {
   return { ...snapshot, projection: guestProjection(snapshot.projection) };
