@@ -22,6 +22,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
@@ -250,12 +251,10 @@ export const LoopbackHost = Context.Reference<(host: string) => boolean>(
 );
 
 /** The nodes of this machine's tailnet, by address and MagicDNS name. Tests fix them. */
-export const TailnetPeerHosts = Context.Reference<
-  Effect.Effect<ReadonlySet<string>, never, ChildProcessSpawner.ChildProcessSpawner>
->("t3/peer/PeerLinks/TailnetPeerHosts", {
-  defaultValue: () =>
-    readTailscalePeerHosts.pipe(Effect.orElseSucceed((): ReadonlySet<string> => new Set())),
-});
+export const TailnetPeerHosts = Context.Reference<typeof readTailscalePeerHosts>(
+  "t3/peer/PeerLinks/TailnetPeerHosts",
+  { defaultValue: () => readTailscalePeerHosts },
+);
 
 /** Whether a peer holds a linked agent to its limits and keeps its work within its link. */
 const linkLimitsHold = (peer: { readonly capabilities: ExecutionEnvironmentCapabilities }) =>
@@ -270,16 +269,16 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
-  // One read serves a link's addresses and a burst of calls through it.
-  const tailnetPeerHosts = yield* Effect.cachedWithTTL(
+  // One read serves a link's addresses and a burst of calls through it; a failed one is not kept.
+  const tailnetPeerHosts = (yield* Effect.cachedWithTTL(
     (yield* TailnetPeerHosts).pipe(
       Effect.provideService(
         ChildProcessSpawner.ChildProcessSpawner,
         yield* ChildProcessSpawner.ChildProcessSpawner,
       ),
     ),
-    Duration.seconds(10),
-  );
+    (exit) => (Exit.isSuccess(exit) ? Duration.seconds(10) : Duration.zero),
+  )).pipe(Effect.orElseSucceed((): ReadonlySet<string> => new Set()));
   const enabled = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.linkedEnvironmentsEnabled),
     Effect.orElseSucceed(() => false),
