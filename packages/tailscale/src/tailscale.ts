@@ -383,17 +383,19 @@ const decodeTailscalePeersJson = Schema.decodeEffect(Schema.fromJsonString(Tails
 /**
  * The addresses and MagicDNS names of this machine's tailnet peers, whatever
  * the tailnet's address range or DNS suffix (Headscale picks its own). Names
- * count only while MagicDNS answers for them. Empty while Tailscale is not running.
+ * count only while MagicDNS answers for them here: with `--accept-dns=false`
+ * another resolver could send them off the tailnet. Empty while Tailscale is not running.
  */
 export const parseTailscalePeerHosts = (
   rawStatusJson: string,
+  usesMagicDns: boolean,
 ): Effect.Effect<ReadonlySet<string>, TailscaleStatusParseError> =>
   decodeTailscalePeersJson(rawStatusJson).pipe(
     Effect.mapError((cause) => new TailscaleStatusParseError({ cause })),
     Effect.map((parsed) => {
       const hosts = new Set<string>();
       if (parsed.BackendState !== "Running") return hosts;
-      const magicDns = parsed.CurrentTailnet?.MagicDNSEnabled === true;
+      const magicDns = usesMagicDns && parsed.CurrentTailnet?.MagicDNSEnabled === true;
       for (const peer of Object.values(parsed.Peer ?? {})) {
         for (const address of Array.isArray(peer.TailscaleIPs) ? peer.TailscaleIPs : []) {
           if (typeof address === "string") hosts.add(normalizeHostname(address));
@@ -405,11 +407,8 @@ export const parseTailscalePeerHosts = (
     }),
   );
 
-export const readTailscalePeerHosts = readTailscaleOutput("status", ["status", "--json"]).pipe(
-  Effect.flatMap(parseTailscalePeerHosts),
-);
-
 const TailscalePrefsJson = Schema.Struct({
+  CorpDNS: Schema.optional(Schema.Unknown),
   RunSSH: Schema.optional(Schema.Unknown),
   WantRunning: Schema.optional(Schema.Unknown),
 });
@@ -430,6 +429,22 @@ const parseTailscaleSshEnabled = (
 
 export const readTailscaleSshEnabled = readTailscaleOutput("debug", ["debug", "prefs"]).pipe(
   Effect.flatMap(parseTailscaleSshEnabled),
+);
+
+export const readTailscalePeerHosts = Effect.all(
+  [
+    readTailscaleOutput("status", ["status", "--json"]),
+    readTailscaleOutput("debug", ["debug", "prefs"]).pipe(
+      Effect.flatMap(decodeTailscalePrefsJson),
+      Effect.map((prefs) => prefs.CorpDNS === true),
+      Effect.orElseSucceed(() => false),
+    ),
+  ],
+  { concurrency: "unbounded" },
+).pipe(
+  Effect.flatMap(([rawStatusJson, usesMagicDns]) =>
+    parseTailscalePeerHosts(rawStatusJson, usesMagicDns),
+  ),
 );
 
 export function buildTailscaleHttpsBaseUrl(input: {
