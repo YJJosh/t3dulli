@@ -500,6 +500,18 @@ it.effect(
           })
           .pipe(Effect.flip);
         expect(lanAlternate.message).toContain("plain http");
+        // A shared-range address counts as Tailscale only when this machine's tailnet lists it.
+        const sharedRange = yield* a.links
+          .link({
+            url: "http://100.64.0.9:3773",
+            alternateUrls: ["http://100.64.0.10:3773"],
+            pairingCode: pairing.credential,
+            access: "auto",
+          })
+          .pipe(Effect.flip);
+        expect(sharedRange.message).toBe(
+          "http://100.64.0.10:3773 is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.",
+        );
 
         yield* Ref.set(b.descriptor, laptop);
         const self = yield* a.links

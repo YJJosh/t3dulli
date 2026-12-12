@@ -17,6 +17,7 @@ import {
   manageTailscaleServe,
   parseTailscaleServeRootHolders,
   parseTailscaleServeRoutesTo,
+  parseTailscalePeerHosts,
   parseTailscaleStatus,
   probeTailscaleHttpsEndpoint,
   readTailscaleStatus,
@@ -267,6 +268,25 @@ describe("tailscale", () => {
         tailnetIpv4Addresses: ["100.100.100.100"],
         httpsServeEnabled: null,
       });
+    }),
+  );
+
+  it.effect("lists tailnet peers by address, and by name only while MagicDNS answers", () =>
+    Effect.gen(function* () {
+      const peer = `"Peer":{"k":{"DNSName":"ras1.tail.example.net.","TailscaleIPs":["100.64.0.9","fd7a:115c:a1e0::9"]}}`;
+      assert.deepEqual(
+        [
+          ...(yield* parseTailscalePeerHosts(
+            `{"BackendState":"Running","CurrentTailnet":{"MagicDNSEnabled":true},${peer}}`,
+          )),
+        ],
+        ["100.64.0.9", "fd7a:115c:a1e0::9", "ras1.tail.example.net"],
+      );
+      assert.deepEqual(
+        [...(yield* parseTailscalePeerHosts(`{"BackendState":"Running",${peer}}`))],
+        ["100.64.0.9", "fd7a:115c:a1e0::9"],
+      );
+      assert.equal((yield* parseTailscalePeerHosts(`{"BackendState":"Stopped",${peer}}`)).size, 0);
     }),
   );
 

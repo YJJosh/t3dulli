@@ -220,6 +220,9 @@ export const layerLinkingEnvironment = <E = never>(
     Layer.provide(FetchHttpClient.layer),
     // Peers here are served on 127.0.0.1, so only `localhost` stands for this machine.
     Layer.provide(Layer.succeed(PeerLinks.LoopbackHost, (host) => host === "localhost")),
+    Layer.provide(
+      Layer.succeed(PeerLinks.TailnetPeerHosts, Effect.succeed(new Set(["100.64.0.9"]))),
+    ),
     // Services that act for this environment, such as delegation, name it too.
     Layer.provideMerge(
       Layer.succeed(ServerEnvironment.ServerEnvironment, {

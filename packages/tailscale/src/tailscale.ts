@@ -360,6 +360,55 @@ export const readTailscaleExitNode = readTailscaleOutput("status", ["status", "-
   Effect.flatMap(parseTailscaleExitNode),
 );
 
+const TailscalePeersJson = Schema.Struct({
+  BackendState: Schema.optional(Schema.Unknown),
+  CurrentTailnet: Schema.optional(
+    Schema.NullOr(Schema.Struct({ MagicDNSEnabled: Schema.optional(Schema.Unknown) })),
+  ),
+  Peer: Schema.optional(
+    Schema.NullOr(
+      Schema.Record(
+        Schema.String,
+        Schema.Struct({
+          DNSName: Schema.optional(Schema.Unknown),
+          TailscaleIPs: Schema.optional(Schema.Unknown),
+        }),
+      ),
+    ),
+  ),
+});
+
+const decodeTailscalePeersJson = Schema.decodeEffect(Schema.fromJsonString(TailscalePeersJson));
+
+/**
+ * The addresses and MagicDNS names of this machine's tailnet peers, whatever
+ * the tailnet's address range or DNS suffix (Headscale picks its own). Names
+ * count only while MagicDNS answers for them. Empty while Tailscale is not running.
+ */
+export const parseTailscalePeerHosts = (
+  rawStatusJson: string,
+): Effect.Effect<ReadonlySet<string>, TailscaleStatusParseError> =>
+  decodeTailscalePeersJson(rawStatusJson).pipe(
+    Effect.mapError((cause) => new TailscaleStatusParseError({ cause })),
+    Effect.map((parsed) => {
+      const hosts = new Set<string>();
+      if (parsed.BackendState !== "Running") return hosts;
+      const magicDns = parsed.CurrentTailnet?.MagicDNSEnabled === true;
+      for (const peer of Object.values(parsed.Peer ?? {})) {
+        for (const address of Array.isArray(peer.TailscaleIPs) ? peer.TailscaleIPs : []) {
+          if (typeof address === "string") hosts.add(normalizeHostname(address));
+        }
+        const name = typeof peer.DNSName === "string" ? normalizeHostname(peer.DNSName.trim()) : "";
+        if (magicDns && name.length > 0) hosts.add(name);
+      }
+      return hosts;
+    }),
+  );
+
+export const readTailscalePeerHosts = readTailscaleOutput("status", ["status", "--json"]).pipe(
+  Effect.flatMap(parseTailscalePeerHosts),
+);
+
 const TailscalePrefsJson = Schema.Struct({
   RunSSH: Schema.optional(Schema.Unknown),
   WantRunning: Schema.optional(Schema.Unknown),
