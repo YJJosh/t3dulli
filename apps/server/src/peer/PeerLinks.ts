@@ -40,6 +40,7 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   isLocalLoopbackHost,
+  isSharedAddressSpaceHost,
   isTailnetHost,
   normalizeHostname,
 } from "@t3tools/shared/hostClassification";
@@ -202,7 +203,9 @@ const peerOrigin = Effect.fnUntraced(function* (
   ) {
     return yield* new PeerLinkError({
       reason: "unreachable",
-      message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
+      message: isSharedAddressSpaceHost(parsed.hostname)
+        ? `${parsed.origin} is plain http, and this machine's Tailscale does not list it. Start Tailscale here, or use its https address.`
+        : `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
     });
   }
   return parsed.origin;
@@ -246,7 +249,7 @@ export const LoopbackHost = Context.Reference<(host: string) => boolean>(
   { defaultValue: () => isLocalLoopbackHost },
 );
 
-/** This machine's tailnet peers, by address and MagicDNS name. Tests fix them. */
+/** The nodes of this machine's tailnet, by address and MagicDNS name. Tests fix them. */
 export const TailnetPeerHosts = Context.Reference<
   Effect.Effect<ReadonlySet<string>, never, ChildProcessSpawner.ChildProcessSpawner>
 >("t3/peer/PeerLinks/TailnetPeerHosts", {

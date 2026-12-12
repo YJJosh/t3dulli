@@ -277,29 +277,33 @@ describe("tailscale", () => {
       assert.deepEqual(
         [
           ...(yield* parseTailscalePeerHosts(
-            `{"BackendState":"Running","CurrentTailnet":{"MagicDNSEnabled":true},${peer}}`,
+            `{"BackendState":"Running","TUN":true,"CurrentTailnet":{"MagicDNSEnabled":true},${peer}}`,
             true,
           )),
         ],
         ["100.64.0.9", "fd7a:115c:a1e0::9", "ras1.tail.example.net"],
       );
       assert.deepEqual(
-        [...(yield* parseTailscalePeerHosts(`{"BackendState":"Running",${peer}}`, true))],
+        [
+          ...(yield* parseTailscalePeerHosts(
+            `{"BackendState":"Running","TUN":true,${peer}}`,
+            true,
+          )),
+        ],
         ["100.64.0.9", "fd7a:115c:a1e0::9"],
       );
       assert.deepEqual(
         [
           ...(yield* parseTailscalePeerHosts(
-            `{"BackendState":"Running","CurrentTailnet":{"MagicDNSEnabled":true},${peer}}`,
+            `{"BackendState":"Running","TUN":true,"CurrentTailnet":{"MagicDNSEnabled":true},${peer}}`,
             false,
           )),
         ],
         ["100.64.0.9", "fd7a:115c:a1e0::9"],
       );
-      assert.equal(
-        (yield* parseTailscalePeerHosts(`{"BackendState":"Stopped",${peer}}`, true)).size,
-        0,
-      );
+      for (const state of [`"BackendState":"Stopped","TUN":true`, `"BackendState":"Running"`]) {
+        assert.equal((yield* parseTailscalePeerHosts(`{${state},${peer}}`, true)).size, 0);
+      }
     }),
   );
 
@@ -347,7 +351,7 @@ describe("tailscale", () => {
       if (args[0] === "status") {
         return {
           stdout:
-            '{"BackendState":"Running","Self":{"DNSName":"desktop.tail.ts.net.","CapMap":{}}}',
+            '{"BackendState":"Running","TUN":true,"Self":{"DNSName":"desktop.tail.ts.net.","CapMap":{}}}',
         };
       }
       if (args[1] === "status") return { stdout: "{}\n" };

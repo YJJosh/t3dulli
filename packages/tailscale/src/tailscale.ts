@@ -360,31 +360,27 @@ export const readTailscaleExitNode = readTailscaleOutput("status", ["status", "-
   Effect.flatMap(parseTailscaleExitNode),
 );
 
+const TailscaleNodeJson = Schema.Struct({
+  DNSName: Schema.optional(Schema.Unknown),
+  TailscaleIPs: Schema.optional(Schema.Unknown),
+});
+
 const TailscalePeersJson = Schema.Struct({
   BackendState: Schema.optional(Schema.Unknown),
+  TUN: Schema.optional(Schema.Unknown),
+  Self: Schema.optional(Schema.NullOr(TailscaleNodeJson)),
   CurrentTailnet: Schema.optional(
     Schema.NullOr(Schema.Struct({ MagicDNSEnabled: Schema.optional(Schema.Unknown) })),
   ),
-  Peer: Schema.optional(
-    Schema.NullOr(
-      Schema.Record(
-        Schema.String,
-        Schema.Struct({
-          DNSName: Schema.optional(Schema.Unknown),
-          TailscaleIPs: Schema.optional(Schema.Unknown),
-        }),
-      ),
-    ),
-  ),
+  Peer: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, TailscaleNodeJson))),
 });
 
 const decodeTailscalePeersJson = Schema.decodeEffect(Schema.fromJsonString(TailscalePeersJson));
 
 /**
- * The addresses and MagicDNS names of this machine's tailnet peers, whatever
- * the tailnet's address range or DNS suffix (Headscale picks its own). Names
- * count only while MagicDNS answers for them here: with `--accept-dns=false`
- * another resolver could send them off the tailnet. Empty while Tailscale is not running.
+ * Addresses and MagicDNS names of this tailnet's nodes, this one included, in any address range or DNS suffix.
+ * Names need MagicDNS answering here: with `--accept-dns=false` another resolver may send them off the tailnet.
+ * Empty without a TUN device, since userspace mode leaves the OS routing these addresses elsewhere.
  */
 export const parseTailscalePeerHosts = (
   rawStatusJson: string,
@@ -394,9 +390,9 @@ export const parseTailscalePeerHosts = (
     Effect.mapError((cause) => new TailscaleStatusParseError({ cause })),
     Effect.map((parsed) => {
       const hosts = new Set<string>();
-      if (parsed.BackendState !== "Running") return hosts;
+      if (parsed.BackendState !== "Running" || parsed.TUN !== true) return hosts;
       const magicDns = usesMagicDns && parsed.CurrentTailnet?.MagicDNSEnabled === true;
-      for (const peer of Object.values(parsed.Peer ?? {})) {
+      for (const peer of [parsed.Self ?? {}, ...Object.values(parsed.Peer ?? {})]) {
         for (const address of Array.isArray(peer.TailscaleIPs) ? peer.TailscaleIPs : []) {
           if (typeof address === "string") hosts.add(normalizeHostname(address));
         }

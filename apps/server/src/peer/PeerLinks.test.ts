@@ -510,7 +510,7 @@ it.effect(
           })
           .pipe(Effect.flip);
         expect(sharedRange.message).toBe(
-          "http://100.64.0.10:3773 is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.",
+          "http://100.64.0.10:3773 is plain http, and this machine's Tailscale does not list it. Start Tailscale here, or use its https address.",
         );
 
         yield* Ref.set(b.descriptor, laptop);
