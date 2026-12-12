@@ -267,11 +267,15 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
-  const tailnetPeerHosts = (yield* TailnetPeerHosts).pipe(
-    Effect.provideService(
-      ChildProcessSpawner.ChildProcessSpawner,
-      yield* ChildProcessSpawner.ChildProcessSpawner,
+  // One read serves a link's addresses and a burst of calls through it.
+  const tailnetPeerHosts = yield* Effect.cachedWithTTL(
+    (yield* TailnetPeerHosts).pipe(
+      Effect.provideService(
+        ChildProcessSpawner.ChildProcessSpawner,
+        yield* ChildProcessSpawner.ChildProcessSpawner,
+      ),
     ),
+    Duration.seconds(10),
   );
   const enabled = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.linkedEnvironmentsEnabled),
@@ -330,6 +334,12 @@ const make = Effect.gen(function* () {
     const found = yield* probe(url).pipe(Effect.option);
     return Option.filter(found, (peer) => peer.environmentId === environmentId);
   });
+
+  /** A stored tailnet address can change hands once that peer leaves the tailnet, so each use checks again. */
+  const credentialUrls = (urls: ReadonlyArray<string>) =>
+    Effect.forEach(urls, (url) => peerOrigin(url, tailnetPeerHosts).pipe(Effect.option)).pipe(
+      Effect.map((origins) => urls.filter((_, index) => Option.isSome(origins[index]!))),
+    );
 
   const toLink = Effect.fn("PeerLinks.toLink")(function* (row: PeerLinkRow) {
     return {
@@ -710,7 +720,7 @@ const make = Effect.gen(function* () {
   /** Best effort: a peer that is gone or too old to revoke lets its session expire instead. */
   const revokeAtPeer = Effect.fn("PeerLinks.revokeAtPeer")(
     function* (environmentId: EnvironmentId, urlsJson: string, token: string) {
-      const urls = yield* decodeUrls(urlsJson);
+      const urls = yield* credentialUrls(yield* decodeUrls(urlsJson));
       // A race over no addresses never settles.
       if (urls.length === 0) return false;
       yield* Effect.raceAll(
@@ -798,11 +808,18 @@ const make = Effect.gen(function* () {
       // The token goes only to an address that still answers as this peer,
       // so one that now answers as another machine never receives it. The
       // addresses race, so a silent one never delays one that answers.
+      const urls = yield* credentialUrls(link.urls);
+      if (urls.length === 0 && link.urls.length > 0) {
+        return yield* new PeerLinkError({
+          reason: "unreachable",
+          message: `${link.label} is linked only over plain http, at addresses this machine's Tailscale does not list now.`,
+        });
+      }
       const answered =
-        link.urls.length === 0
+        urls.length === 0
           ? Option.none()
           : yield* Effect.raceAll(
-              link.urls.map((url) =>
+              urls.map((url) =>
                 answersAs(url, environmentId).pipe(
                   Effect.flatMap(Effect.fromOption),
                   Effect.map((peer) => ({ url, peer })),
