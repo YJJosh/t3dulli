@@ -97,8 +97,9 @@ jobs:
           )"
           echo "previous_tag=$previous_tag" >> "$GITHUB_OUTPUT"
 
-      - name: Typecheck
-        run: vp run typecheck
+      # Format, lint and type errors in one pass, as in CI.
+      - name: Check
+        run: vp run check
 
       - name: Test release integrations
         run: |
