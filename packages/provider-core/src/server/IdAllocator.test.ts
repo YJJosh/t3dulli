@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
-import { CommandId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import { CommandId, ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
@@ -27,5 +27,27 @@ it.effect("allocates compact monotonic UUIDv7 event ids across contexts", () =>
 
     assert.match(first, EVENT_UUID_V7);
     assert.isTrue(first < second && second < third);
+  }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
+);
+
+it.effect("gives each profile its own shared session and recognizes all of them", () =>
+  Effect.gen(function* () {
+    const ids = yield* IdAllocator.IdAllocatorV2;
+    const codex = ProviderInstanceId.make("codex");
+    const plain = ids.derive.providerSession({ providerInstanceId: codex });
+    const coder = ids.derive.providerSession({ providerInstanceId: codex, profileId: "coder" });
+
+    assert.equal(ids.derive.providerSession({ providerInstanceId: codex, profileId: null }), plain);
+    assert.notEqual(coder, plain);
+    assert.isTrue(IdAllocator.isSharedProviderSession(plain, codex));
+    assert.isTrue(IdAllocator.isSharedProviderSession(coder, codex));
+    assert.isFalse(
+      IdAllocator.isSharedProviderSession(coder, ProviderInstanceId.make("codex-work")),
+    );
+    const own = yield* ids.allocate.providerSession({
+      providerInstanceId: codex,
+      threadId: ThreadId.make("thread:z"),
+    });
+    assert.isFalse(IdAllocator.isSharedProviderSession(own, codex));
   }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
 );

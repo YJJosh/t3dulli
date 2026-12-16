@@ -131,8 +131,10 @@ export interface IdAllocatorV2Allocate {
 }
 
 export interface IdAllocatorV2Derive {
+  /** A shared session serves one profile, so each profile gets its own. */
   readonly providerSession: (input: {
     readonly providerInstanceId: ProviderInstanceId;
+    readonly profileId?: string | null | undefined;
   }) => ProviderSessionId;
   readonly delegatedTaskNode: (input: { readonly commandId: CommandId }) => NodeId;
   readonly delegatedTaskThread: (input: { readonly commandId: CommandId }) => ThreadId;
@@ -201,6 +203,17 @@ const encodePart = (part: string | number): string => encodeURIComponent(String(
 
 const joinId = (prefix: string, ...parts: ReadonlyArray<string | number>): string =>
   [prefix, ...parts.map(encodePart)].join(":");
+
+/** Whether `id` is one of the instance's shared sessions, whichever profile it serves. */
+export function isSharedProviderSession(
+  id: ProviderSessionId,
+  providerInstanceId: ProviderInstanceId,
+): boolean {
+  const instance = joinId("provider-session", "provider-instance", providerInstanceId);
+  return (
+    id === `${instance}:shared` || (id.startsWith(`${instance}:profile:`) && id.endsWith(":shared"))
+  );
+}
 
 export function deriveThreadFromProviderThread(input: {
   readonly driver: ProviderDriverKind;
@@ -287,7 +300,16 @@ export const isDelegatedTaskThread = (threadId: ThreadId): boolean =>
 export const derive: IdAllocatorV2Derive = {
   providerSession: (input) =>
     ProviderSessionId.make(
-      joinId("provider-session", "provider-instance", input.providerInstanceId, "shared"),
+      input.profileId
+        ? joinId(
+            "provider-session",
+            "provider-instance",
+            input.providerInstanceId,
+            "profile",
+            input.profileId,
+            "shared",
+          )
+        : joinId("provider-session", "provider-instance", input.providerInstanceId, "shared"),
     ),
   delegatedTaskNode: (input) => NodeId.make(joinId("node", "delegated-task", input.commandId)),
   delegatedTaskThread: (input) =>
