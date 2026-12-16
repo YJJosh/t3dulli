@@ -1752,6 +1752,7 @@ function sessionsReleasedByFreshContext(
 }
 
 const FRESH_CONTEXT_DETACH_REASON = "Started a fresh session.";
+const PROFILE_DETACH_REASON = "The thread's profile changed.";
 
 function uniqueSessions(
   sessions: ReadonlyArray<OrchestrationV2ProviderSession>,
@@ -9822,6 +9823,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       for (const session of sessionsToDetach) {
         if (session.id === providerSessionId) continue;
+        const reason =
+          session.id === leftSession?.id ? PROFILE_DETACH_REASON : FRESH_CONTEXT_DETACH_REASON;
         yield* emitEvent({
           type: "provider-session.detached",
           threadId: command.threadId,
@@ -9831,7 +9834,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           payload: {
             providerSessionId: session.id,
             detachedAt: now,
-            reason: FRESH_CONTEXT_DETACH_REASON,
+            reason,
           },
         });
         yield* Ref.update(effects, (existing) => [
@@ -9843,7 +9846,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             request: {
               type: "provider-session.detach",
               providerSessionId: session.id,
-              detail: FRESH_CONTEXT_DETACH_REASON,
+              detail: reason,
               ...(session.id === leftSession?.id && reusableProviderThread?.nativeThreadRef != null
                 ? { handoffProviderThread: reusableProviderThread, handoffRunId: runId }
                 : {}),

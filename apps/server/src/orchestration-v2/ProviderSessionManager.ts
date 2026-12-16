@@ -285,6 +285,8 @@ export interface ProviderSessionManagerV2Shape {
     readonly resumeFromSession?: OrchestrationV2ProviderSession;
     readonly initialNativeThreadId?: string;
     readonly initialProviderItemIdentityVersion?: 2;
+    /** Reuses a live session whatever profile it loaded, for work that sends no prompt. */
+    readonly anyProfile?: boolean;
   }) => Effect.Effect<
     ProviderAdapter.ProviderAdapterV2SessionRuntime,
     ProviderSessionManagerV2Error
@@ -3569,15 +3571,18 @@ export const layerWithOptions = (
             (!own && runs.some((run) => WORKING_RUN_STATUSES.has(run.status))) ||
             (shell?.pendingBackgroundTasks?.length ?? 0) > 0,
         ).pipe(Effect.orElseSucceed(() => true));
-      /** A session serves only the profile it opened with, so a run on another one gets a fresh session. */
+      /** A session serves only the profile it opened with, so once its work ends it restarts for another. */
       const releaseForOtherProfile = Effect.fn("ProviderSessionManagerV2.releaseForOtherProfile")(
         function* (input: {
           readonly threadId: ThreadId;
           readonly providerSessionId: ProviderSessionId;
           readonly modelSelection: ModelSelection;
+          readonly anyProfile?: boolean;
         }) {
-          const entry = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
+          const key = sessionKey(input.providerSessionId);
+          const entry = (yield* Ref.get(sessions)).get(key);
           if (
+            input.anyProfile === true ||
             entry === undefined ||
             entry.profileId === sessionProfileId(entry.runtime.driver, input.modelSelection)
           )
@@ -3585,14 +3590,7 @@ export const layerWithOptions = (
           const working = yield* Effect.filter([...entry.attachedThreadIds], (threadId) =>
             threadIsWorking(threadId, threadId === input.threadId),
           );
-          if (working.length > 0 || entry.busyTurns.size > 0) {
-            return yield* new ProviderSessionOpenError({
-              instanceId: input.modelSelection.instanceId,
-              providerSessionId: input.providerSessionId,
-              cause:
-                "This session still has work running with another profile. Wait for it to finish, or press Stop, then send the message again.",
-            });
-          }
+          if (working.length > 0 || entry.busyTurns.size > 0) return;
           yield* Effect.logInfo("Provider session restarts for another profile", {
             providerSessionId: input.providerSessionId,
             threadId: input.threadId,
@@ -3601,6 +3599,8 @@ export const layerWithOptions = (
             providerSessionId: input.providerSessionId,
             reason: "manual_shutdown",
             detail: "The thread's profile changed.",
+            // Entries are replaced on every change, so this keeps one a turn or thread joined meanwhile.
+            keepIf: Ref.get(sessions).pipe(Effect.map((current) => current.get(key) !== entry)),
           }).pipe(
             Effect.mapError(
               (cause) =>
@@ -3648,14 +3648,21 @@ export const layerWithOptions = (
                   if (existing !== undefined) {
                     yield* checkDriver(target, existing.runtime.driver);
                     if (
+                      input.anyProfile !== true &&
                       existing.profileId !==
-                      sessionProfileId(existing.runtime.driver, input.modelSelection)
+                        sessionProfileId(existing.runtime.driver, input.modelSelection)
                     ) {
-                      return yield* new ProviderSessionOpenError({
-                        instanceId: input.modelSelection.instanceId,
+                      // The thread's own work kept its session; the new profile loads once that ends.
+                      if ([...existing.attachedThreadIds].some((id) => id !== input.threadId))
+                        return yield* new ProviderSessionOpenError({
+                          instanceId: input.modelSelection.instanceId,
+                          providerSessionId: input.providerSessionId,
+                          cause:
+                            "This session still has work running with another profile. Wait for it to finish, then send the message again.",
+                        });
+                      yield* Effect.logInfo("Provider session keeps its profile while work runs", {
                         providerSessionId: input.providerSessionId,
-                        cause:
-                          "This session was just opened with another profile. Send the message again.",
+                        threadId: input.threadId,
                       });
                     }
                     const attached = existing.attachedThreadIds.has(input.threadId);
