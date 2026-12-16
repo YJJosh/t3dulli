@@ -331,6 +331,25 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("recreates a missing Workler workspace only below its own project", () =>
+  Effect.gen(function* () {
+    const { fs, path, baseDir, workspaceRoot, restore, thread } = yield* fixture;
+    const other = path.join(baseDir, "other");
+    yield* fs.makeDirectory(path.join(other, ".worktrees"), { recursive: true });
+    const foreign = path.join(other, ".worktrees", "restore");
+    yield* restore.restore({ ...thread, worktreePath: foreign });
+    assert.isFalse(yield* fs.exists(foreign));
+    yield* fs.symlink(other, path.join(workspaceRoot, ".worktrees"));
+    const leadingOut = path.join(workspaceRoot, ".worktrees", "restore");
+    yield* restore.restore({ ...thread, worktreePath: leadingOut });
+    assert.isFalse(yield* fs.exists(path.join(other, "restore")));
+    yield* fs.remove(path.join(workspaceRoot, ".worktrees"));
+    const own = path.join(workspaceRoot, ".workspaces", "restore");
+    yield* restore.restore({ ...thread, worktreePath: own });
+    assert.isTrue(yield* fs.exists(path.join(own, ".git")));
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("recreates missing Scratch folders only in the Scratch root", () =>
   Effect.gen(function* () {
     const { fs, path, baseDir, workspaceRoot, restore, thread } = yield* fixture;
