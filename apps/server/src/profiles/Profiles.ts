@@ -184,9 +184,9 @@ const make = Effect.gen(function* () {
               });
             servers[name] = mcp.success.mcpServers[name]!;
           }
-          const parts: string[] = [];
-          for (const prompt of profile.prompts)
-            parts.push(yield* read(path.join(root, "prompts", `${prompt}.md`)));
+          const parts = yield* Effect.forEach(profile.prompts, (prompt) =>
+            read(path.join(root, "prompts", `${prompt}.md`)),
+          );
           const skills: string[] = [];
           for (const skill of profile.skills) {
             const skillPath = path.join(root, ".agents", "skills", skill, "SKILL.md");
@@ -214,11 +214,18 @@ const make = Effect.gen(function* () {
               `<skill><name>${escapeXml(metadata.name)}</name><description>${escapeXml(metadata.description)}</description><location>${escapeXml(skillPath)}</location></skill>`,
             );
           }
-          if (skills.length > 0)
-            parts.push(
-              `Read a skill's SKILL.md before using it. Resolve relative paths against its directory.\n<available_skills>\n${skills.join("\n")}\n</available_skills>`,
-            );
-          return { profile, instructions: parts.join("\n\n"), resolved, servers };
+          const skillsPart =
+            skills.length === 0
+              ? []
+              : [
+                  `Read a skill's SKILL.md before using it. Resolve relative paths against its directory.\n<available_skills>\n${skills.join("\n")}\n</available_skills>`,
+                ];
+          return {
+            profile,
+            instructions: [...parts, ...skillsPart].join("\n\n"),
+            resolved,
+            servers,
+          };
         }).pipe(
           Effect.catchTags({
             ProfileLoadError: (error) =>

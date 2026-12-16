@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
+// oxlint-disable effecttsgo/node-builtin-import -- Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
 
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
@@ -1626,6 +1626,29 @@ const stageClerkPasskeyNativeBinaries = Effect.fn("stageClerkPasskeyNativeBinari
   }
 });
 
+// ONNX ships every native binding in one package. Smart unpack would put foreign ELF files
+// next to the Linux app, and signing would pick up other architectures on macOS and Windows.
+export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
+  stageDir: string,
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bin = path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6");
+  const { os, cpu } = createStageWorkspaceConfig({ platform, arch }).supportedArchitectures;
+  for (const system of yield* fs.readDirectory(bin)) {
+    const dir = path.join(bin, system);
+    if (!os.includes(system)) {
+      yield* fs.remove(dir, { recursive: true });
+      continue;
+    }
+    for (const machine of yield* fs.readDirectory(dir)) {
+      if (!cpu.includes(machine)) yield* fs.remove(path.join(dir, machine), { recursive: true });
+    }
+  }
+});
+
 export function createStageWorkspaceConfig(input: {
   readonly platform: typeof BuildPlatform.Type;
   readonly arch: typeof BuildArch.Type;
@@ -2944,9 +2967,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     | undefined,
   wslRuntimeBundled = false,
   brand: DesktopBuildBrand = "t3code",
-  macCommunitySigning:
-    | { readonly identity: string; readonly entitlementsPath: string }
-    | undefined = undefined,
+  macCommunitySigning?: { readonly identity: string; readonly entitlementsPath: string },
   arch?: typeof BuildArch.Type,
 ) {
   const brandMetadata = resolveDesktopBuildBrandMetadata(brand, version);
@@ -3362,6 +3383,7 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
     { label: "vp install --prod (server sidecar)", verbose: input.verbose },
   );
 
+  yield* pruneOnnxBindings(serverStageDir, "win", input.arch);
   yield* Effect.log("[desktop-artifact] Packing server.asar...");
   yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
   yield* packWindowsServerAsar({
@@ -4312,6 +4334,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   );
   yield* stageClerkPasskeyNativeBinaries(stageAppDir, options.platform, options.arch);
   yield* stageKeyringNativeBinaries(stageAppDir, options.platform, options.arch);
+  if (options.platform !== "win")
+    yield* pruneOnnxBindings(stageAppDir, options.platform, options.arch);
 
   if (options.platform === "win" && windowsServerAsarPath) {
     yield* stageWindowsServerSidecar({

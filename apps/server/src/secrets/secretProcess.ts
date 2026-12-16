@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Native adapter owns process-group cancellation and streaming secret masking.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Native adapter owns process-group cancellation and streaming secret masking.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeStringDecoder from "node:string_decoder";
 
@@ -102,7 +102,7 @@ export function runSecretProcess(input: {
         /* The owned process group already exited. */
       }
     };
-    // @effect-diagnostics-next-line globalTimers:off -- Callback adapter timer kills the owned process group, including descendants holding pipes.
+    // oxlint-disable-next-line effecttsgo/global-timers -- Callback adapter timer kills the owned process group, including descendants holding pipes.
     const timer = setTimeout(() => {
       timedOut = true;
       kill();

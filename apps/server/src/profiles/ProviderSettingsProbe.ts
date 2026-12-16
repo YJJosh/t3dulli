@@ -107,8 +107,10 @@ const make = Effect.gen(function* () {
     Effect.scoped,
     Effect.provide(services),
     Effect.timeout("30 seconds"),
+    Effect.tapError((cause) => Effect.logWarning("Provider settings discovery failed", { cause })),
     Effect.mapError(
       () =>
+        // oxlint-disable-next-line t3code/require-error-cause -- the step above logs the cause; the wire error has no cause field
         new ProfilesError({
           reason: "unavailable",
           message:

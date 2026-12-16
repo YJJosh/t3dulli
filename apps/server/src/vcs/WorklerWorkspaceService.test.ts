@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the cancel test needs a real FIFO and a child process that blocks a worker thread.
+// oxlint-disable effecttsgo/node-builtin-import -- the cancel test needs a real FIFO and a child process that blocks a worker thread.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -12,7 +12,7 @@ import * as Fiber from "effect/Fiber";
 
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
 
-// @effect-diagnostics-next-line extendsNativeError:off -- reproduces the external library error shape.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- reproduces the external library error shape.
 class StubWorklerError extends Error {
   readonly code: string;
 

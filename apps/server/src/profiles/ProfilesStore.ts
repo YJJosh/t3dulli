@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- lstat and no-follow file handles protect sync from symlink traversal
+// oxlint-disable effecttsgo/node-builtin-import -- lstat and no-follow file handles protect sync from symlink traversal
 import * as NodeFSP from "node:fs/promises";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -216,6 +216,9 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.uninterruptible),
   );
   const readSettings = settings.getSettings.pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning("Could not read profiles folder settings", { cause }),
+    ),
     Effect.mapError(
       () =>
         new ProfilesError({ reason: "io", message: "Could not read profiles folder settings." }),
