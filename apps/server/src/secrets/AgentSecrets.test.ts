@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Subprocess fixtures use a fake op executable, never real credentials.
+// oxlint-disable effecttsgo/node-builtin-import -- Subprocess fixtures use a fake op executable, never real credentials.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";

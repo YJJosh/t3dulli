@@ -21,10 +21,11 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- derive ids are synchronous, so the hash must be too.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- derive ids are synchronous, so the hash must be too.
 import * as NodeCrypto from "node:crypto";
 
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -130,8 +131,10 @@ export interface IdAllocatorV2Allocate {
 }
 
 export interface IdAllocatorV2Derive {
+  /** A shared session serves one profile, so each profile gets its own. */
   readonly providerSession: (input: {
     readonly providerInstanceId: ProviderInstanceId;
+    readonly profileId?: string | null | undefined;
   }) => ProviderSessionId;
   readonly delegatedTaskNode: (input: { readonly commandId: CommandId }) => NodeId;
   readonly delegatedTaskThread: (input: { readonly commandId: CommandId }) => ThreadId;
@@ -200,6 +203,17 @@ const encodePart = (part: string | number): string => encodeURIComponent(String(
 
 const joinId = (prefix: string, ...parts: ReadonlyArray<string | number>): string =>
   [prefix, ...parts.map(encodePart)].join(":");
+
+/** Whether `id` is one of the instance's shared sessions, whichever profile it serves. */
+export function isSharedProviderSession(
+  id: ProviderSessionId,
+  providerInstanceId: ProviderInstanceId,
+): boolean {
+  const instance = joinId("provider-session", "provider-instance", providerInstanceId);
+  return (
+    id === `${instance}:shared` || (id.startsWith(`${instance}:profile:`) && id.endsWith(":shared"))
+  );
+}
 
 export function deriveThreadFromProviderThread(input: {
   readonly driver: ProviderDriverKind;
@@ -286,7 +300,17 @@ export const isDelegatedTaskThread = (threadId: ThreadId): boolean =>
 export const derive: IdAllocatorV2Derive = {
   providerSession: (input) =>
     ProviderSessionId.make(
-      joinId("provider-session", "provider-instance", input.providerInstanceId, "shared"),
+      input.profileId
+        ? joinId(
+            "provider-session",
+            "provider-instance",
+            input.providerInstanceId,
+            "profile",
+            // Hashed: session ids reach guests and logs, and a profile name can be private.
+            NodeCrypto.createHash("sha256").update(input.profileId).digest("hex").slice(0, 16),
+            "shared",
+          )
+        : joinId("provider-session", "provider-instance", input.providerInstanceId, "shared"),
     ),
   delegatedTaskNode: (input) => NodeId.make(joinId("node", "delegated-task", input.commandId)),
   delegatedTaskThread: (input) =>
@@ -326,9 +350,15 @@ export const derive: IdAllocatorV2Derive = {
     TurnItemId.make(joinId("turn-item", "runtime-request", input.requestId)),
 };
 
-export const layer: Layer.Layer<IdAllocatorV2> = Layer.succeed(
-  IdAllocatorV2,
-  IdAllocatorV2.of({
+const make = Effect.gen(function* () {
+  const secureRandom = yield* SecureRandom.SecureRandom;
+  // Compact time-ordered IDs omit thread/command prefixes so new event_id index
+  // writes stay clustered across threads instead of scattering across B-tree pages.
+  const allocateEventId = secureRandom
+    .uuidV7()
+    .pipe(Effect.map((uuid) => EventId.make(`event:${uuid}`)));
+
+  return IdAllocatorV2.of({
     allocate: {
       command: (input) =>
         randomId<CommandId, typeof input>({
@@ -337,19 +367,7 @@ export const layer: Layer.Layer<IdAllocatorV2> = Layer.succeed(
           parts: ["fixture", input.fixtureName, input.commandName],
           make: CommandId.make,
         })(input),
-      event: (input) =>
-        randomId<EventId, typeof input>({
-          kind: "event",
-          prefix: "event",
-          parts: [
-            ...(input.threadId === undefined ? [] : ["thread", input.threadId]),
-            ...(input.commandId === undefined ? [] : ["command", input.commandId]),
-            ...(input.providerSessionId === undefined
-              ? []
-              : ["provider-session", input.providerSessionId]),
-          ],
-          make: EventId.make,
-        })(input),
+      event: () => allocateEventId,
       rawEvent: (input) =>
         randomId<RawEventId, typeof input>({
           kind: "raw_event",
@@ -461,13 +479,15 @@ export const layer: Layer.Layer<IdAllocatorV2> = Layer.succeed(
         })(input),
     },
     derive,
-  }),
-);
+  });
+});
+
+export const layer = Layer.effect(IdAllocatorV2, make);
 
 /** For adapters: subagent threads already stored under a legacy derived id keep that id. */
 export const layerWithLegacySubagentThreads = (
   legacyThreadIds: ReadonlySet<string>,
-): Layer.Layer<IdAllocatorV2> =>
+): Layer.Layer<IdAllocatorV2, never, SecureRandom.SecureRandom> =>
   Layer.effect(
     IdAllocatorV2,
     Effect.gen(function* () {

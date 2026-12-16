@@ -163,6 +163,16 @@ export class ProjectService extends Context.Service<
       ProjectServiceError
     >;
     readonly update: (input: ProjectUpdateInput) => Effect.Effect<Project, ProjectServiceError>;
+    /**
+     * Settles a freshly cloned project on its folder: `subdirectory` when the checkout has it,
+     * the checkout itself otherwise. A multi-repo clone tracks each of its `members` folders.
+     */
+    readonly finishClone: (input: {
+      readonly projectId: ProjectId;
+      readonly workspaceRoot: string;
+      readonly subdirectory: string | null;
+      readonly members?: ReadonlyArray<string>;
+    }) => Effect.Effect<Project, ProjectServiceError>;
     readonly delete: (input: ProjectDeleteInput) => Effect.Effect<Project, ProjectServiceError>;
     readonly getById: (
       projectId: ProjectId,
@@ -314,7 +324,8 @@ export const make = Effect.gen(function* () {
     readonly createIfMissing?: boolean;
   }) =>
     workspacePaths
-      .normalizeWorkspaceRoot(input.workspaceRoot, {
+      // Project roots are stored trimmed (TrimmedNonEmptyString), so lookups and creates must match.
+      .normalizeWorkspaceRoot(input.workspaceRoot.trim(), {
         createIfMissing: input.createIfMissing ?? false,
       })
       .pipe(
@@ -784,6 +795,42 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const finishClone: ProjectService["Service"]["finishClone"] = Effect.fn(
+    "ProjectService.finishClone",
+  )(function* (input) {
+    const nested =
+      input.subdirectory === null ? null : path.join(input.workspaceRoot, input.subdirectory);
+    const inside =
+      nested !== null &&
+      isWithinRoot(path, nested, input.workspaceRoot) &&
+      (yield* fileSystem.stat(nested).pipe(
+        Effect.map((stat) => stat.type === "Directory"),
+        Effect.orElseSucceed(() => false),
+      ));
+    const workspaceRoot = inside ? nested : input.workspaceRoot;
+    yield* projectEnrichment.refreshRepositoryIdentity(workspaceRoot);
+    const members = input.members ?? [];
+    const project = yield* update({
+      commandId: CommandId.make(`project-clone-done:${input.projectId}`),
+      projectId: input.projectId,
+      workspaceRoot,
+      // Discovery skips dot folders and deep ones; tracking keeps every member.
+      ...(members.length === 0
+        ? {}
+        : {
+            trackedFolders: members.map((member) => ({
+              path: path.join(workspaceRoot, member),
+              name: member.split("/").at(-1) ?? member,
+            })),
+          }),
+    });
+    // The folder was empty when the project was created, so the cached
+    // enrichment says "no repository" and clients cannot group it yet.
+    yield* projectEnrichment.invalidate([workspaceRoot]);
+    yield* projectEnrichment.request(workspaceRoot);
+    return project;
+  });
+
   const bootstrap: ProjectService["Service"]["bootstrap"] = Effect.fn("ProjectService.bootstrap")(
     function* (input) {
       const existing = yield* getByWorkspaceRoot(input.workspaceRoot);
@@ -797,14 +844,12 @@ export const make = Effect.gen(function* () {
     threadId: ThreadId,
   ) {
     yield* legacyImporter.ensureTranscript(threadId);
-    const projection = yield* threadProjections.getThreadRecords(threadId, [
-      "runs",
-      "attempts",
-      "nodes",
-      "runtimeRequests",
-      "subagents",
-      "providerSessions",
-    ]);
+    const projection = yield* threadProjections.getThreadRecords(
+      threadId,
+      ["runs", "attempts", "nodes", "runtimeRequests", "subagents", "providerSessions"],
+      // The plan cancels only active runs' work, so finished runs' history stays unread.
+      { recentCommandRuns: { keepRunIds: [] }, runtimeRequestStatuses: ["pending"] },
+    );
     if (projection.thread.deletedAt !== null || projection.thread.projectId !== input.projectId) {
       return;
     }
@@ -1048,6 +1093,7 @@ export const make = Effect.gen(function* () {
     create,
     bootstrap,
     update,
+    finishClone,
     delete: deleteProject,
     getById,
     getByWorkspaceRoot,

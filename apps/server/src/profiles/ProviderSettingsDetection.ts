@@ -46,6 +46,7 @@ const make = Effect.gen(function* () {
   });
   const detect = Effect.fn("ProviderSettingsDetection.detect")(function* () {
     const current = yield* settings.getSettings.pipe(
+      Effect.tapError((cause) => Effect.logWarning("Could not read provider settings", { cause })),
       Effect.mapError(
         () => new ProfilesError({ reason: "io", message: "Could not read provider settings." }),
       ),

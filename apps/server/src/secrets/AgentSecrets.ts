@@ -139,6 +139,7 @@ const make = Effect.gen(function* () {
   });
   const tokenFor = Effect.fn("AgentSecrets.tokenFor")(function* (vault: string) {
     const vaults = (yield* settings.getSettings.pipe(
+      // oxlint-disable-next-line t3code/require-error-cause -- the cause can hold 1Password output, so it is never kept or logged
       Effect.mapError(() => new AgentSecretError({ reason: "missing_token" })),
     )).agentSecretVaults;
     if (!Object.hasOwn(vaults, vault))
@@ -157,6 +158,7 @@ const make = Effect.gen(function* () {
       vault === undefined
         ? Object.keys(
             (yield* settings.getSettings.pipe(
+              // oxlint-disable-next-line t3code/require-error-cause -- the cause can hold 1Password output, so it is never kept or logged
               Effect.mapError(() => new AgentSecretError({ reason: "missing_token" })),
             )).agentSecretVaults,
           )
@@ -166,6 +168,7 @@ const make = Effect.gen(function* () {
         const token = yield* tokenFor(name);
         const items = yield* decodeItems(
           yield* op(token, ["item", "list", "--vault", name, "--format", "json"]),
+          // oxlint-disable-next-line t3code/require-error-cause -- the cause can hold 1Password output, so it is never kept or logged
         ).pipe(Effect.mapError(() => new AgentSecretError({ reason: "invalid_output" })));
         return yield* Effect.forEach(
           items.slice(0, 200),
@@ -173,6 +176,7 @@ const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const detail = yield* decodeDetail(
                 yield* op(token, ["item", "get", item.id, "--vault", name, "--format", "json"]),
+                // oxlint-disable-next-line t3code/require-error-cause -- the cause can hold 1Password output, so it is never kept or logged
               ).pipe(Effect.mapError(() => new AgentSecretError({ reason: "invalid_output" })));
               return {
                 vault: name,
@@ -229,9 +233,12 @@ const make = Effect.gen(function* () {
     if (ssh && platform === "win32")
       return yield* new AgentSecretError({ reason: "missing_binary" });
     const socketDir = ssh
-      ? yield* fs
-          .makeTempDirectoryScoped({ directory: "/tmp", prefix: "t3-op-" })
-          .pipe(Effect.mapError(() => new AgentSecretError({ reason: "process_failed" })))
+      ? yield* (
+          fs
+            .makeTempDirectoryScoped({ directory: "/tmp", prefix: "t3-op-" })
+            // oxlint-disable-next-line t3code/require-error-cause -- the cause can hold 1Password output, so it is never kept or logged
+            .pipe(Effect.mapError(() => new AgentSecretError({ reason: "process_failed" })))
+        )
       : undefined;
     const bootstrap = `
 key=

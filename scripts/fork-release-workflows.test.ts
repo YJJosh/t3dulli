@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - workflow fixtures and shell validation run outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- workflow fixtures and shell validation run outside the Effect runtime.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
