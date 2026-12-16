@@ -306,7 +306,8 @@ export const derive: IdAllocatorV2Derive = {
             "provider-instance",
             input.providerInstanceId,
             "profile",
-            input.profileId,
+            // Hashed: session ids reach guests and logs, and a profile name can be private.
+            NodeCrypto.createHash("sha256").update(input.profileId).digest("hex").slice(0, 16),
             "shared",
           )
         : joinId("provider-session", "provider-instance", input.providerInstanceId, "shared"),

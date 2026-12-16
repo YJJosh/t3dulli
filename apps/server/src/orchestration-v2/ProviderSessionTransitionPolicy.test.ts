@@ -23,20 +23,3 @@ it("reuses compatible sessions and treats interaction mode as turn-scoped", () =
     { type: "reuse" },
   );
 });
-
-it("restarts the session when only the profile changes", () => {
-  const withProfile = { ...base, modelSelection: { ...base.modelSelection, profileId: "coder" } };
-  for (const [current, target] of [
-    [base, withProfile],
-    [withProfile, base],
-  ] as const) {
-    assert.deepEqual(
-      decideProviderSessionTransition({
-        current,
-        target: { ...target, available: true },
-        selectionTransition: { type: "apply_on_next_turn" },
-      }),
-      { type: "restart_and_resume" },
-    );
-  }
-});

@@ -49,7 +49,7 @@ const QUIET_TURNS = 16;
 
 export interface StoryOptions extends Pick<
   ProviderReplayHarness.ProviderReplayLayerOptions,
-  "threadGroupsEnabled" | "continueThreadsAfterServerUpdate" | "responseStreamingMode"
+  "threadGroupsEnabled" | "continueThreadsAfterServerUpdate" | "responseStreamingMode" | "profiles"
 > {
   readonly name?: string;
   readonly defaultModel?: ModelSelection;

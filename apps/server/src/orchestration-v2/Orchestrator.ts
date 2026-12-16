@@ -97,6 +97,7 @@ import {
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { supportsProfiles } from "@t3tools/shared/profiles";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { modelSwitchSince } from "./modelSwitch.ts";
 import {
@@ -1957,7 +1958,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   }) =>
     input.adapter.getCapabilities().pipe(
       Effect.flatMap((capabilities) => {
-        const { providerInstanceId, profileId } = input;
+        const { providerInstanceId } = input;
+        const profileId = supportsProfiles(input.adapter.driver) ? input.profileId : undefined;
         if (!capabilities.sessions.supportsMultipleProviderThreadsPerSession)
           return input.existing
             ? Effect.succeed(input.existing)
@@ -3084,6 +3086,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // A busy session left behind by a user's fresh run would wake on its background work and
       // take turns outside the new conversation, so it ends; its release reports that work.
       const endsBusySessions = freshContext && queuedMessage.scheduledTaskId === undefined;
+      const holdQueue = Effect.fnUntraced(function* (busy: ReadonlySet<ProviderSessionId>) {
+        yield* Effect.logInfo(
+          "Holding the queue: the replaced provider session still runs background work",
+          { threadId, runId: queuedRun.id, providerSessionIds: Array.from(busy) },
+        );
+        yield* writeSystemEvents(
+          projection.runs
+            .filter((run) => run.status === "queued")
+            .map((run) => ({
+              type: "run.updated" as const,
+              threadId,
+              runId: run.id,
+              providerInstanceId: run.providerInstanceId,
+              occurredAt: now,
+              payload: { ...run, queueHeld: true },
+            })),
+        );
+      });
       const busySessionIds = new Set<ProviderSessionId>();
       for (const session of endsBusySessions ? [] : releasableSessions) {
         if (yield* sessionHasBackgroundWork(session, projection.providerThreads)) {
@@ -3098,22 +3118,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         !freshContext &&
         switchPlan?.transition.type === "restart_and_resume"
       ) {
-        yield* Effect.logInfo(
-          "Holding the queue: the replaced provider session still runs background work",
-          { threadId, runId: queuedRun.id, providerSessionIds: Array.from(busySessionIds) },
-        );
-        yield* writeSystemEvents(
-          projection.runs
-            .filter((run) => run.status === "queued")
-            .map((run) => ({
-              type: "run.updated" as const,
-              threadId,
-              runId: run.id,
-              providerInstanceId: run.providerInstanceId,
-              occurredAt: now,
-              payload: { ...run, queueHeld: true },
-            })),
-        );
+        yield* holdQueue(busySessionIds);
         return;
       }
       const sessionsToDetach = releasableSessions.filter(
@@ -3332,6 +3337,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
         ),
       );
+      // A thread moved to another profile's session leaves the old one, which holds its native thread.
+      const leftSession =
+        !canResumeAcrossInstances &&
+        queuedProviderThread.providerSessionId !== null &&
+        queuedProviderThread.providerSessionId !== providerSessionId &&
+        !sessionsToDetach.some((session) => session.id === queuedProviderThread.providerSessionId)
+          ? projection.providerSessions.find(
+              (session) =>
+                session.id === queuedProviderThread.providerSessionId &&
+                session.status !== "stopped" &&
+                session.status !== "error",
+            )
+          : undefined;
+      if (leftSession !== undefined) {
+        if (yield* sessionHasBackgroundWork(leftSession, projection.providerThreads)) {
+          yield* holdQueue(new Set([leftSession.id]));
+          return;
+        }
+        sessionsToDetach.push(leftSession);
+      }
       const providerThread: OrchestrationV2ProviderThread = {
         ...deliveryProviderThread,
         providerSessionId,
@@ -3664,7 +3689,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               detail: detachReason,
               ...(canResumeAcrossInstances && activeProviderThread.providerSessionId === session.id
                 ? { handoffProviderThread: activeProviderThread, handoffRunId: queuedRun.id }
-                : {}),
+                : session.id === leftSession?.id && queuedProviderThread.nativeThreadRef !== null
+                  ? { handoffProviderThread: queuedProviderThread, handoffRunId: queuedRun.id }
+                  : {}),
             },
           })),
           {
@@ -9444,6 +9471,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           existing: reusableProviderThread?.providerSessionId,
         }),
       );
+      // A thread moved to another profile's session leaves the old one, which holds its native thread.
+      const leftSession =
+        reusableProviderThread?.providerSessionId != null &&
+        reusableProviderThread.providerSessionId !== providerSessionId
+          ? projection.providerSessions.find(
+              (session) =>
+                session.id === reusableProviderThread.providerSessionId &&
+                session.status !== "stopped" &&
+                session.status !== "error",
+            )
+          : undefined;
+      if (leftSession !== undefined && !sessionsToDetach.some((s) => s.id === leftSession.id)) {
+        if (yield* sessionHasBackgroundWork(leftSession, projection.providerThreads)) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause:
+              "The current session is still running background agents or commands, and changing the profile would end them. Wait for them to finish, or press Stop, then send the message again.",
+          });
+        }
+        sessionsToDetach.push(leftSession);
+      }
       const providerThreadId =
         reusableProviderThread?.id ??
         idAllocator.derive.providerThread({
@@ -9795,6 +9844,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               type: "provider-session.detach",
               providerSessionId: session.id,
               detail: FRESH_CONTEXT_DETACH_REASON,
+              ...(session.id === leftSession?.id && reusableProviderThread?.nativeThreadRef != null
+                ? { handoffProviderThread: reusableProviderThread, handoffRunId: runId }
+                : {}),
             },
           } satisfies PendingOrchestrationEffectV2,
         ]);

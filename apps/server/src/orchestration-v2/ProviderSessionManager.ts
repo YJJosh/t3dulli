@@ -136,6 +136,9 @@ type ProviderRetryItem = ProviderErrorItem & {
 };
 /** Suggestions outlive their sessions, so keep only the most recently updated threads. */
 const MAX_PROMPT_SUGGESTIONS = 256;
+/** The profile a session of this driver loads; drivers without profiles load none. */
+const sessionProfileId = (driver: string, selection: ModelSelection) =>
+  supportsProfiles(driver) ? (selection.profileId ?? null) : null;
 const WORKING_RUN_STATUSES: ReadonlySet<string> = new Set([
   "preparing",
   "starting",
@@ -381,6 +384,8 @@ interface LiveSessionEntry {
   readonly supportsMultipleProviderThreads: boolean;
   /** The opening thread's profile servers; threads that join the session get them too. */
   readonly profileMcpServers: ReadonlyArray<ResolvedMcpServer>;
+  /** The profile loaded at open; the session serves no other. */
+  readonly profileId: string | null;
   readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly eventSubscribers: Ref.Ref<
@@ -769,6 +774,7 @@ export const layerWithOptions = (
                 left.name.localeCompare(right.name),
               ),
               tools.disabledSkills,
+              tools.disabledAgentMcpServers,
             );
       /** Labs: points servers T3 signed in to at /mcp/up/<name>; anything else is unchanged. */
       const routeThroughGateway = Effect.fn("ProviderSessionManagerV2.routeThroughGateway")(
@@ -3554,6 +3560,59 @@ export const layerWithOptions = (
           ),
         );
 
+      // The own thread's starting run is not work the session would lose; its background work is.
+      const threadIsWorking = (threadId: ThreadId, own: boolean) =>
+        Effect.zipWith(
+          projectionStore.getThreadRecords(threadId, ["runs"]),
+          projectionStore.getThreadShell(threadId),
+          ({ runs }, shell) =>
+            (!own && runs.some((run) => WORKING_RUN_STATUSES.has(run.status))) ||
+            (shell?.pendingBackgroundTasks?.length ?? 0) > 0,
+        ).pipe(Effect.orElseSucceed(() => true));
+      /** A session serves only the profile it opened with, so a run on another one gets a fresh session. */
+      const releaseForOtherProfile = Effect.fn("ProviderSessionManagerV2.releaseForOtherProfile")(
+        function* (input: {
+          readonly threadId: ThreadId;
+          readonly providerSessionId: ProviderSessionId;
+          readonly modelSelection: ModelSelection;
+        }) {
+          const entry = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
+          if (
+            entry === undefined ||
+            entry.profileId === sessionProfileId(entry.runtime.driver, input.modelSelection)
+          )
+            return;
+          const working = yield* Effect.filter([...entry.attachedThreadIds], (threadId) =>
+            threadIsWorking(threadId, threadId === input.threadId),
+          );
+          if (working.length > 0 || entry.busyTurns.size > 0) {
+            return yield* new ProviderSessionOpenError({
+              instanceId: input.modelSelection.instanceId,
+              providerSessionId: input.providerSessionId,
+              cause:
+                "This session still has work running with another profile. Wait for it to finish, or press Stop, then send the message again.",
+            });
+          }
+          yield* Effect.logInfo("Provider session restarts for another profile", {
+            providerSessionId: input.providerSessionId,
+            threadId: input.threadId,
+          });
+          yield* releaseEntry({
+            providerSessionId: input.providerSessionId,
+            reason: "manual_shutdown",
+            detail: "The thread's profile changed.",
+          }).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProviderSessionCloseError({
+                  providerSessionId: input.providerSessionId,
+                  cause,
+                }),
+            ),
+          );
+        },
+      );
+
       return ProviderSessionManagerV2.of({
         shutdown,
         checkCompatible: Effect.fn("ProviderSessionManagerV2.checkCompatible")(function* (input) {
@@ -3561,301 +3620,319 @@ export const layerWithOptions = (
           yield* checkDriver(input, live?.runtime.driver ?? (yield* lookupAdapter(input)).driver);
         }),
         open: (input) =>
-          sessionOpen.withLock(
-            input.providerSessionId,
-            Effect.gen(function* () {
-              const cwd = input.runtimePolicy.cwd;
-              if (cwd !== null) {
-                const workspaceIsDirectory = yield* fileSystem.stat(cwd).pipe(
-                  Effect.map((stat) => stat.type === "Directory"),
-                  Effect.catch((error) => Effect.succeed(error.reason._tag !== "NotFound")),
-                );
-                if (!workspaceIsDirectory) {
-                  return yield* new ProviderWorkspaceMissingError({
-                    threadId: input.threadId,
-                    cwd,
-                  });
-                }
-              }
-              const key = sessionKey(input.providerSessionId);
-              const existing = (yield* Ref.get(sessions)).get(key);
-              const target = {
-                providerSessionId: input.providerSessionId,
-                instanceId: input.modelSelection.instanceId,
-                expectedDriver: input.expectedDriver,
-              };
-              if (existing !== undefined) {
-                yield* checkDriver(target, existing.runtime.driver);
-                const attached = existing.attachedThreadIds.has(input.threadId);
-                if (!attached && !existing.supportsMultipleProviderThreads) {
-                  return yield* new ProviderSessionOpenError({
-                    instanceId: input.modelSelection.instanceId,
-                    providerSessionId: input.providerSessionId,
-                    cause: `Provider ${existing.runtime.driver} does not support attaching multiple app threads to one session.`,
-                  });
-                }
-                if (!attached) yield* agentScope.clear(input.threadId);
-                yield* ensureThreadAttached({
-                  providerSessionId: input.providerSessionId,
-                  threadId: input.threadId,
-                  providerInstanceId: existing.runtime.instanceId,
-                });
-                yield* touchActivity(input.providerSessionId);
-                return existing.exposedRuntime;
-              }
-
-              const adapter = yield* lookupAdapter(target);
-              yield* checkDriver(target, adapter.driver);
-              let profileInstructions: string | undefined;
-              let providerSettings: ResolvedProviderSettings | undefined;
-              let profileServers: ReadonlyArray<ResolvedMcpServer> = [];
-              let profileSkillDirectories: ReadonlyArray<string> | undefined;
-              const profileId = input.modelSelection.profileId;
-              if (
-                profileId &&
-                supportsProfiles(adapter.driver) &&
-                Option.isSome(config) &&
-                Option.isSome(serverSettings)
-              ) {
-                const settings = yield* serverSettings.value.getSettings.pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new ProviderSessionOpenError({
-                        instanceId: input.modelSelection.instanceId,
-                        providerSessionId: input.providerSessionId,
-                        cause,
-                      }),
-                  ),
-                );
-                const loaded = yield* profiles.load(
-                  Profiles.resolveFolder(config.value.baseDir, settings.profilesFolder),
-                );
-                providerSettings = Object.hasOwn(loaded.providerSettings, profileId)
-                  ? loaded.providerSettings[profileId]?.find(
-                      (entry) => entry._tag === adapter.driver,
-                    )
-                  : undefined;
-                profileInstructions = Object.hasOwn(loaded.instructions, profileId)
-                  ? loaded.instructions[profileId]
-                  : undefined;
-                const warning = Object.hasOwn(loaded.catalog.profiles, profileId)
-                  ? loaded.catalog.profiles[profileId]?.warning
-                  : undefined;
-                if (loaded.catalog.error || warning || profileInstructions === undefined)
-                  return yield* new ProviderSessionOpenError({
-                    instanceId: input.modelSelection.instanceId,
-                    providerSessionId: input.providerSessionId,
-                    profileWarning:
-                      loaded.catalog.error ??
-                      warning ??
-                      `Profile ${profileId} no longer exists. Select another profile or No profile.`,
-                  });
-                profileSkillDirectories = loaded.catalog.profiles[profileId]?.skills.map((skill) =>
-                  path.join(loaded.catalog.folder, ".agents", "skills", skill),
-                );
-                const servers = Object.hasOwn(loaded.mcpServers, profileId)
-                  ? loaded.mcpServers[profileId]
-                  : undefined;
-                if (servers !== undefined && PROFILE_MCP_DRIVERS.has(adapter.driver)) {
-                  // A Tools server of the same name wins even when off, so its profile twin
-                  // never starts, needs no command permission, and has no secrets read.
-                  const projectId = yield* projectionStore.getThread(input.threadId).pipe(
-                    Effect.map((thread) => thread.projectId),
-                    Effect.orElseSucceed(() => null),
-                  );
-                  const toolsNames = resolveProjectSettings(settings, projectId).settings
-                    .mcpServers;
-                  profileServers = yield* resolveProfileMcpServers({
-                    servers: Object.fromEntries(
-                      Object.entries(servers).filter(([name]) => !Object.hasOwn(toolsNames, name)),
-                    ),
-                    allowCommands: settings.profilesMcpCommands,
-                    resolver: secretResolver,
-                  }).pipe(
-                    Effect.mapError(
-                      (profileWarning) =>
-                        new ProviderSessionOpenError({
-                          instanceId: input.modelSelection.instanceId,
-                          providerSessionId: input.providerSessionId,
-                          profileWarning,
-                        }),
-                    ),
-                  );
-                }
-              }
-              if (profileInstructions !== undefined)
-                yield* Effect.logInfo("Profile applied to provider session", {
-                  profileId,
-                  threadId: input.threadId,
-                  providerSessionId: input.providerSessionId,
-                  instructionCharacters: profileInstructions.length,
-                  mcpServers: profileServers.map((server) => server.name),
-                });
-              const prepared = yield* prepareMcpSession(
-                input.threadId,
-                input.modelSelection.instanceId,
-                profileServers,
-              );
-              const mcpCredentialId = prepared.mcpCredentialId;
-              let reservationDropped = mcpCredentialId === undefined;
-              const dropReservation = Effect.sync(() => {
-                if (!reservationDropped && mcpCredentialId !== undefined) {
-                  reservationDropped = true;
-                  dropMcpCredentialReservation(input.threadId, mcpCredentialId);
-                }
-              });
-              const sessionScope = yield* Scope.fork(sessionScopes);
-              // Keep port discovery scanning while any provider session is open, including ACP/Muse.
-              if (Option.isSome(portDiscovery)) {
-                const releaseAgent = portDiscovery.value.trackAgent();
-                yield* Scope.addFinalizer(sessionScope, Effect.sync(releaseAgent));
-              }
-              // Added before the adapter's finalizers so it runs after them: the pump drains shutdown events first.
-              const sessionClosed = yield* Deferred.make<void>();
-              yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
-              yield* agentScope.clear(input.threadId);
-              const runtime = yield* installationGate
-                .execute(
-                  input.modelSelection.instanceId,
-                  adapter.openSession({
-                    threadId: input.threadId,
-                    providerSessionId: input.providerSessionId,
-                    modelSelection: input.modelSelection,
-                    runtimePolicy: input.runtimePolicy,
-                    promptSuggestions: promptSuggestionsEnabled,
-                    backgroundCompaction: backgroundCompactionEnabled,
-                    ...(profileInstructions === undefined ? {} : { profileInstructions }),
-                    ...(providerSettings === undefined ? {} : { providerSettings }),
-                    ...(profileSkillDirectories?.length ? { profileSkillDirectories } : {}),
-                    ...(input.resumeFromSession === undefined
-                      ? {}
-                      : { resumeFromSession: input.resumeFromSession }),
-                    ...(input.initialNativeThreadId === undefined
-                      ? {}
-                      : { initialNativeThreadId: input.initialNativeThreadId }),
-                    ...(input.initialProviderItemIdentityVersion === undefined
-                      ? {}
-                      : {
-                          initialProviderItemIdentityVersion:
-                            input.initialProviderItemIdentityVersion,
-                        }),
-                  }),
-                )
-                .pipe(
-                  Effect.provideService(Scope.Scope, sessionScope),
-                  // Bound scope close after cleanup; a wedged finalizer must not hold the open lock or interrupter.
-                  Effect.onError(() =>
-                    dropReservation.pipe(
-                      Effect.andThen(
-                        prepared.issued
-                          ? clearMcpSession(input.threadId, mcpCredentialId)
-                          : Effect.void,
-                      ),
-                      Effect.ensuring(
-                        closeScopeWithin(sessionScope, {
-                          providerSessionId: input.providerSessionId,
-                          reason: "open_failed",
-                        }),
-                      ),
-                    ),
-                  ),
-                  Effect.mapError(
-                    (cause) =>
-                      new ProviderSessionOpenError({
-                        instanceId: input.modelSelection.instanceId,
-                        providerSessionId: input.providerSessionId,
-                        cause,
-                      }),
-                  ),
-                  withMetrics({
-                    counter: providerSessionsTotal,
-                    attributes: { provider: adapter.driver, operation: "open" },
-                  }),
-                );
-              const eventSubscribers = yield* Ref.make<
-                ReadonlyMap<number, Queue.Queue<ProviderSessionEventSignal, Cause.Done>>
-              >(new Map());
-              const exposedRuntime = decorateRuntime(runtime, eventSubscribers);
-              const entry: LiveSessionEntry = {
-                attachedThreadIds: new Set([input.threadId]),
-                loadedProviderThreadKeyByThread: new Map(),
-                mcpCredentialIdByThread:
-                  mcpCredentialId === undefined
-                    ? new Map()
-                    : new Map([[input.threadId, mcpCredentialId]]),
-                supportsMultipleProviderThreads:
-                  runtime.providerSession.capabilities.sessions
-                    .supportsMultipleProviderThreadsPerSession,
-                profileMcpServers: profileServers,
-                runtime,
-                exposedRuntime,
-                eventSubscribers,
-                requestEventPermit: yield* Semaphore.make(1),
-                scope: sessionScope,
-                openGeneration: yield* Ref.updateAndGet(openGenerations, (last) => last + 1),
-                idleGeneration: 0,
-                busyTurns: new Set(),
-                idleFiber: null,
-                pinnedSinceMs: null,
-                idleThreadUnloads: new Map(),
-              };
-              // Publish the entry and its generation in one step, so an interruption cannot leave a
-              // live replacement whose release still looks stale.
-              yield* Ref.update(sessions, (current) => {
-                const updated = new Map(current);
-                updated.set(key, entry);
-                latestOpenGeneration.set(key, entry.openGeneration);
-                return updated;
-              });
-              yield* dropReservation;
-              // Deletion plans and commits under this lock: it either sees this attachment and
-              // detaches it, or committed first and this open must not outlive the thread.
-              yield* withActivityError(
+          releaseForOtherProfile(input).pipe(
+            Effect.andThen(
+              sessionOpen.withLock(
                 input.providerSessionId,
-                threadCommands.withLock(
-                  input.threadId,
-                  Effect.gen(function* () {
-                    const thread = yield* projectionStore.findThread(input.threadId);
-                    if (thread !== null && thread.deletedAt !== null) {
-                      return yield* new ProviderSessionOpenError({
-                        instanceId: runtime.instanceId,
-                        providerSessionId: input.providerSessionId,
-                        cause: `Thread ${input.threadId} was deleted while its session opened.`,
+                Effect.gen(function* () {
+                  const cwd = input.runtimePolicy.cwd;
+                  if (cwd !== null) {
+                    const workspaceIsDirectory = yield* fileSystem.stat(cwd).pipe(
+                      Effect.map((stat) => stat.type === "Directory"),
+                      Effect.catch((error) => Effect.succeed(error.reason._tag !== "NotFound")),
+                    );
+                    if (!workspaceIsDirectory) {
+                      return yield* new ProviderWorkspaceMissingError({
+                        threadId: input.threadId,
+                        cwd,
                       });
                     }
-                    yield* writeProviderSessionEvents({
-                      runtime,
-                      threadIds: [input.threadId],
-                      type: "provider-session.attached",
-                      payload: runtime.providerSession,
+                  }
+                  const key = sessionKey(input.providerSessionId);
+                  const existing = (yield* Ref.get(sessions)).get(key);
+                  const target = {
+                    providerSessionId: input.providerSessionId,
+                    instanceId: input.modelSelection.instanceId,
+                    expectedDriver: input.expectedDriver,
+                  };
+                  if (existing !== undefined) {
+                    yield* checkDriver(target, existing.runtime.driver);
+                    if (
+                      existing.profileId !==
+                      sessionProfileId(existing.runtime.driver, input.modelSelection)
+                    ) {
+                      return yield* new ProviderSessionOpenError({
+                        instanceId: input.modelSelection.instanceId,
+                        providerSessionId: input.providerSessionId,
+                        cause:
+                          "This session was just opened with another profile. Send the message again.",
+                      });
+                    }
+                    const attached = existing.attachedThreadIds.has(input.threadId);
+                    if (!attached && !existing.supportsMultipleProviderThreads) {
+                      return yield* new ProviderSessionOpenError({
+                        instanceId: input.modelSelection.instanceId,
+                        providerSessionId: input.providerSessionId,
+                        cause: `Provider ${existing.runtime.driver} does not support attaching multiple app threads to one session.`,
+                      });
+                    }
+                    if (!attached) yield* agentScope.clear(input.threadId);
+                    yield* ensureThreadAttached({
+                      providerSessionId: input.providerSessionId,
+                      threadId: input.threadId,
+                      providerInstanceId: existing.runtime.instanceId,
                     });
-                  }),
-                ),
-              ).pipe(
-                // Release on interruption too; no event pump or idle timer exists to clean up yet.
-                Effect.onError((cause) =>
-                  releaseEntry(
-                    Cause.hasInterruptsOnly(cause)
-                      ? {
-                          providerSessionId: input.providerSessionId,
-                          reason: "manual_shutdown",
-                          detail: "The provider session start was interrupted.",
+                    yield* touchActivity(input.providerSessionId);
+                    return existing.exposedRuntime;
+                  }
+
+                  const adapter = yield* lookupAdapter(target);
+                  yield* checkDriver(target, adapter.driver);
+                  let profileInstructions: string | undefined;
+                  let providerSettings: ResolvedProviderSettings | undefined;
+                  let profileServers: ReadonlyArray<ResolvedMcpServer> = [];
+                  let profileSkillDirectories: ReadonlyArray<string> | undefined;
+                  const profileId = input.modelSelection.profileId;
+                  if (
+                    profileId &&
+                    supportsProfiles(adapter.driver) &&
+                    Option.isSome(config) &&
+                    Option.isSome(serverSettings)
+                  ) {
+                    const settings = yield* serverSettings.value.getSettings.pipe(
+                      Effect.mapError(
+                        (cause) =>
+                          new ProviderSessionOpenError({
+                            instanceId: input.modelSelection.instanceId,
+                            providerSessionId: input.providerSessionId,
+                            cause,
+                          }),
+                      ),
+                    );
+                    const loaded = yield* profiles.load(
+                      Profiles.resolveFolder(config.value.baseDir, settings.profilesFolder),
+                    );
+                    providerSettings = Object.hasOwn(loaded.providerSettings, profileId)
+                      ? loaded.providerSettings[profileId]?.find(
+                          (entry) => entry._tag === adapter.driver,
+                        )
+                      : undefined;
+                    profileInstructions = Object.hasOwn(loaded.instructions, profileId)
+                      ? loaded.instructions[profileId]
+                      : undefined;
+                    const warning = Object.hasOwn(loaded.catalog.profiles, profileId)
+                      ? loaded.catalog.profiles[profileId]?.warning
+                      : undefined;
+                    if (loaded.catalog.error || warning || profileInstructions === undefined)
+                      return yield* new ProviderSessionOpenError({
+                        instanceId: input.modelSelection.instanceId,
+                        providerSessionId: input.providerSessionId,
+                        profileWarning:
+                          loaded.catalog.error ??
+                          warning ??
+                          `Profile ${profileId} no longer exists. Select another profile or No profile.`,
+                      });
+                    profileSkillDirectories = loaded.catalog.profiles[profileId]?.skills.map(
+                      (skill) => path.join(loaded.catalog.folder, ".agents", "skills", skill),
+                    );
+                    const servers = Object.hasOwn(loaded.mcpServers, profileId)
+                      ? loaded.mcpServers[profileId]
+                      : undefined;
+                    if (servers !== undefined && PROFILE_MCP_DRIVERS.has(adapter.driver)) {
+                      // A Tools server of the same name wins even when off, so its profile twin
+                      // never starts, needs no command permission, and has no secrets read.
+                      const projectId = yield* projectionStore.getThread(input.threadId).pipe(
+                        Effect.map((thread) => thread.projectId),
+                        Effect.orElseSucceed(() => null),
+                      );
+                      const toolsNames = resolveProjectSettings(settings, projectId).settings
+                        .mcpServers;
+                      profileServers = yield* resolveProfileMcpServers({
+                        servers: Object.fromEntries(
+                          Object.entries(servers).filter(
+                            ([name]) => !Object.hasOwn(toolsNames, name),
+                          ),
+                        ),
+                        allowCommands: settings.profilesMcpCommands,
+                        resolver: secretResolver,
+                      }).pipe(
+                        Effect.mapError(
+                          (profileWarning) =>
+                            new ProviderSessionOpenError({
+                              instanceId: input.modelSelection.instanceId,
+                              providerSessionId: input.providerSessionId,
+                              profileWarning,
+                            }),
+                        ),
+                      );
+                    }
+                  }
+                  if (profileInstructions !== undefined)
+                    yield* Effect.logInfo("Profile applied to provider session", {
+                      profileId,
+                      threadId: input.threadId,
+                      providerSessionId: input.providerSessionId,
+                      instructionCharacters: profileInstructions.length,
+                      mcpServers: profileServers.map((server) => server.name),
+                    });
+                  const prepared = yield* prepareMcpSession(
+                    input.threadId,
+                    input.modelSelection.instanceId,
+                    profileServers,
+                  );
+                  const mcpCredentialId = prepared.mcpCredentialId;
+                  let reservationDropped = mcpCredentialId === undefined;
+                  const dropReservation = Effect.sync(() => {
+                    if (!reservationDropped && mcpCredentialId !== undefined) {
+                      reservationDropped = true;
+                      dropMcpCredentialReservation(input.threadId, mcpCredentialId);
+                    }
+                  });
+                  const sessionScope = yield* Scope.fork(sessionScopes);
+                  // Keep port discovery scanning while any provider session is open, including ACP/Muse.
+                  if (Option.isSome(portDiscovery)) {
+                    const releaseAgent = portDiscovery.value.trackAgent();
+                    yield* Scope.addFinalizer(sessionScope, Effect.sync(releaseAgent));
+                  }
+                  // Added before the adapter's finalizers so it runs after them: the pump drains shutdown events first.
+                  const sessionClosed = yield* Deferred.make<void>();
+                  yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
+                  yield* agentScope.clear(input.threadId);
+                  const runtime = yield* installationGate
+                    .execute(
+                      input.modelSelection.instanceId,
+                      adapter.openSession({
+                        threadId: input.threadId,
+                        providerSessionId: input.providerSessionId,
+                        modelSelection: input.modelSelection,
+                        runtimePolicy: input.runtimePolicy,
+                        promptSuggestions: promptSuggestionsEnabled,
+                        backgroundCompaction: backgroundCompactionEnabled,
+                        ...(profileInstructions === undefined ? {} : { profileInstructions }),
+                        ...(providerSettings === undefined ? {} : { providerSettings }),
+                        ...(profileSkillDirectories?.length ? { profileSkillDirectories } : {}),
+                        ...(input.resumeFromSession === undefined
+                          ? {}
+                          : { resumeFromSession: input.resumeFromSession }),
+                        ...(input.initialNativeThreadId === undefined
+                          ? {}
+                          : { initialNativeThreadId: input.initialNativeThreadId }),
+                        ...(input.initialProviderItemIdentityVersion === undefined
+                          ? {}
+                          : {
+                              initialProviderItemIdentityVersion:
+                                input.initialProviderItemIdentityVersion,
+                            }),
+                      }),
+                    )
+                    .pipe(
+                      Effect.provideService(Scope.Scope, sessionScope),
+                      // Bound scope close after cleanup; a wedged finalizer must not hold the open lock or interrupter.
+                      Effect.onError(() =>
+                        dropReservation.pipe(
+                          Effect.andThen(
+                            prepared.issued
+                              ? clearMcpSession(input.threadId, mcpCredentialId)
+                              : Effect.void,
+                          ),
+                          Effect.ensuring(
+                            closeScopeWithin(sessionScope, {
+                              providerSessionId: input.providerSessionId,
+                              reason: "open_failed",
+                            }),
+                          ),
+                        ),
+                      ),
+                      Effect.mapError(
+                        (cause) =>
+                          new ProviderSessionOpenError({
+                            instanceId: input.modelSelection.instanceId,
+                            providerSessionId: input.providerSessionId,
+                            cause,
+                          }),
+                      ),
+                      withMetrics({
+                        counter: providerSessionsTotal,
+                        attributes: { provider: adapter.driver, operation: "open" },
+                      }),
+                    );
+                  const eventSubscribers = yield* Ref.make<
+                    ReadonlyMap<number, Queue.Queue<ProviderSessionEventSignal, Cause.Done>>
+                  >(new Map());
+                  const exposedRuntime = decorateRuntime(runtime, eventSubscribers);
+                  const entry: LiveSessionEntry = {
+                    attachedThreadIds: new Set([input.threadId]),
+                    loadedProviderThreadKeyByThread: new Map(),
+                    mcpCredentialIdByThread:
+                      mcpCredentialId === undefined
+                        ? new Map()
+                        : new Map([[input.threadId, mcpCredentialId]]),
+                    supportsMultipleProviderThreads:
+                      runtime.providerSession.capabilities.sessions
+                        .supportsMultipleProviderThreadsPerSession,
+                    profileMcpServers: profileServers,
+                    profileId: sessionProfileId(adapter.driver, input.modelSelection),
+                    runtime,
+                    exposedRuntime,
+                    eventSubscribers,
+                    requestEventPermit: yield* Semaphore.make(1),
+                    scope: sessionScope,
+                    openGeneration: yield* Ref.updateAndGet(openGenerations, (last) => last + 1),
+                    idleGeneration: 0,
+                    busyTurns: new Set(),
+                    idleFiber: null,
+                    pinnedSinceMs: null,
+                    idleThreadUnloads: new Map(),
+                  };
+                  // Publish the entry and its generation in one step, so an interruption cannot leave a
+                  // live replacement whose release still looks stale.
+                  yield* Ref.update(sessions, (current) => {
+                    const updated = new Map(current);
+                    updated.set(key, entry);
+                    latestOpenGeneration.set(key, entry.openGeneration);
+                    return updated;
+                  });
+                  yield* dropReservation;
+                  // Deletion plans and commits under this lock: it either sees this attachment and
+                  // detaches it, or committed first and this open must not outlive the thread.
+                  yield* withActivityError(
+                    input.providerSessionId,
+                    threadCommands.withLock(
+                      input.threadId,
+                      Effect.gen(function* () {
+                        const thread = yield* projectionStore.findThread(input.threadId);
+                        if (thread !== null && thread.deletedAt !== null) {
+                          return yield* new ProviderSessionOpenError({
+                            instanceId: runtime.instanceId,
+                            providerSessionId: input.providerSessionId,
+                            cause: `Thread ${input.threadId} was deleted while its session opened.`,
+                          });
                         }
-                      : {
-                          providerSessionId: input.providerSessionId,
-                          reason: "runtime_error",
-                          detail: "Failed to persist the provider-session attachment.",
-                        },
-                  ).pipe(logReleaseFailure(input.providerSessionId)),
-                ),
-              );
-              yield* startEventPump(entry, sessionClosed);
-              if (adapter.retired !== undefined) {
-                yield* releaseWhenRetired(entry, adapter.retired, sessionClosed);
-              }
-              yield* scheduleIdleRelease(input.providerSessionId);
-              return exposedRuntime;
-            }),
+                        yield* writeProviderSessionEvents({
+                          runtime,
+                          threadIds: [input.threadId],
+                          type: "provider-session.attached",
+                          payload: runtime.providerSession,
+                        });
+                      }),
+                    ),
+                  ).pipe(
+                    // Release on interruption too; no event pump or idle timer exists to clean up yet.
+                    Effect.onError((cause) =>
+                      releaseEntry(
+                        Cause.hasInterruptsOnly(cause)
+                          ? {
+                              providerSessionId: input.providerSessionId,
+                              reason: "manual_shutdown",
+                              detail: "The provider session start was interrupted.",
+                            }
+                          : {
+                              providerSessionId: input.providerSessionId,
+                              reason: "runtime_error",
+                              detail: "Failed to persist the provider-session attachment.",
+                            },
+                      ).pipe(logReleaseFailure(input.providerSessionId)),
+                    ),
+                  );
+                  yield* startEventPump(entry, sessionClosed);
+                  if (adapter.retired !== undefined) {
+                    yield* releaseWhenRetired(entry, adapter.retired, sessionClosed);
+                  }
+                  yield* scheduleIdleRelease(input.providerSessionId);
+                  return exposedRuntime;
+                }),
+              ),
+            ),
           ),
         isLive: (providerSessionId) =>
           Ref.get(sessions).pipe(

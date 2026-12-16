@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import { derive } from "@t3tools/provider-core/server/IdAllocator";
 
 import { Provider, Story, Thread } from "../Story.ts";
 
@@ -107,5 +108,104 @@ describe("Spec: Provider Sessions", () => {
         assert.deepEqual(errorItem.retry, retry);
       }),
     );
+  });
+
+  describe("profiles", () => {
+    const codex = ProviderInstanceId.make("codex");
+    const alpha = { instanceId: codex, model: "profile-model", profileId: "alpha" };
+    const beta = { instanceId: codex, model: "profile-model", profileId: "beta" };
+    const alphaSession = derive.providerSession({ providerInstanceId: codex, profileId: "alpha" });
+    const betaSession = derive.providerSession({ providerInstanceId: codex, profileId: "beta" });
+
+    it.effect("gives threads on different profiles different shared sessions", () => {
+      const story = Story.make({
+        name: "profile-shared-sessions",
+        defaultModel: alpha,
+        profiles: ["alpha", "beta"],
+        providers: { codex: { driver: "codex", scriptOpenSession: true } },
+      });
+      const t1 = Thread.ref("profile-alpha");
+      const t2 = Thread.ref("profile-beta");
+      return story(
+        Story.when(Thread.create(t1)),
+        Story.when(Thread.send(t1, "one", { modelSelection: alpha })),
+        Story.call(Provider.openSession, { threadId: t1 }),
+        Story.succeed(Provider.openSession),
+        Story.turnStarts(t1, "one"),
+        Story.emit(Provider.turnCompleted(t1)),
+        Story.when(Thread.create(t2)),
+        Story.when(Thread.send(t2, "two", { modelSelection: beta })),
+        // Joining t1's session would run t2 with alpha's instructions.
+        Story.call(Provider.openSession, { threadId: t2 }),
+        Story.succeed(Provider.openSession),
+        Story.turnStarts(t2, "two"),
+        Story.projection(t1, (p) => {
+          assert.equal(p.providerThreads[0]?.providerSessionId, alphaSession);
+        }),
+        Story.projection(t2, (p) => {
+          assert.equal(p.providerThreads[0]?.providerSessionId, betaSession);
+        }),
+      );
+    });
+
+    it.effect("moves a thread to its new profile's session and unloads it from the old one", () => {
+      const story = Story.make({
+        name: "profile-shared-switch",
+        defaultModel: alpha,
+        profiles: ["alpha", "beta"],
+        providers: { codex: { driver: "codex", scriptOpenSession: true } },
+      });
+      const t1 = Thread.ref("profile-switch-shared");
+      return story(
+        Story.when(Thread.create(t1)),
+        Story.when(Thread.send(t1, "one", { modelSelection: alpha })),
+        Story.call(Provider.openSession, { threadId: t1 }),
+        Story.succeed(Provider.openSession),
+        Story.turnStarts(t1, "one"),
+        Story.emit(Provider.turnCompleted(t1)),
+        Story.when(Thread.send(t1, "two", { modelSelection: beta })),
+        Story.call(Provider.unloadThread, { threadId: t1 }),
+        Story.succeed(Provider.unloadThread),
+        Story.call(Provider.openSession, { threadId: t1 }),
+        Story.succeed(Provider.openSession),
+        Story.turnStarts(t1, "two"),
+        Story.projection(t1, (p) => {
+          assert.deepEqual(
+            p.providerSessions.map((session) => session.id),
+            [betaSession],
+          );
+          assert.equal(p.providerThreads[0]?.providerSessionId, betaSession);
+        }),
+      );
+    });
+
+    it.effect("reopens a thread's own session when its profile changes", () => {
+      const story = Story.make({
+        name: "profile-own-session-switch",
+        defaultModel: alpha,
+        profiles: ["alpha", "beta"],
+        providers: {
+          codex: {
+            driver: "codex",
+            scriptOpenSession: true,
+            capabilities: { sessions: { supportsMultipleProviderThreadsPerSession: false } },
+          },
+        },
+      });
+      const t1 = Thread.ref("profile-switch-own");
+      return story(
+        Story.when(Thread.create(t1)),
+        Story.when(Thread.send(t1, "one", { modelSelection: alpha })),
+        Story.call(Provider.openSession, { threadId: t1 }),
+        Story.succeed(Provider.openSession),
+        Story.turnStarts(t1, "one"),
+        Story.emit(Provider.turnCompleted(t1)),
+        Story.when(Thread.send(t1, "two", { modelSelection: beta })),
+        // The live session loaded alpha when it opened.
+        Story.call(Provider.openSession, { threadId: t1 }),
+        Story.succeed(Provider.openSession),
+        Story.turnStarts(t1, "two"),
+      );
+    });
   });
 });

@@ -39,6 +39,7 @@ it.effect("gives each profile its own shared session and recognizes all of them"
 
     assert.equal(ids.derive.providerSession({ providerInstanceId: codex, profileId: null }), plain);
     assert.notEqual(coder, plain);
+    assert.notInclude(coder, "coder");
     assert.isTrue(IdAllocator.isSharedProviderSession(plain, codex));
     assert.isTrue(IdAllocator.isSharedProviderSession(coder, codex));
     assert.isFalse(

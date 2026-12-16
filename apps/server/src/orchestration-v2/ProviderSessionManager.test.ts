@@ -2332,7 +2332,7 @@ it.effect("loads profiles only when opening a session and rereads them after clo
       yield* manager.close(providerSessionId);
       yield* manager.open(input);
       assert.deepEqual(opened, ["First profile instruction", "Updated profile instruction"]);
-      yield* manager.close(providerSessionId);
+      // Another profile on the live session restarts it rather than reusing coder's.
       yield* manager.open({ ...input, modelSelection: { ...modelSelection, profileId: null } });
       assert.isUndefined(opened.at(-1));
       assert.isUndefined(resolved.at(-1));

@@ -70,10 +70,7 @@ export function decideProviderSessionTransition(input: {
         break;
     }
   }
-  // A session loads its profile when it opens, so a new profile needs a new session.
-  const profileChanged =
-    (current.modelSelection.profileId ?? null) !== (target.modelSelection.profileId ?? null);
-  if (instanceChanged || runtimeChanged || workspaceChanged || profileChanged) {
+  if (instanceChanged || runtimeChanged || workspaceChanged) {
     return { type: "restart_and_resume" };
   }
 

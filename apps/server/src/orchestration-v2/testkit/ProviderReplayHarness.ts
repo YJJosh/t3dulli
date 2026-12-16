@@ -62,6 +62,7 @@ import {
 
 export function makeReplayServerConfig(
   scenario: string,
+  profiles: ReadonlyArray<string> = [],
 ): Effect.Effect<
   ServerConfig.ServerConfig["Service"],
   PlatformError.PlatformError,
@@ -75,6 +76,16 @@ export function makeReplayServerConfig(
       prefix: `t3-orchestration-v2-replay-${safeScenario}-`,
     });
     const stateDir = path.join(baseDir, "userdata");
+    if (profiles.length > 0) {
+      yield* fs.makeDirectory(path.join(baseDir, "profiles", "prompts"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(baseDir, "profiles", "profiles.json"),
+        `{"profiles":{${profiles.map((id) => `"${id}":{"prompts":["${id}"],"skills":[]}`).join(",")}}}`,
+      );
+      for (const id of profiles) {
+        yield* fs.writeFileString(path.join(baseDir, "profiles", "prompts", `${id}.md`), id);
+      }
+    }
     const logsDir = path.join(stateDir, "logs");
     const providerLogsDir = path.join(logsDir, "provider");
     const terminalLogsDir = path.join(logsDir, "terminals");
@@ -196,6 +207,8 @@ export interface ProviderReplayLayerOptions {
   readonly continueThreadsAfterServerUpdate?: boolean;
   readonly threadGroupsEnabled?: boolean;
   readonly responseStreamingMode?: ResponseStreamingMode;
+  /** Profiles written to the server's profiles folder, each with its id as its instructions. */
+  readonly profiles?: ReadonlyArray<string>;
   /** Server settings over the harness defaults, such as to enable a provider instance. */
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   /** Lets a test hold a projection read open to order concurrent dispatches. */
@@ -286,7 +299,7 @@ export function layerWithRegistry<Error>(
 ) {
   const layerServerConfig = Layer.effect(
     ServerConfig.ServerConfig,
-    makeReplayServerConfig(scenario.name).pipe(Effect.orDie),
+    makeReplayServerConfig(scenario.name, options.profiles).pipe(Effect.orDie),
   ).pipe(Layer.provide(NodeServices.layer));
   // A thread without a worktree would otherwise fall back to process.cwd(), so checkpoints
   // would run git against the checkout running the tests and race its other users.
