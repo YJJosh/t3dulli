@@ -2438,6 +2438,69 @@ it.effect("ignores selected profiles for providers without profile support", () 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect(
+  "keeps a busy session's profile until its work ends, then restarts with the new one",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(`${root}/profiles/prompts`, { recursive: true });
+      yield* fs.writeFileString(
+        `${root}/profiles/profiles.json`,
+        JSON.stringify({
+          profiles: {
+            alpha: { prompts: ["alpha"], skills: [] },
+            beta: { prompts: ["beta"], skills: [] },
+          },
+        }),
+      );
+      yield* fs.writeFileString(`${root}/profiles/prompts/alpha.md`, "Alpha");
+      yield* fs.writeFileString(`${root}/profiles/prompts/beta.md`, "Beta");
+      const state = yield* Ref.make(emptyState);
+      const backgroundWork = yield* Ref.make(true);
+      const opened: Array<string | undefined> = [];
+      yield* Effect.gen(function* () {
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const ids = yield* IdAllocator.IdAllocatorV2;
+        const threadId = ThreadId.make("thread-profile-busy");
+        yield* sink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator: ids, threadId, now: yield* DateTime.now }),
+          ],
+        });
+        const input = {
+          threadId,
+          providerSessionId: yield* ids.allocate.providerSession({
+            providerInstanceId: modelSelection.instanceId,
+            threadId,
+          }),
+          modelSelection: { ...modelSelection, profileId: "alpha" },
+          runtimePolicy,
+        };
+        const alpha = yield* manager.open(input);
+        const beta = { ...input, modelSelection: { ...modelSelection, profileId: "beta" } };
+        assert.strictEqual(yield* manager.open(beta), alpha);
+        yield* Ref.set(backgroundWork, false);
+        assert.notStrictEqual(yield* manager.open(beta), alpha);
+        assert.deepEqual(opened, ["Alpha", "Beta"]);
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            state,
+            idleTimeoutMs: 60_000,
+            serverSettingsLayer: ServerSettings.layerTest(),
+            hasPendingBackgroundWork: Ref.get(backgroundWork),
+            beforeOpen: (input) =>
+              Effect.sync(() => {
+                opened.push(input.profileInstructions);
+              }),
+          }).pipe(Layer.provide(ServerConfig.layerTest(root, root))),
+        ),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 // regression: #41178 idle release closed the agent scope/descendant tracker and killed dev servers
 it.effect(
   "ProviderSessionManagerV2 defers idle release while an attached thread has a listening agent server, and releases on stop or detach",

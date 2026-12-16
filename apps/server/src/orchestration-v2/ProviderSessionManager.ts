@@ -3578,7 +3578,7 @@ export const layerWithOptions = (
           readonly providerSessionId: ProviderSessionId;
           readonly modelSelection: ModelSelection;
           readonly anyProfile?: boolean;
-        }) {
+        }): Effect.fn.Return<void, ProviderSessionCloseError> {
           const key = sessionKey(input.providerSessionId);
           const entry = (yield* Ref.get(sessions)).get(key);
           if (
@@ -3587,10 +3587,17 @@ export const layerWithOptions = (
             entry.profileId === sessionProfileId(entry.runtime.driver, input.modelSelection)
           )
             return;
+          if (entry.busyTurns.size > 0) return;
           const working = yield* Effect.filter([...entry.attachedThreadIds], (threadId) =>
             threadIsWorking(threadId, threadId === input.threadId),
           );
-          if (working.length > 0 || entry.busyTurns.size > 0) return;
+          if (working.length > 0) return;
+          // A starting run hides its thread's tasks from the shell; the process still knows them.
+          const runtimeWork = yield* (
+            entry.runtime.hasPendingBackgroundWork ?? Effect.succeed(false)
+          ).pipe(Effect.catchCause(() => Effect.succeed(true)));
+          // Closing the session would also stop a dev server the agent started.
+          if (runtimeWork || (yield* hasListeningAgentServerFor(entry.attachedThreadIds))) return;
           yield* Effect.logInfo("Provider session restarts for another profile", {
             providerSessionId: input.providerSessionId,
             threadId: input.threadId,
@@ -3610,6 +3617,9 @@ export const layerWithOptions = (
                 }),
             ),
           );
+          // A kept entry changed meanwhile, so check it again rather than reuse its profile.
+          if ((yield* Ref.get(sessions)).get(key) !== undefined)
+            return yield* releaseForOtherProfile(input);
         },
       );
 
