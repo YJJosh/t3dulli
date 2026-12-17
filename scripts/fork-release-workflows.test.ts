@@ -127,11 +127,11 @@ describe("fork release safety", () => {
     ).toBe("previous_tag=v0.1.9-dulli.1\n");
     expect(resolvePreviousTag("v0.1.9-dulli.1", ["v0.1.9"])).toBe("previous_tag=\n");
   });
-  it("gates every artifact and publish job on typecheck and release integration tests", () => {
+  it("gates every artifact and publish job on the repo check and release integration tests", () => {
     const workflow = readWorkflow("fork-desktop-release.yml");
     const preflight = workflow.jobs.preflight;
-    const typecheck = preflight?.steps?.find((step) => step.name === "Typecheck");
-    expect(typecheck?.run).toBe("vp run typecheck");
+    const check = preflight?.steps?.find((step) => step.name === "Check");
+    expect(check?.run).toBe("vp run check");
     const serverTests = preflight?.steps?.find(
       (step) => step.name === "Test release server integrations",
     );
@@ -168,7 +168,7 @@ describe("fork release safety", () => {
       expect(integrations?.run).toContain(file);
       expect(NodeFS.existsSync(NodePath.resolve(import.meta.dirname, "..", file))).toBe(true);
     }
-    for (const step of [typecheck, integrations, serverTests]) {
+    for (const step of [check, integrations, serverTests]) {
       expect(step?.if).toBeUndefined();
       expect(step?.["continue-on-error"]).toBeUndefined();
     }
