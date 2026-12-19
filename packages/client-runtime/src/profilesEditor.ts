@@ -9,7 +9,7 @@ import {
   type ProviderSettingsFile,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export const PROFILE_DRIVERS = ["claudeAgent", "codex", "pi"] as const;
@@ -25,7 +25,7 @@ const PROFILE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 export function profileNameError(
   name: string,
   taken: ReadonlyArray<string>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (name.length === 0) return resolve(msg("Enter a name."));
   if (name.length > 128) return resolve(msg("Use at most 128 characters."));
@@ -41,7 +41,7 @@ const isMcpServerName = Schema.is(McpServerName);
 export function mcpServerNameError(
   name: string,
   taken: ReadonlyArray<string>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (/^t3[-_]?code/i.test(name)) return resolve(msg("Names starting with t3-code are T3's own."));
   // Agents take the same names as Settings → Tools.
@@ -58,7 +58,7 @@ export function mcpServerError(
     readonly url?: string;
     readonly command?: string;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (server.command !== undefined)
     return server.command.trim() === ""
@@ -303,7 +303,7 @@ export type JsonObjectParse =
   | { readonly ok: false; readonly error: string };
 
 /** Blank is no advanced keys; anything else must be a JSON object. */
-export function parseJsonObject(text: string, resolve: M = mFallback): JsonObjectParse {
+export function parseJsonObject(text: string, resolve: M = mSource): JsonObjectParse {
   if (text.trim() === "") return { ok: true, value: undefined };
   let value: unknown;
   try {
@@ -378,7 +378,7 @@ export function syncStatusText(
     readonly canWrite: boolean;
     readonly status: ProfilesSyncStatus | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly text: string; readonly tone: "muted" | "warning" | "error" } {
   if (!input.connected) return { text: resolve(msg("Not connected")), tone: "muted" };
   if (!input.canWrite) {

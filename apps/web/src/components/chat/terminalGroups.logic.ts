@@ -1,7 +1,7 @@
 import type { TerminalSummary } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react";
+import { msg, plural, part, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 export interface ThreadTerminalGroups {
   readonly running: ReadonlyArray<TerminalSummary>;
@@ -29,7 +29,7 @@ export function groupThreadTerminals(
 export function terminalGroupLabel(
   group: "running" | "settled",
   count: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return group === "running"
     ? resolve(
@@ -42,7 +42,7 @@ export function terminalGroupLabel(
 
 export function terminalStatusLabel(
   summary: TerminalSummary,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (summary.status === "error") return resolve(msg({ context: "terminal status" })`Error`);
   if (summary.status === "exited") {

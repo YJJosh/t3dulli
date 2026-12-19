@@ -22,7 +22,7 @@ import { msg, T, useGT, Var, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useOpenInPreferredEditor } from "../../editorPreferences";
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { useEnvironments } from "../../state/environments";
 import {
@@ -81,11 +81,14 @@ import { useSearchableSetting } from "./settingsSearch";
 const EMPTY_PROFILES: ProfilesFile = { profiles: {} };
 const isProfilesError = Schema.is(ProfilesError);
 
-function failureMessage(result: { readonly cause: Cause.Cause<unknown> }) {
+function failureMessage(
+  result: { readonly cause: Cause.Cause<unknown> },
+  resolve: MessageResolver,
+) {
   const error = squashAtomCommandFailure(result);
   return {
     conflict: isProfilesError(error) && error.reason === "conflict",
-    message: error instanceof Error ? error.message : m(msg("Something went wrong.")),
+    message: error instanceof Error ? error.message : resolve(msg("Something went wrong.")),
   };
 }
 
@@ -177,7 +180,7 @@ function EnvironmentProfiles({ environmentId }: { environmentId: EnvironmentId }
     });
     setSaving(false);
     if (result._tag === "Success") return result.value;
-    const failure = failureMessage(result);
+    const failure = failureMessage(result, messages);
     if (failure.conflict) {
       onConflict();
       editorQuery.refresh();
@@ -593,7 +596,7 @@ function FolderAndSync(props: {
                 toastManager.add({
                   type: "error",
                   title: gt`Could not open the profiles folder`,
-                  description: failureMessage(result).message,
+                  description: failureMessage(result, messages).message,
                 });
               }}
             >
@@ -1234,7 +1237,7 @@ function SkillsSection(props: {
       toastManager.add({ type: "success", title: done });
       return true;
     }
-    setFailure(failureMessage(result).message);
+    setFailure(failureMessage(result, messages).message);
     return false;
   };
 
