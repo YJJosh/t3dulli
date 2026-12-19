@@ -25,8 +25,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  ChatAttachmentId,
   type ChatAttachment,
+  ChatAttachmentId,
   ChatFileAttachment,
   ChatImageAttachment,
   CheckpointId,
@@ -39,6 +39,7 @@ import {
   type OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderThread,
   ProviderDriverKind,
+  ProviderInstanceId,
   ProviderSessionId,
   ProviderTurnId,
   RunAttemptId,
@@ -81,6 +82,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as TestClock from "effect/testing/TestClock";
 
 import { attachmentRelativePath } from "../../attachmentStore.ts";
+import * as ServerConfig from "../../config.ts";
 import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";
 import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
 import { MessageToolkit } from "../../mcp/toolkits/message/tools.ts";
@@ -100,6 +102,7 @@ import {
   withClaudeCodeModelRoutes,
 } from "../../provider/ClaudeModelCatalog.ts";
 import { resolveProviderCatalog } from "../../provider/ModelManifest.ts";
+import * as ClaudeSessionInventory from "../../provider/ClaudeSessionInventory.ts";
 import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import { withInlineContext } from "../ContextHandoffDelivery.ts";
 import { WorkflowAgentTranscriptReadObserver } from "../workflowAgentTranscript.ts";
@@ -4557,6 +4560,53 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
 });
 
 describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
+  it.effect("records what Claude reports across sessions and reloads the union", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const inventoryLayer = ClaudeSessionInventory.layer.pipe(
+        Layer.provide(ServerConfig.layerTest(root, root)),
+      );
+      const instanceId = ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID;
+      const expected = {
+        tools: ["Bash", "Read"],
+        plugins: ["formatter@tools", "reviewer@community"],
+        skills: ["explain", "review"],
+        lastSeen: 60_000,
+      };
+      yield* Effect.gen(function* () {
+        const inventory = yield* ClaudeSessionInventory.ClaudeSessionInventory;
+        const report = Effect.fnUntraced(function* (
+          tools: ReadonlyArray<string>,
+          skills: ReadonlyArray<string>,
+        ) {
+          const h = yield* makeClaudeHarness();
+          yield* h.startTurn("Hello");
+          yield* h.claude.emitAndWait(
+            F.init({
+              tools,
+              skills,
+              plugins: [
+                { name: "formatter@tools", path: "/plugins/formatter" },
+                { name: "reviewer", path: "/claude/plugins/cache/community/reviewer/1.0" },
+                { name: "local", path: "/workspace/local" },
+              ],
+            }),
+          );
+        });
+        yield* report(["Read", "Bash", "mcp__t3-code__read", "mcp__other__tool"], ["review"]);
+        yield* TestClock.adjust("1 minute");
+        yield* report(["Read"], ["explain"]);
+        assert.deepEqual(yield* inventory.get(instanceId), expected);
+        assert.isUndefined(yield* inventory.get(ProviderInstanceId.make("other-claude")));
+      }).pipe(Effect.provide(inventoryLayer), Effect.scoped);
+      yield* Effect.gen(function* () {
+        const inventory = yield* ClaudeSessionInventory.ClaudeSessionInventory;
+        assert.deepEqual(yield* inventory.get(instanceId), expected);
+      }).pipe(Effect.provide(inventoryLayer), Effect.scoped);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   const MCP_APP_CAPABILITIES = [
     "mcp_tool_ui_meta_v1",
     "mcp_read_resource_v1",
