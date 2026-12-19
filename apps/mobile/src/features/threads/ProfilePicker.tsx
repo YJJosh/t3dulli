@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { openSettings } from "../settings/settings-navigation";
 import { updateComposerDraftSettings } from "../../state/use-composer-drafts";
 import type { EnvironmentId, ModelSelection, ServerConfig, ThreadId } from "@t3tools/contracts";
@@ -20,6 +20,7 @@ export function ProfilePicker(props: {
   draftKey?: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   // Settings → Refresh and opening the menu update this query, not the connection's config copy.
   const fresh = useEnvironmentQuery(
@@ -75,7 +76,7 @@ export function ProfilePicker(props: {
         }
         if (props.draftKey)
           updateComposerDraftSettings(props.draftKey, { modelSelection: picked.selection });
-        else selectThreadModel(props, picked.selection);
+        else selectThreadModel(props, picked.selection, m);
         Dialog.alert(
           gt`Profile selected`,
           `${picked.notice ? `${picked.notice}\n\n` : ""}${gt`Applies at the next session start. Stop and restart the thread to apply immediately.`}`,

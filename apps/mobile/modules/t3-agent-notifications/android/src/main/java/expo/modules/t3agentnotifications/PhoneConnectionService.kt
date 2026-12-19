@@ -48,12 +48,14 @@ class PhoneConnectionService : Service() {
 
     @Volatile var active = false
       private set
+
     fun start(context: Context) {
       ContextCompat.startForegroundService(
         context,
         Intent(context, PhoneConnectionService::class.java)
       )
     }
+
     fun setEnabled(context: Context, enabled: Boolean) {
       val prefs = PhoneConnectionStore.preferences(context)
       val wasEnabled = prefs.getBoolean("enabled", false)
@@ -88,6 +90,7 @@ class PhoneConnectionService : Service() {
       handler.post { if (running) connections.forEach { it.networkAvailable() } }
     }
   }
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -212,6 +215,7 @@ class PhoneConnectionService : Service() {
           override fun onFailure(call: Call, e: IOException) {
             handler.post { failed(current) }
           }
+
           override fun onResponse(call: Call, response: Response) {
             val status = response.code
             val ticket = response.use {
@@ -259,6 +263,7 @@ class PhoneConnectionService : Service() {
           request(webSocket, "phone-config", "server.getConfig", JSONObject())
         }
       }
+
       override fun onMessage(webSocket: WebSocket, text: String) {
         runCatching {
           parser.execute {
@@ -296,6 +301,7 @@ class PhoneConnectionService : Service() {
           }
         }.onFailure { handler.post { failed(current) } }
       }
+
       override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
         handler.post {
           // The server demands an exact protocol match, so either side may need the update.
@@ -312,9 +318,11 @@ class PhoneConnectionService : Service() {
           }
         }
       }
+
       override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
         webSocket.close(code, reason)
       }
+
       override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
         handler.post { failed(current) }
       }
@@ -339,6 +347,7 @@ class PhoneConnectionService : Service() {
     @Suppress("CyclomaticComplexMethod") // One branch per RPC frame kind.
     private fun receive(item: JSONObject) {
       val prefs = PhoneConnectionStore.preferences(this@PhoneConnectionService)
+
       fun show(thread: JSONObject) {
         val decision = state.thread(environment, thread, prefs.getLong("since", Long.MAX_VALUE))
         decision.clear.forEach {

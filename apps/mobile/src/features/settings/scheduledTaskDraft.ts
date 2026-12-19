@@ -6,6 +6,7 @@ import type {
   RuntimeMode,
   ScheduledTask,
   ScheduledTaskThreadMode,
+  ScheduledTaskSendMode,
   ScheduledTaskUpsertSchedule,
   ScheduledTaskWebhookSignature,
   ThreadId,
@@ -15,8 +16,11 @@ import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
+  webhookDedupeDraft,
+  webhookDedupeDraftChanged,
   webhookFilterDrafts,
   webhookFilterDraftsChanged,
+  type WebhookDedupeDraft,
   type WebhookFilterDraft,
 } from "@t3tools/client-runtime/scheduled-task-webhook";
 import {
@@ -52,7 +56,7 @@ export function scheduledTaskDefaultModel(
   });
 }
 
-export type ScheduleDraft = {
+export type ScheduleDraft = WebhookDedupeDraft & {
   readonly mode: "fixed_time" | "once" | "interval" | "webhook";
   readonly timeOfDay: string;
   /** ISO time for a one-time run. Empty until the user picks the "Once" mode. */
@@ -61,9 +65,6 @@ export type ScheduleDraft = {
   readonly intervalMinutes: string;
   readonly signature: ScheduledTaskWebhookSignature | null;
   readonly maxDeliveryAgeMinutes: string;
-  readonly replayKey: string;
-  readonly coalesceKey: string;
-  readonly coalesceWindowSeconds: string;
   readonly filters: ReadonlyArray<WebhookFilterDraft>;
   /** The filter rows the form opened with. */
   readonly savedFilters: ReadonlyArray<WebhookFilterDraft>;
@@ -107,12 +108,7 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
         ...DEFAULT_SCHEDULE,
         mode: "webhook",
         signature: task.schedule.signature,
-        replayKey: task.schedule.dedupe?.replayKey ?? "",
-        coalesceKey: task.schedule.dedupe?.coalesceKey ?? "",
-        coalesceWindowSeconds:
-          task.schedule.dedupe?.coalesceWindowSeconds === undefined
-            ? ""
-            : String(task.schedule.dedupe.coalesceWindowSeconds),
+        ...webhookDedupeDraft(task.schedule.dedupe),
         maxDeliveryAgeMinutes:
           task.schedule.maxDeliveryAgeMinutes == null
             ? ""
@@ -127,7 +123,10 @@ export function parseIntervalMinutes(value: string): number {
   return Number(value.trim().replace(",", "."));
 }
 
-export function scheduleFromDraft(draft: ScheduleDraft): ScheduledTaskUpsertSchedule | null {
+export function scheduleFromDraft(
+  draft: ScheduleDraft,
+  sendWebhookSettings = false,
+): ScheduledTaskUpsertSchedule | null {
   if (draft.mode === "webhook") {
     const maxDeliveryAgeMinutes = parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes);
     if (maxDeliveryAgeMinutes === undefined) return null;
@@ -158,7 +157,7 @@ export function scheduleFromDraft(draft: ScheduleDraft): ScheduledTaskUpsertSche
               prefix: draft.signature.prefix,
             },
       maxDeliveryAgeMinutes,
-      ...(replayKey || coalesceKey || coalesceWindowSeconds !== undefined
+      ...(sendWebhookSettings || webhookDedupeDraftChanged(draft)
         ? {
             dedupe: {
               ...(replayKey ? { replayKey } : {}),
@@ -166,9 +165,9 @@ export function scheduleFromDraft(draft: ScheduleDraft): ScheduledTaskUpsertSche
               ...(coalesceWindowSeconds === undefined ? {} : { coalesceWindowSeconds }),
             },
           }
-        : { dedupe: {} }),
+        : {}),
       // Only edited filters are sent; the server keeps the stored ones otherwise.
-      ...(webhookFilterDraftsChanged(draft.savedFilters, draft.filters)
+      ...(sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters)
         ? { filters: parsedFilters.filters }
         : {}),
     };
@@ -206,6 +205,8 @@ export type ScheduledTaskDraft = {
   readonly threadId: ThreadId | null;
   readonly modelSelection: ModelSelection | null;
   readonly modelSelectionIsExplicit: boolean;
+  /** Kept apart from the model, so picking another model or project keeps the profile. */
+  readonly profileId: ModelSelection["profileId"];
   readonly schedule: ScheduleDraft;
   readonly threadMode: ScheduledTaskThreadMode;
   readonly workspace: Workspace;
@@ -214,6 +215,7 @@ export type ScheduledTaskDraft = {
   readonly enabled: boolean;
   readonly startFromOrigin: boolean;
   readonly runtimeMode: RuntimeMode;
+  readonly sendMode: ScheduledTaskSendMode;
   readonly gateScript: string;
 };
 
@@ -225,6 +227,8 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.threadId,
     draft.modelSelection?.instanceId,
     draft.modelSelection?.model,
+    // JSON writes undefined and null alike, but only null means "No profile".
+    draft.profileId === undefined ? "" : draft.profileId,
     [...(draft.modelSelection?.options ?? [])]
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((option) => [option.id, option.value]),
@@ -245,6 +249,7 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.enabled,
     draft.startFromOrigin,
     draft.runtimeMode,
+    draft.sendMode,
     draft.gateScript,
   ]);
 }
@@ -308,6 +313,7 @@ export function createDraft(
     threadId: null,
     modelSelection,
     modelSelectionIsExplicit: false,
+    profileId: undefined,
     schedule: DEFAULT_SCHEDULE,
     threadMode: "new_thread",
     workspace: "worktree",
@@ -316,6 +322,7 @@ export function createDraft(
     enabled: true,
     startFromOrigin: true,
     runtimeMode: "full-access",
+    sendMode: "queue",
     gateScript: "",
   };
 }
@@ -329,11 +336,13 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
     threadId: task.threadId,
     modelSelection: task.modelSelection,
     modelSelectionIsExplicit: true,
+    profileId: task.modelSelection.profileId,
     schedule: scheduleDraftForTask(task),
     threadMode: scheduledTaskThreadMode(task),
     ...workspaceDraft(task.workspaceStrategy),
     enabled: task.enabled,
     runtimeMode: task.runtimeMode,
+    sendMode: task.sendMode,
     gateScript: task.gateScript ?? "",
   };
 }
