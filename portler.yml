@@ -20,6 +20,8 @@ services:
     env:
       # Bind through the CLI; HOST would also pin HMR for remote browsers.
       HOST: ""
+      # An agent's shell inherits its T3 server's host, and the dev proxy follows it.
+      T3CODE_HOST: 127.0.0.1
       T3CODE_PORT: server.port
       T3CODE_SINGLE_ORIGIN_DEV: "1"
       VITE_DESKTOP_BUILD_BRAND: dulli
