@@ -148,4 +148,27 @@ it("shows a scheduled task the profile and model its next run takes", () => {
   assert.equal(view("removed").choice, "removed");
   const unsupported = { instanceId: ProviderInstanceId.make("opencode"), model: "x" };
   assert.deepEqual(applyProfile(unsupported, source, { keepModel: false }), unsupported);
+
+  // A default profile that names another provider must not lock the task into itself.
+  const moving = {
+    ...source,
+    profiles: { dulli: { prompts: [], skills: [], provider: claude, model: "opus" } },
+    selection: unsupported,
+    createdByAgent: false,
+  };
+  assert.deepInclude(scheduledTaskProfile({ ...moving, profileId: undefined }), {
+    selectable: true,
+    supported: true,
+    setsModel: true,
+  });
+  assert.deepInclude(scheduledTaskProfile({ ...moving, profileId: null }), {
+    selectable: true,
+    supported: false,
+    setsModel: false,
+  });
+  // With no default set, unset still differs from "No profile": a later default applies to it.
+  assert.equal(
+    scheduledTaskProfile({ ...moving, defaultId: null, profileId: undefined }).choice,
+    DEFAULT_PROFILE_CHOICE,
+  );
 });

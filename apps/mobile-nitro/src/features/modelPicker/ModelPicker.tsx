@@ -87,7 +87,8 @@ export type DraftModelPickerTarget = {
   readonly projectId: ProjectId | null;
   readonly selection: ModelSelection | null;
   readonly runtimeMode: RuntimeMode;
-  readonly onSelectModel: (selection: ModelSelection) => void;
+  /** Returns false to refuse, so the open sheet keeps the current selection. */
+  readonly onSelectModel: (selection: ModelSelection) => boolean | void;
   readonly onUpdateRuntimeMode: (runtimeMode: RuntimeMode) => void;
 };
 type PickerTarget = ThreadRef | DraftModelPickerTarget;
@@ -713,8 +714,8 @@ function ModelPickerContent() {
     const applySelection = (next: ModelSelection) => {
       if (target === null) return;
       if (isDraftTarget(target)) {
+        if (target.onSelectModel(next) === false) return;
         appAtomRegistry.set(targetAtom, { ...target, selection: next });
-        target.onSelectModel(next);
       } else {
         selectThreadModel(target, next);
       }

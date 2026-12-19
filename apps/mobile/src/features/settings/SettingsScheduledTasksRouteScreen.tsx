@@ -784,9 +784,7 @@ function TaskForm({
     draft.threadId === null
       ? (profile?.view?.shown ?? draft.modelSelection)
       : (boundThread?.modelSelection ?? null);
-  const defaultProfileLabel = profile?.defaultId
-    ? gt`Default (${{ name: profile.defaultId }})`
-    : null;
+  const defaultProfileLabel = gt`Default (${{ name: profile?.defaultId ?? gt`No profile` }})`;
   const modelOptions = buildModelOptions(config, null, undefined, draft.projectId);
   // Existing webhook tasks keep the option so they can still switch to a timer.
   const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
@@ -1062,21 +1060,17 @@ function TaskForm({
               label={gt({ context: "noun, agent profile picker" })`Profile`}
               borderTop
               value={
-                draft.threadId === null &&
-                profile.view?.choice === DEFAULT_PROFILE_CHOICE &&
-                defaultProfileLabel
+                draft.threadId === null && profile.view?.choice === DEFAULT_PROFILE_CHOICE
                   ? defaultProfileLabel
                   : (shownSelection?.profileId ?? gt`No profile`)
               }
               onOpen={profile.refresh}
               // Bound runs use the thread's own profile, and some providers have none.
               actions={
-                draft.threadId !== null || profile.view?.supported !== true
+                draft.threadId !== null || profile.view?.selectable !== true
                   ? []
                   : [
-                      ...(defaultProfileLabel
-                        ? [{ id: DEFAULT_PROFILE_CHOICE, title: defaultProfileLabel }]
-                        : []),
+                      { id: DEFAULT_PROFILE_CHOICE, title: defaultProfileLabel },
                       { id: "", title: gt`No profile` },
                       ...Object.entries(profile.profiles).map(([id, entry]) => ({
                         id,

@@ -1713,7 +1713,10 @@ const make = Effect.gen(function* () {
 
   const projectDefaultModelSelection = Effect.fn(
     "OrchestratorMcpService.projectDefaultModelSelection",
-  )(function* (project: Effect.Success<ReturnType<typeof requireProject>>) {
+  )(function* (
+    project: Effect.Success<ReturnType<typeof requireProject>>,
+    profileId: ModelSelection["profileId"],
+  ) {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
@@ -1724,9 +1727,10 @@ const make = Effect.gen(function* () {
         "invalid_request",
         `Project ${project.id} has no default model, so this caller cannot pick one for it.`,
       );
-    // No model was chosen, so the default profile may pick it, as in the composer.
-    return selection.profileId === undefined
-      ? yield* threadManagement.withProfile(selection, { keepModel: false })
+    // No model was chosen, so the requested or default profile may pick it, as in the composer.
+    const requested = yield* withRequestedProfile(selection, profileId);
+    return profileId !== undefined || selection.profileId === undefined
+      ? yield* threadManagement.withProfile(requested, { keepModel: false })
       : selection;
   });
   const withRequestedProfile = Effect.fn("OrchestratorMcpService.withRequestedProfile")(function* (
@@ -1746,6 +1750,15 @@ const make = Effect.gen(function* () {
     }
     return { ...selection, profileId };
   });
+  const refuseProfileForBoundThread = (bound: boolean, profileId: ModelSelection["profileId"]) =>
+    bound && profileId
+      ? Effect.fail(
+          failure(
+            "invalid_request",
+            "Runs in a bound thread use that thread's profile. Pass bindToCurrentThread: false to run in new threads with this profile.",
+          ),
+        )
+      : Effect.void;
   const secretRequests = yield* SecretRequests.SecretRequests;
 
   const requireCapability = (scope: McpInvocationScope) =>
@@ -2888,10 +2901,11 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
-      const modelSelection = yield* withRequestedProfile(
-        parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project)),
-        input.profileId,
-      );
+      yield* refuseProfileForBoundThread(bindToCurrentThread, input.profileId);
+      const modelSelection =
+        parent === undefined
+          ? yield* projectDefaultModelSelection(project, input.profileId)
+          : yield* withRequestedProfile(parent.thread.modelSelection, input.profileId);
       const derivedTitle = promptTitle(input.prompt);
       const title =
         firstLineTitle(input.title) ?? (derivedTitle.length > 0 ? derivedTitle : "Scheduled task");
@@ -3010,6 +3024,7 @@ const make = Effect.gen(function* () {
             : input.bindToCurrentThread && parent !== undefined
               ? parent.thread.id
               : null;
+        yield* refuseProfileForBoundThread(threadId !== null, input.profileId);
         // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
         const workspaceStrategy =
           (threadId === null) === (existing.threadId === null)

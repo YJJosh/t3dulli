@@ -191,7 +191,7 @@ const SETTINGS_NAV_GROUPS_WITHOUT_TOOLS = SETTINGS_NAV_GROUPS.map((group) => ({
   paths: group.paths.filter((path) => path !== "/settings/tools"),
 }));
 
-/** Sidebar groups. Tools shows only when some environment has the Labs MCP gateway on. */
+/** Sidebar groups. Tools shows when an environment has MCP servers to manage or the Labs gateway on. */
 export function settingsNavGroups(hasMcpGatewayEnvironment: boolean) {
   return hasMcpGatewayEnvironment ? SETTINGS_NAV_GROUPS : SETTINGS_NAV_GROUPS_WITHOUT_TOOLS;
 }

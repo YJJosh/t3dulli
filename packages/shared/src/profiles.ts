@@ -132,20 +132,38 @@ export function scheduledTaskProfile(
   },
 ) {
   const saved = withProfileChoice(input.selection, input.profileId);
-  const driver = input.providers.find(
-    (provider) => provider.instanceId === saved.instanceId,
-  )?.driver;
-  const shown = applyProfile(saved, input, { keepModel: input.createdByAgent });
-  const id = shown.profileId ?? null;
+  const apply = (selection: ModelSelection) =>
+    applyProfile(selection, input, { keepModel: input.createdByAgent });
+  const providerOf = (selection: ModelSelection) =>
+    input.providers.find((provider) => provider.instanceId === selection.instanceId);
+  const usesProfiles = (selection: ModelSelection) => {
+    const driver = providerOf(selection)?.driver;
+    return driver !== undefined && supportsProfiles(driver);
+  };
+  const applied = apply(saved);
+  const supported = usesProfiles(applied);
+  const id = applied.profileId ?? null;
   const profile =
-    id !== null && !input.createdByAgent && Object.hasOwn(input.profiles, id)
+    supported && id !== null && !input.createdByAgent && Object.hasOwn(input.profiles, id)
       ? input.profiles[id]
       : undefined;
   return {
     saved,
-    shown,
-    supported: driver !== undefined && supportsProfiles(driver),
-    choice: saved.profileId === undefined && input.defaultId ? DEFAULT_PROFILE_CHOICE : (id ?? ""),
+    // Profiles may name a model by an alias, which the model pickers do not know.
+    shown: {
+      ...applied,
+      model:
+        providerOf(applied)?.models.find((model) => model.aliases?.includes(applied.model))?.slug ??
+        applied.model,
+    },
+    supported,
+    // A profile can move the task to a provider that uses profiles, and "No profile" moves it back.
+    selectable:
+      usesProfiles(saved) ||
+      Object.keys(input.profiles).some((name) =>
+        usesProfiles(apply(withProfileChoice(saved, name))),
+      ),
+    choice: saved.profileId === undefined ? DEFAULT_PROFILE_CHOICE : (id ?? ""),
     setsModel:
       profile !== undefined &&
       !profile.warning &&

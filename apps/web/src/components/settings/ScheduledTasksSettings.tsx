@@ -1786,6 +1786,7 @@ function ScheduledTaskEditorForm({
           providers,
         })
       : null;
+  const defaultProfileLabel = gt`Default (${{ name: defaultProfileId ?? gt`No profile` }})`;
   const activeSelection = profile?.shown ?? chosenSelection;
   const activeInstanceId =
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
@@ -2237,7 +2238,12 @@ function ScheduledTaskEditorForm({
                   modelOptions={activeSelection.options ?? []}
                   allowPromptInjectedEffort={false}
                   includePlanAgent={selectsPlanAgent(activeSelection.options)}
-                  disabled={saving || !connected || profile?.setsEffort === true}
+                  disabled={
+                    saving ||
+                    !connected ||
+                    profile?.setsModel === true ||
+                    profile?.setsEffort === true
+                  }
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   onModelOptionsChange={(options) =>
                     setDraft((current) => ({
@@ -2259,7 +2265,7 @@ function ScheduledTaskEditorForm({
                 value={draft.threadId ? (shownProfileId ?? "") : (profile?.choice ?? "")}
                 // Bound runs use the thread's own profile.
                 disabled={
-                  saving || !connected || draft.threadId !== "" || profile?.supported !== true
+                  saving || !connected || draft.threadId !== "" || profile?.selectable !== true
                 }
                 onOpenChange={(open) => {
                   if (open) refreshProfiles();
@@ -2273,19 +2279,13 @@ function ScheduledTaskEditorForm({
               >
                 <SelectTrigger id="scheduled-task-profile" size="sm">
                   <SelectValue>
-                    {!draft.threadId &&
-                    profile?.choice === DEFAULT_PROFILE_CHOICE &&
-                    defaultProfileId
-                      ? gt`Default (${{ name: defaultProfileId }})`
+                    {!draft.threadId && profile?.choice === DEFAULT_PROFILE_CHOICE
+                      ? defaultProfileLabel
                       : (shownProfileId ?? gt`No profile`)}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
-                  {defaultProfileId ? (
-                    <SelectItem value={DEFAULT_PROFILE_CHOICE}>
-                      {gt`Default (${{ name: defaultProfileId }})`}
-                    </SelectItem>
-                  ) : null}
+                  <SelectItem value={DEFAULT_PROFILE_CHOICE}>{defaultProfileLabel}</SelectItem>
                   <SelectItem value="">
                     <T>No profile</T>
                   </SelectItem>

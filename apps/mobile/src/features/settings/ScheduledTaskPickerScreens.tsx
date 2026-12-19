@@ -58,6 +58,12 @@ export function ScheduledTaskModelPickerRouteScreen() {
 
   if (!editor) return <MissingTaskDraft />;
 
+  const explainProfileChoice = () =>
+    Dialog.alert(
+      profile?.view?.setsModel ? gt`The profile sets the model` : gt`The profile sets the effort`,
+      gt`Edit the profile, or choose another one for this task.`,
+    );
+
   return (
     <ThreadSettingsPickerScreen
       environmentId={editor.environmentId}
@@ -72,15 +78,8 @@ export function ScheduledTaskModelPickerRouteScreen() {
         )
       }
       onSelectModel={(option) => {
-        if (
-          profile?.view?.setsModel &&
-          (option.selection.instanceId !== selectedModel?.instanceId ||
-            option.selection.model !== selectedModel.model)
-        ) {
-          Dialog.alert(
-            gt`The profile sets the model`,
-            gt`Edit the profile, or choose another one for this task.`,
-          );
+        if (profile?.view?.setsModel) {
+          explainProfileChoice();
           return;
         }
         setEditor((current) =>
@@ -96,7 +95,12 @@ export function ScheduledTaskModelPickerRouteScreen() {
             : current,
         );
       }}
-      onUpdateOptionSelections={(options) =>
+      onUpdateOptionSelections={(options) => {
+        // Saving the profile's options would replace the task's own model with the profile's.
+        if (profile?.view?.setsModel || profile?.view?.setsEffort) {
+          explainProfileChoice();
+          return;
+        }
         setEditor((current) =>
           current?.draft.modelSelection
             ? {
@@ -108,8 +112,8 @@ export function ScheduledTaskModelPickerRouteScreen() {
                 },
               }
             : current,
-        )
-      }
+        );
+      }}
       runtimeMode={editor.draft.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) =>
         setEditor((current) =>

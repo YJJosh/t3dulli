@@ -540,9 +540,9 @@ function ScheduledTaskEditor(props: {
           providers: config?.providers ?? [],
         })
       : null;
-  const defaultProfileLabel = defaultProfileId
-    ? m(msg`Default (${{ name: defaultProfileId }})`)
-    : null;
+  const defaultProfileLabel = m(
+    msg`Default (${{ name: defaultProfileId ?? m(msg("No profile")) }})`,
+  );
   const shownSelection =
     draft.threadId === null
       ? (profile?.shown ?? draft.modelSelection)
@@ -905,16 +905,18 @@ function ScheduledTaskEditor(props: {
               selection: shownSelection,
               runtimeMode: effectiveRuntimeMode,
               onSelectModel: (modelSelection) => {
-                if (
-                  profile?.setsModel &&
-                  (modelSelection.instanceId !== shownSelection?.instanceId ||
-                    modelSelection.model !== shownSelection.model)
-                ) {
+                const sameModel =
+                  modelSelection.instanceId === shownSelection?.instanceId &&
+                  modelSelection.model === shownSelection.model;
+                // Its options are the profile's too; saving them would replace the task's own model.
+                if (profile?.setsModel || (profile?.setsEffort && sameModel)) {
                   void showAlert(
-                    m(msg("The profile sets the model")),
+                    profile.setsModel
+                      ? m(msg("The profile sets the model"))
+                      : m(msg("The profile sets the effort")),
                     m(msg("Edit the profile, or choose another one for this task.")),
                   );
-                  return;
+                  return false;
                 }
                 updateDraft((current) => ({
                   ...current,
@@ -932,21 +934,17 @@ function ScheduledTaskEditor(props: {
           <ValueRow
             label={m(msg({ context: "noun, agent profile picker" })`Profile`)}
             value={
-              draft.threadId === null &&
-              profile?.choice === DEFAULT_PROFILE_CHOICE &&
-              defaultProfileLabel
+              draft.threadId === null && profile?.choice === DEFAULT_PROFILE_CHOICE
                 ? defaultProfileLabel
                 : (shownSelection?.profileId ?? m(msg("No profile")))
             }
             chevron="down"
             // Bound runs use the thread's own profile, and some providers have none.
-            disabled={disabled || draft.threadId !== null || profile?.supported !== true}
+            disabled={disabled || draft.threadId !== null || profile?.selectable !== true}
             menu={
               <MenuOverlay
                 items={[
-                  ...(defaultProfileLabel
-                    ? [{ id: DEFAULT_PROFILE_CHOICE, title: defaultProfileLabel }]
-                    : []),
+                  { id: DEFAULT_PROFILE_CHOICE, title: defaultProfileLabel },
                   { id: "", title: m(msg("No profile")) },
                   ...Object.entries(profileCatalog.profiles)
                     .filter(([, entry]) => !entry.warning)

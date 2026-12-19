@@ -4115,7 +4115,13 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             getThreadShell: () => Effect.succeed(null),
             withProfile: (selection, { keepModel }) =>
               Effect.succeed(
-                keepModel ? selection : { ...selection, model: "gpt-profile", profileId: "dulli" },
+                keepModel || selection.profileId === null
+                  ? selection
+                  : {
+                      ...selection,
+                      model: selection.profileId ? `gpt-${selection.profileId}` : "gpt-profile",
+                      profileId: selection.profileId ?? "dulli",
+                    },
               ),
             profileIds: Effect.succeed(["dulli", "gonzo"]),
           }),
@@ -4185,6 +4191,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         );
         const request = { projectId, prompt: "Check the build", schedule };
         yield* mcp.scheduleTask(client, { ...request, profileId: "gonzo" });
+        yield* mcp.scheduleTask(client, { ...request, profileId: null });
         yield* mcp.updateScheduledTask(client, { scheduledTaskId: existing.id, profileId: null });
         yield* mcp.updateScheduledTask(client, { scheduledTaskId: existing.id, title: "Renamed" });
         const error = yield* mcp
@@ -4193,8 +4200,14 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         assert.equal(error.code, "invalid_request");
         assert.include(error.message, "dulli, gonzo");
         assert.deepEqual(
-          (yield* Ref.get(inputs)).map((input) => input.modelSelection.profileId),
-          ["gonzo", null, undefined],
+          (yield* Ref.get(inputs)).map((input) => input.modelSelection),
+          [
+            // The requested profile picks the model, not the default one.
+            { ...existing.modelSelection, model: "gpt-gonzo", profileId: "gonzo" },
+            { ...existing.modelSelection, profileId: null },
+            { ...existing.modelSelection, profileId: null },
+            existing.modelSelection,
+          ],
         );
       }),
     );
