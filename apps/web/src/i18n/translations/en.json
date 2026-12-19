@@ -18644,6 +18644,11 @@
   "855b8ea5de8616f2": "Checkout path",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "What should the agent do each time this runs?",
+  "0e0bc25934aa7a59": "Profile",
+  "25c11c0cd12a626c": ["Default (", ["name"], ")"],
+  "ee522d6bfb549a54": "Runs use the thread's own profile.",
+  "9d285a56ddc5753d": "The profile sets the model. Later changes to the profile apply from the next run.",
+  "7e815563fdde5474": "Later changes to the profile apply from the next run.",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Switch this task to a time or an interval, or turn it off, to save it."

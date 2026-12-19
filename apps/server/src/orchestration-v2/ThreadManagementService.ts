@@ -2,7 +2,7 @@ import * as Profiles from "../profiles/Profiles.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as Path from "effect/Path";
-import { selectProfile, supportsProfiles } from "@t3tools/shared/profiles";
+import { applyProfile } from "@t3tools/shared/profiles";
 import type {
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -459,11 +459,15 @@ export interface ThreadManagementServiceShape {
   readonly ensureLegacyTranscript: (
     threadId: ThreadId,
   ) => Effect.Effect<void, LegacyV1ThreadImporter.LegacyV1ThreadImportError>;
-  /** Adds the default profile to a selection without one; `keepModel` ignores the profile's model and effort. */
-  readonly withDefaultProfile: (
+  /**
+   * Reads the selection's profile again, or the default one when it names none; `null` stays
+   * without. `keepModel` ignores the profile's model and effort.
+   */
+  readonly withProfile: (
     selection: ModelSelection,
     options: { readonly keepModel: boolean },
   ) => Effect.Effect<ModelSelection>;
+  readonly profileIds: Effect.Effect<ReadonlyArray<string>>;
   readonly dispatch: (
     command: OrchestrationV2ServerCommand,
   ) => Effect.Effect<
@@ -924,33 +928,30 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const withDefaultProfile: ThreadManagementServiceShape["withDefaultProfile"] = Effect.fn(
-    "ThreadManagement.withDefaultProfile",
-  )(function* (current, { keepModel }) {
+  const loadProfiles = Effect.fn("ThreadManagement.loadProfiles")(function* () {
     if (
       Option.isNone(profiles) ||
       Option.isNone(config) ||
       Option.isNone(path) ||
       Option.isNone(providerRegistry)
     )
-      return current;
+      return null;
     const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
-    const loaded = yield* profiles.value.load(
+    const { catalog } = yield* profiles.value.load(
       settings.profilesFolder || path.value.join(config.value.baseDir, "profiles"),
     );
-    const id = settings.defaultProfile ?? loaded.catalog.default;
-    // With no default the selection stays unset: a null would pass on to launches as "No profile".
-    if (!id) return current;
-    const available = yield* providerRegistry.value.getProviders;
-    const picked = selectProfile(current, id, loaded.catalog.profiles[id], available);
-    const selection =
-      keepModel && picked.selection.profileId
-        ? { ...current, profileId: picked.selection.profileId }
-        : picked.selection;
-    const driver = available.find(
-      (provider) => provider.instanceId === selection.instanceId,
-    )?.driver;
-    return driver && supportsProfiles(driver) ? selection : current;
+    return {
+      profiles: catalog.profiles,
+      defaultId: settings.defaultProfile ?? catalog.default,
+      providers: yield* providerRegistry.value.getProviders,
+    };
+  });
+
+  const withProfile: ThreadManagementServiceShape["withProfile"] = Effect.fn(
+    "ThreadManagement.withProfile",
+  )(function* (current, options) {
+    const source = yield* loadProfiles();
+    return source === null ? current : applyProfile(current, source, options);
   });
 
   const dispatch: ThreadManagementServiceShape["dispatch"] = Effect.fn("ThreadManagement.dispatch")(
@@ -966,7 +967,7 @@ const make = Effect.gen(function* () {
         command = {
           ...command,
           // Agents chose or inherited their model, so they take only the profile id.
-          modelSelection: yield* withDefaultProfile(command.modelSelection, {
+          modelSelection: yield* withProfile(command.modelSelection, {
             keepModel: command.createdBy === "agent",
           }),
         };
@@ -2353,7 +2354,8 @@ const make = Effect.gen(function* () {
 
   return ThreadManagementService.of({
     ensureLegacyTranscript,
-    withDefaultProfile,
+    withProfile,
+    profileIds: loadProfiles().pipe(Effect.map((source) => Object.keys(source?.profiles ?? {}))),
     searchThreadStream: (input) =>
       Stream.unwrap(
         ensureProjectionTranscript(input.threadId).pipe(

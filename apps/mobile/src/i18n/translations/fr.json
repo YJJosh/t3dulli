@@ -2725,6 +2725,8 @@
   "386970de589b9a12": "Que doit faire l’agent à chaque fois ?",
   "0311ab4e64a48fbf": "Contexte",
   "614cb7779d6932a5": "Aucun projet disponible",
+  "8a2af63243bdcf1c": "Le profil définit le modèle",
+  "ceba2639289895a1": "Modifiez le profil ou choisissez-en un autre pour cette tâche.",
   "77a5a402f217da4b": "Permissions",
   "77a5ed2fca169850": "Les exécutions vont dans",
   "cdb305d7c5065a39": "Fil",
@@ -14335,6 +14337,7 @@
     ]
   ],
   "bbf04c5214fca9bb": "Envoi",
+  "25c11c0cd12a626c": ["Par défaut (", ["name"], ")"],
   "cb6e80b32c4159b4": "File d’attente",
   "a49146194dd37d55": "Attend la fin du tour en cours, puis démarre un nouveau tour.",
   "db00c929f2ff47c0": "Réorienter ou démarrer",

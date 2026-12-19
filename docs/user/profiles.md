@@ -5,6 +5,7 @@ A profile bundles prompt parts, skills, MCP servers and, for each provider, a na
 mobile. New threads use the default profile. A thread an agent starts keeps the profile of the agent's
 thread, also when the agent picks another model; it gets the default only when that thread has none.
 Delegated tasks start without a profile: they take neither the parent's profile nor the default.
+[Scheduled tasks](./project-settings.md#scheduled-tasks-and-webhooks) have their own profile choice.
 
 Manage everything in **Settings → Profiles**. Mobile shows the same page with fewer controls; edit
 provider settings and prompt text on web or desktop.

@@ -344,6 +344,9 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
     freshSession: scheduledTaskThreadMode(task) === "fresh_session",
     // A fresh-session or new-thread task always queues; the stored mode returns with `continue`.
     sendMode: scheduledTaskEffectiveSendMode(task),
+    ...(task.modelSelection.profileId === undefined
+      ? {}
+      : { profileId: task.modelSelection.profileId }),
     schedule: task.schedule,
     nextRunAt: task.nextRunAt,
     lastRunStatus:
@@ -1723,8 +1726,25 @@ const make = Effect.gen(function* () {
       );
     // No model was chosen, so the default profile may pick it, as in the composer.
     return selection.profileId === undefined
-      ? yield* threadManagement.withDefaultProfile(selection, { keepModel: false })
+      ? yield* threadManagement.withProfile(selection, { keepModel: false })
       : selection;
+  });
+  const withRequestedProfile = Effect.fn("OrchestratorMcpService.withRequestedProfile")(function* (
+    selection: ModelSelection,
+    profileId: ModelSelection["profileId"],
+  ) {
+    if (profileId === undefined) return selection;
+    if (profileId !== null) {
+      const known = yield* threadManagement.profileIds;
+      if (!known.includes(profileId))
+        return yield* failure(
+          "invalid_request",
+          known.length === 0
+            ? `Profile ${profileId} does not exist: this environment has no profiles.`
+            : `Profile ${profileId} does not exist. Profiles: ${known.join(", ")}.`,
+        );
+    }
+    return { ...selection, profileId };
   });
   const secretRequests = yield* SecretRequests.SecretRequests;
 
@@ -2868,8 +2888,10 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
-      const modelSelection =
-        parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
+      const modelSelection = yield* withRequestedProfile(
+        parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project)),
+        input.profileId,
+      );
       const derivedTitle = promptTitle(input.prompt);
       const title =
         firstLineTitle(input.title) ?? (derivedTitle.length > 0 ? derivedTitle : "Scheduled task");
@@ -3017,7 +3039,7 @@ const make = Effect.gen(function* () {
           workspaceStrategy,
           // Omitted keeps the stored mode, which may be one only Settings offers.
           ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
-          modelSelection: existing.modelSelection,
+          modelSelection: yield* withRequestedProfile(existing.modelSelection, input.profileId),
           runtimeMode: existing.runtimeMode,
           interactionMode: existing.interactionMode,
           createdBy: existing.createdBy,

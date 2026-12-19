@@ -3895,7 +3895,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             ...real,
             getThreadShell: (threadId) =>
               Effect.succeed(threadId === boundThreadId ? boundThread : null),
-            withDefaultProfile: (selection) => Effect.succeed(selection),
+            withProfile: (selection) => Effect.succeed(selection),
           }),
         wrapProjects: (real) =>
           ProjectService.ProjectService.of({
@@ -4113,10 +4113,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           ThreadManagementService.ThreadManagementService.of({
             ...real,
             getThreadShell: () => Effect.succeed(null),
-            withDefaultProfile: (selection, { keepModel }) =>
+            withProfile: (selection, { keepModel }) =>
               Effect.succeed(
                 keepModel ? selection : { ...selection, model: "gpt-profile", profileId: "dulli" },
               ),
+            profileIds: Effect.succeed(["dulli", "gonzo"]),
           }),
         wrapProjects: (real) =>
           ProjectService.ProjectService.of({
@@ -4166,6 +4167,34 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         assert.deepEqual(
           (yield* Ref.get(inputs)).map((input) => input.modelSelection),
           [{ ...existing.modelSelection, model: "gpt-profile", profileId: "dulli" }],
+        );
+      }),
+    );
+
+    it.effect("saves a requested profile and refuses one that does not exist", () =>
+      Effect.gen(function* () {
+        const inputs = yield* Ref.make<ReadonlyArray<ScheduledTaskUpsertInput>>([]);
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(
+            service(
+              masterRepository,
+              yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]),
+              inputs,
+            ),
+          ),
+        );
+        const request = { projectId, prompt: "Check the build", schedule };
+        yield* mcp.scheduleTask(client, { ...request, profileId: "gonzo" });
+        yield* mcp.updateScheduledTask(client, { scheduledTaskId: existing.id, profileId: null });
+        yield* mcp.updateScheduledTask(client, { scheduledTaskId: existing.id, title: "Renamed" });
+        const error = yield* mcp
+          .scheduleTask(client, { ...request, profileId: "typo" })
+          .pipe(Effect.flip);
+        assert.equal(error.code, "invalid_request");
+        assert.include(error.message, "dulli, gonzo");
+        assert.deepEqual(
+          (yield* Ref.get(inputs)).map((input) => input.modelSelection.profileId),
+          ["gonzo", null, undefined],
         );
       }),
     );

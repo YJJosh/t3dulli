@@ -42,6 +42,11 @@ import {
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
+import {
+  DEFAULT_PROFILE_CHOICE,
+  scheduledTaskProfile,
+  withProfileChoice,
+} from "@t3tools/shared/profiles";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -520,8 +525,28 @@ function ScheduledTaskEditor(props: {
   const destinationLabel = useScheduledTaskDestinationLabel(environmentId, draft.threadId);
   const boundThread = useScheduledTaskThread(environmentId, draft.threadId);
   // Bound runs use the thread's current model, so the locked row shows that one.
+  const freshProfiles = useAtomValue(serverEnvironment.profileConfig({ environmentId, input: {} }));
+  const profileCatalog =
+    AsyncResult.getOrElse(freshProfiles, () => null)?.profiles ?? config?.profiles;
+  const defaultProfileId = config?.settings.defaultProfile ?? profileCatalog?.default;
+  const profile =
+    draft.modelSelection && profileCatalog
+      ? scheduledTaskProfile({
+          selection: draft.modelSelection,
+          profileId: draft.profileId,
+          createdByAgent: task?.createdBy === "agent",
+          profiles: profileCatalog.profiles,
+          defaultId: defaultProfileId,
+          providers: config?.providers ?? [],
+        })
+      : null;
+  const defaultProfileLabel = defaultProfileId
+    ? m(msg`Default (${{ name: defaultProfileId }})`)
+    : null;
   const shownSelection =
-    draft.threadId === null ? draft.modelSelection : (boundThread?.modelSelection ?? null);
+    draft.threadId === null
+      ? (profile?.shown ?? draft.modelSelection)
+      : (boundThread?.modelSelection ?? null);
   const modelOptions = buildModelOptions(config, shownSelection, draft.projectId);
   const modelLabel =
     findModelOption(config, modelOptions, shownSelection)?.label ??
@@ -568,6 +593,7 @@ function ScheduledTaskEditor(props: {
       threadId: null,
       modelSelection: nextModel,
       modelSelectionIsExplicit: false,
+      profileId: undefined,
       baseRef: "",
       checkoutPath: "",
     };
@@ -672,7 +698,7 @@ function ScheduledTaskEditor(props: {
       schedule: planned,
       projectId: ProjectId.make(currentDraft.projectId),
       modelSelection: withImplicitFastModeSelection(
-        currentDraft.modelSelection,
+        withProfileChoice(currentDraft.modelSelection, currentDraft.profileId),
         config?.providers ?? [],
       ),
       threadId: currentDraft.threadId,
@@ -876,19 +902,66 @@ function ScheduledTaskEditor(props: {
             openModelPickerForDraft({
               environmentId,
               projectId: draft.projectId,
-              selection: draft.modelSelection,
+              selection: shownSelection,
               runtimeMode: effectiveRuntimeMode,
-              onSelectModel: (modelSelection) =>
+              onSelectModel: (modelSelection) => {
+                if (
+                  profile?.setsModel &&
+                  (modelSelection.instanceId !== shownSelection?.instanceId ||
+                    modelSelection.model !== shownSelection.model)
+                ) {
+                  void showAlert(
+                    m(msg("The profile sets the model")),
+                    m(msg("Edit the profile, or choose another one for this task.")),
+                  );
+                  return;
+                }
                 updateDraft((current) => ({
                   ...current,
                   modelSelection,
                   modelSelectionIsExplicit: true,
-                })),
+                }));
+              },
               onUpdateRuntimeMode: (runtimeMode) =>
                 updateDraft((current) => ({ ...current, runtimeMode })),
             })
           }
         />
+        {profileCatalog &&
+        (Object.keys(profileCatalog.profiles).length > 0 || shownSelection?.profileId) ? (
+          <ValueRow
+            label={m(msg({ context: "noun, agent profile picker" })`Profile`)}
+            value={
+              draft.threadId === null &&
+              profile?.choice === DEFAULT_PROFILE_CHOICE &&
+              defaultProfileLabel
+                ? defaultProfileLabel
+                : (shownSelection?.profileId ?? m(msg("No profile")))
+            }
+            chevron="down"
+            // Bound runs use the thread's own profile, and some providers have none.
+            disabled={disabled || draft.threadId !== null || profile?.supported !== true}
+            menu={
+              <MenuOverlay
+                items={[
+                  ...(defaultProfileLabel
+                    ? [{ id: DEFAULT_PROFILE_CHOICE, title: defaultProfileLabel }]
+                    : []),
+                  { id: "", title: m(msg("No profile")) },
+                  ...Object.entries(profileCatalog.profiles)
+                    .filter(([, entry]) => !entry.warning)
+                    .map(([id]) => ({ id, title: id })),
+                ].map((item) => ({ ...item, group: "profile", on: item.id === profile?.choice }))}
+                onSelect={(id) =>
+                  updateDraft((current) => ({
+                    ...current,
+                    profileId: id === DEFAULT_PROFILE_CHOICE ? undefined : id || null,
+                  }))
+                }
+              />
+            }
+          />
+        ) : null}
         <ValueRow
           label={m(msg("Permissions"))}
           value={m(runtimeModeLabel)}

@@ -1572,14 +1572,23 @@ export const layer = Layer.effect(
         const result =
           boundThreadId === null
             ? yield* Effect.exit(
-                resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
-                  Effect.flatMap((workspaceStrategy) =>
+                Effect.all({
+                  workspaceStrategy: resolveWorkspaceStrategy(
+                    active.projectId,
+                    active.workspaceStrategy,
+                  ),
+                  // Read again for each run, so edits to the profile reach a saved task.
+                  modelSelection: threadManagement.withProfile(active.modelSelection, {
+                    keepModel: active.createdBy === "agent",
+                  }),
+                }).pipe(
+                  Effect.flatMap(({ workspaceStrategy, modelSelection }) =>
                     threadLaunch.launch({
                       commandId,
                       projectId: active.projectId,
                       title: active.title,
                       titleRenamed: true,
-                      modelSelection: active.modelSelection,
+                      modelSelection,
                       runtimeMode: active.runtimeMode,
                       interactionMode: active.interactionMode,
                       workspaceStrategy,

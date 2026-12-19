@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -26,6 +26,7 @@ import {
 import { type ReactNode, useRef, useState } from "react";
 import type {
   EnvironmentId,
+  ModelSelection,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
   ScheduledTask,
@@ -149,6 +150,7 @@ import { Skeleton } from "../ui/skeleton";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { createModelSelection } from "@t3tools/shared/model";
+import { DEFAULT_PROFILE_CHOICE, scheduledTaskProfile } from "@t3tools/shared/profiles";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -234,6 +236,7 @@ const EMPTY_DRAFT: DraftState = {
   startFromOrigin: true,
   existingWorktreePath: "",
   modelSelection: null,
+  profileId: undefined,
   runtimeMode: "full-access",
   interactionMode: "default",
   gateScript: "",
@@ -1100,6 +1103,8 @@ const selectShellModelInstanceId = (shell: EnvironmentThreadShell | null) =>
   shell === null ? null : shell.modelSelection.instanceId;
 const selectShellModel = (shell: EnvironmentThreadShell | null) =>
   shell === null ? null : shell.modelSelection.model;
+const selectShellProfileId = (shell: EnvironmentThreadShell | null) =>
+  shell?.modelSelection.profileId ?? null;
 
 function ScheduledTaskThreadLink({
   environmentId,
@@ -1487,10 +1492,11 @@ function useScheduledTaskThreadTitle(
 function useScheduledTaskThreadModelSelection(
   environmentId: EnvironmentId,
   threadId: ThreadId | null,
-): { readonly instanceId: ProviderInstanceId; readonly model: string } | null {
+): Pick<ModelSelection, "instanceId" | "model" | "profileId"> | null {
   const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
   const shellInstanceId = useQuietThreadShellSelector(ref, selectShellModelInstanceId);
   const shellModel = useQuietThreadShellSelector(ref, selectShellModel);
+  const shellProfileId = useQuietThreadShellSelector(ref, selectShellProfileId);
   // The shell can omit older settled threads; their family read still carries the row.
   const family = useEnvironmentQuery(
     ref !== null && shellInstanceId === null
@@ -1498,7 +1504,7 @@ function useScheduledTaskThreadModelSelection(
       : null,
   );
   if (shellInstanceId !== null && shellModel !== null) {
-    return { instanceId: shellInstanceId, model: shellModel };
+    return { instanceId: shellInstanceId, model: shellModel, profileId: shellProfileId };
   }
   return family.data?.threads.find((row) => row.id === threadId)?.modelSelection ?? null;
 }
@@ -1752,22 +1758,45 @@ function ScheduledTaskEditorForm({
 
   const firstInstance = instanceEntries[0];
   const draftSelection = draft.modelSelection;
-  const activeSelection =
+  const chosenSelection =
     draftSelection &&
     instanceEntries.some((entry) => entry.instanceId === draftSelection.instanceId && entry.enabled)
       ? draftSelection
       : scheduledTaskDefaultModel(settings, selectedProject ?? null, instanceEntries);
-  const activeInstanceId =
-    activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
-  const activeModel = activeSelection?.model ?? "";
   const boundModelSelection = useScheduledTaskThreadModelSelection(
     environmentId,
     draft.threadId ? (draft.threadId as ThreadId) : null,
   );
+  const profileConfigAtom = serverEnvironment.profileConfig({ environmentId, input: {} });
+  const freshProfiles = useAtomValue(profileConfigAtom);
+  // Hand edits to the profiles folder reach the list when the menu opens.
+  const refreshProfiles = useAtomRefresh(profileConfigAtom);
+  const profileCatalog =
+    AsyncResult.getOrElse(freshProfiles, () => null)?.profiles ??
+    environment?.serverConfig?.profiles;
+  const defaultProfileId = settings.defaultProfile ?? profileCatalog?.default;
+  const profile =
+    chosenSelection && profileCatalog
+      ? scheduledTaskProfile({
+          selection: chosenSelection,
+          profileId: draft.profileId,
+          createdByAgent: task?.createdBy === "agent",
+          profiles: profileCatalog.profiles,
+          defaultId: defaultProfileId,
+          providers,
+        })
+      : null;
+  const activeSelection = profile?.shown ?? chosenSelection;
+  const activeInstanceId =
+    activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
+  const activeModel = activeSelection?.model ?? "";
   // Bound runs use the thread's current model, so the locked picker shows that one.
   const shownSelection = draft.threadId
     ? boundModelSelection
     : { instanceId: activeInstanceId, model: activeModel };
+  const shownProfileId = draft.threadId
+    ? boundModelSelection?.profileId
+    : activeSelection?.profileId;
   const shownInstanceId = shownSelection?.instanceId ?? activeInstanceId;
   const shownModel = shownSelection?.model ?? "";
   const activeEntry = instanceEntries.find((entry) => entry.instanceId === activeInstanceId);
@@ -1802,7 +1831,7 @@ function ScheduledTaskEditorForm({
       automaticBaseRefLoading
     )
       return;
-    const selection = activeSelection;
+    const selection = profile?.saved ?? chosenSelection;
     if (
       !draft.title.trim() ||
       !draft.prompt.trim() ||
@@ -1934,6 +1963,7 @@ function ScheduledTaskEditorForm({
                   ...unbindDraftFromThread(current),
                   projectId: defaultScheduledTaskProjectId(projectsOn(next.environmentId), scope),
                   modelSelection: null,
+                  profileId: undefined,
                   baseRef: "",
                   startFromOrigin: true,
                   existingWorktreePath: "",
@@ -2180,7 +2210,9 @@ function ScheduledTaskEditorForm({
               <ProviderModelPicker
                 environmentId={environmentId}
                 // The saved selection only seeds new threads; bound runs ignore it.
-                disabled={saving || !connected || draft.threadId !== ""}
+                disabled={
+                  saving || !connected || draft.threadId !== "" || profile?.setsModel === true
+                }
                 activeInstanceId={shownInstanceId}
                 model={shownModel}
                 lockedProvider={null}
@@ -2205,7 +2237,7 @@ function ScheduledTaskEditorForm({
                   modelOptions={activeSelection.options ?? []}
                   allowPromptInjectedEffort={false}
                   includePlanAgent={selectsPlanAgent(activeSelection.options)}
-                  disabled={saving || !connected}
+                  disabled={saving || !connected || profile?.setsEffort === true}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   onModelOptionsChange={(options) =>
                     setDraft((current) => ({
@@ -2217,6 +2249,66 @@ function ScheduledTaskEditorForm({
               ) : null}
             </div>
           </Field>
+
+          {profileCatalog && (Object.keys(profileCatalog.profiles).length > 0 || shownProfileId) ? (
+            <Field
+              label={gt({ context: "scheduled task field, agent profile" })`Profile`}
+              htmlFor="scheduled-task-profile"
+            >
+              <Select
+                value={draft.threadId ? (shownProfileId ?? "") : (profile?.choice ?? "")}
+                // Bound runs use the thread's own profile.
+                disabled={
+                  saving || !connected || draft.threadId !== "" || profile?.supported !== true
+                }
+                onOpenChange={(open) => {
+                  if (open) refreshProfiles();
+                }}
+                onValueChange={(value) =>
+                  setDraft((current) => ({
+                    ...current,
+                    profileId: value === DEFAULT_PROFILE_CHOICE ? undefined : value || null,
+                  }))
+                }
+              >
+                <SelectTrigger id="scheduled-task-profile" size="sm">
+                  <SelectValue>
+                    {!draft.threadId &&
+                    profile?.choice === DEFAULT_PROFILE_CHOICE &&
+                    defaultProfileId
+                      ? gt`Default (${{ name: defaultProfileId }})`
+                      : (shownProfileId ?? gt`No profile`)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  {defaultProfileId ? (
+                    <SelectItem value={DEFAULT_PROFILE_CHOICE}>
+                      {gt`Default (${{ name: defaultProfileId }})`}
+                    </SelectItem>
+                  ) : null}
+                  <SelectItem value="">
+                    <T>No profile</T>
+                  </SelectItem>
+                  {Object.entries(profileCatalog.profiles).map(([id, entry]) => (
+                    <SelectItem key={id} value={id} disabled={Boolean(entry.warning)}>
+                      {id}
+                      {entry.description ? `: ${entry.description}` : ""}
+                      {entry.warning ? `: ${entry.warning}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {profile?.supported === false
+                  ? gt`This provider doesn't use profiles`
+                  : draft.threadId
+                    ? gt`Runs use the thread's own profile.`
+                    : profile?.setsModel
+                      ? gt`The profile sets the model. Later changes to the profile apply from the next run.`
+                      : gt`Later changes to the profile apply from the next run.`}
+              </p>
+            </Field>
+          ) : null}
 
           <div className="space-y-3">
             {task?.schedule.type === "interval" &&

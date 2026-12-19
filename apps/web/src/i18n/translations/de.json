@@ -18930,6 +18930,11 @@
   "855b8ea5de8616f2": "Checkout-Pfad",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "Was soll der Agent bei jeder Ausführung tun?",
+  "0e0bc25934aa7a59": "Profil",
+  "25c11c0cd12a626c": ["Standard (", ["name"], ")"],
+  "ee522d6bfb549a54": "Läufe verwenden das eigene Profil des Threads.",
+  "9d285a56ddc5753d": "Das Profil legt das Modell fest. Spätere Änderungen am Profil gelten ab dem nächsten Lauf.",
+  "7e815563fdde5474": "Spätere Änderungen am Profil gelten ab dem nächsten Lauf.",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Stelle diese Aufgabe auf eine Uhrzeit oder ein Intervall um oder schalte sie aus, um sie zu speichern."

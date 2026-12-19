@@ -152,6 +152,8 @@ export interface DraftState extends WebhookDedupeDraft {
   readonly startFromOrigin: boolean;
   readonly existingWorktreePath: string;
   readonly modelSelection: ModelSelection | null;
+  /** Kept apart from the model, so picking another model or project keeps the profile. */
+  readonly profileId: ModelSelection["profileId"];
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
   readonly gateScript: string;
@@ -359,6 +361,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     sendMode: task.sendMode,
     ...workspaceDraft(task.workspaceStrategy),
     modelSelection: task.modelSelection,
+    profileId: task.modelSelection.profileId,
     runtimeMode: task.runtimeMode,
     interactionMode: task.interactionMode,
     gateScript: task.gateScript ?? "",

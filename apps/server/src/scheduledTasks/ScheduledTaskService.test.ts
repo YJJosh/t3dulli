@@ -1713,3 +1713,52 @@ it.effect(
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
+
+it.effect("each new thread reads the task's profile again", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const now = "2026-09-09T12:00:00.000Z";
+    const models = yield* Ref.make<ReadonlyArray<string | undefined>>([]);
+    const profileModel = yield* Ref.make("first");
+    yield* insertRow(sql, { id: "profiled", next: now, enabled: 1, status: "never" }, now);
+    yield* sql`UPDATE scheduled_tasks SET model_selection_json = ${'{"instanceId":"codex","model":"gpt-5","profileId":"dulli"}'}`;
+    yield* TestClock.setTime(Date.parse(now) - 1_000);
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const context = yield* Layer.build(
+          makeScheduledTaskServiceLayer({
+            sql,
+            decorateThreadManagement: (real) => ({
+              ...real,
+              withProfile: (selection, { keepModel }) =>
+                Ref.get(profileModel).pipe(
+                  Effect.map((model) =>
+                    selection.profileId === "dulli" && !keepModel
+                      ? { ...selection, model }
+                      : selection,
+                  ),
+                ),
+            }),
+            decorateLaunch: (real) => ({
+              ...real,
+              launch: (input) =>
+                Ref.update(models, (all) => [...all, input.modelSelection?.model]).pipe(
+                  Effect.as(makeStubLaunchResult(ThreadId.make("thread:profiled"), input)),
+                ),
+            }),
+          }),
+        );
+        const tasks = yield* ScheduledTaskService.ScheduledTaskService.pipe(
+          Effect.provide(context),
+        );
+        const id = ScheduledTaskId.make("profiled");
+        yield* tasks.runNow({ id });
+        yield* Ref.set(profileModel, "second");
+        yield* tasks.runNow({ id });
+        assert.deepEqual(yield* Ref.get(models), ["first", "second"]);
+        const [saved] = (yield* tasks.list()).tasks;
+        assert.equal(saved?.modelSelection.model, "gpt-5");
+      }),
+    );
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);

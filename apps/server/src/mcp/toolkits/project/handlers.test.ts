@@ -135,7 +135,7 @@ const clientLaunchHarness = (input: {
     Effect.map(ThreadManagement.ThreadManagementService, (real) =>
       ThreadManagement.ThreadManagementService.of({
         ...real,
-        withDefaultProfile: (selection, { keepModel }) =>
+        withProfile: (selection, { keepModel }) =>
           Effect.succeed(keepModel ? selection : (input.defaultProfile ?? selection)),
         // A thread exists once a launch started it.
         getThreadShell: (threadId) => {

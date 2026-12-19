@@ -12,6 +12,7 @@ import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
 import { SelectionRow } from "../../components/ui/SelectionRow";
 import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
@@ -24,7 +25,11 @@ import { useDebouncedValue, usePaginatedBranches, useThreadSearch } from "../../
 import { BranchPickerScreen } from "../threads/NewTaskContextPickerScreens";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { useScheduledTaskDestinationLabel, useScheduledTaskEditor } from "./scheduled-task-editor";
+import {
+  useScheduledTaskDestinationLabel,
+  useScheduledTaskEditor,
+  useScheduledTaskProfile,
+} from "./scheduled-task-editor";
 
 function MissingTaskDraft() {
   const gt = useGT();
@@ -41,7 +46,9 @@ export function ScheduledTaskModelPickerRouteScreen() {
   const navigation = useNavigation();
   const { editor, setEditor } = useScheduledTaskEditor();
   const config = useEnvironmentServerConfig(editor?.environmentId ?? null);
-  const selectedModel = editor?.draft.modelSelection ?? null;
+  const gt = useGT();
+  const profile = useScheduledTaskProfile(editor?.environmentId ?? null, editor?.draft ?? null);
+  const selectedModel = profile?.view?.shown ?? editor?.draft.modelSelection ?? null;
   const projectId = editor?.draft.projectId ?? null;
   const models = useMemo(
     () => buildModelOptions(config, selectedModel, undefined, projectId),
@@ -64,7 +71,18 @@ export function ScheduledTaskModelPickerRouteScreen() {
           current ? { ...current, draft: { ...current.draft, prompt } } : current,
         )
       }
-      onSelectModel={(option) =>
+      onSelectModel={(option) => {
+        if (
+          profile?.view?.setsModel &&
+          (option.selection.instanceId !== selectedModel?.instanceId ||
+            option.selection.model !== selectedModel.model)
+        ) {
+          Dialog.alert(
+            gt`The profile sets the model`,
+            gt`Edit the profile, or choose another one for this task.`,
+          );
+          return;
+        }
         setEditor((current) =>
           current
             ? {
@@ -76,8 +94,8 @@ export function ScheduledTaskModelPickerRouteScreen() {
                 },
               }
             : current,
-        )
-      }
+        );
+      }}
       onUpdateOptionSelections={(options) =>
         setEditor((current) =>
           current?.draft.modelSelection
@@ -85,7 +103,7 @@ export function ScheduledTaskModelPickerRouteScreen() {
                 ...current,
                 draft: {
                   ...current.draft,
-                  modelSelection: { ...current.draft.modelSelection, options },
+                  modelSelection: { ...(selectedModel ?? current.draft.modelSelection), options },
                   modelSelectionIsExplicit: true,
                 },
               }

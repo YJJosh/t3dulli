@@ -2686,6 +2686,8 @@
   "386970de589b9a12": "Vad ska agenten göra varje gång?",
   "0311ab4e64a48fbf": "Kontext",
   "614cb7779d6932a5": "Inga projekt tillgängliga",
+  "8a2af63243bdcf1c": "Profilen anger modellen",
+  "ceba2639289895a1": "Redigera profilen eller välj en annan för den här uppgiften.",
   "77a5a402f217da4b": "Permissions",
   "77a5ed2fca169850": "Körningar hamnar i",
   "cdb305d7c5065a39": "Tråd",
@@ -14151,6 +14153,7 @@
     ]
   ],
   "bbf04c5214fca9bb": "Leverans",
+  "25c11c0cd12a626c": ["Standard (", ["name"], ")"],
   "cb6e80b32c4159b4": "Köa",
   "a49146194dd37d55": "Väntar tills den aktuella omgången är klar och startar sedan en ny omgång.",
   "db00c929f2ff47c0": "Styr om eller starta",

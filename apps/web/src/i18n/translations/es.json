@@ -18867,6 +18867,11 @@
   "855b8ea5de8616f2": "Ruta del checkout",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "¿Qué debe hacer el agente cada vez que se ejecute?",
+  "0e0bc25934aa7a59": "Perfil",
+  "25c11c0cd12a626c": ["Predeterminado (", ["name"], ")"],
+  "ee522d6bfb549a54": "Las ejecuciones usan el perfil propio del hilo.",
+  "9d285a56ddc5753d": "El perfil define el modelo. Los cambios posteriores del perfil se aplican desde la próxima ejecución.",
+  "7e815563fdde5474": "Los cambios posteriores del perfil se aplican desde la próxima ejecución.",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Cambia esta tarea a una hora o un intervalo, o desactívala, para guardarla."

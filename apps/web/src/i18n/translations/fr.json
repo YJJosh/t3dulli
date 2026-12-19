@@ -18968,6 +18968,11 @@
   "855b8ea5de8616f2": "Chemin du checkout",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "Que doit faire l’agent à chaque exécution ?",
+  "0e0bc25934aa7a59": "Profil",
+  "25c11c0cd12a626c": ["Par défaut (", ["name"], ")"],
+  "ee522d6bfb549a54": "Les exécutions utilisent le profil propre au fil.",
+  "9d285a56ddc5753d": "Le profil définit le modèle. Les modifications ultérieures du profil s’appliquent dès la prochaine exécution.",
+  "7e815563fdde5474": "Les modifications ultérieures du profil s’appliquent dès la prochaine exécution.",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Passez cette tâche sur une heure ou un intervalle, ou désactivez-la, pour l’enregistrer."

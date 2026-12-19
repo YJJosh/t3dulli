@@ -2712,6 +2712,8 @@
   "386970de589b9a12": "O que o agente deve fazer a cada vez?",
   "0311ab4e64a48fbf": "Contexto",
   "614cb7779d6932a5": "Nenhum projeto disponível",
+  "8a2af63243bdcf1c": "O perfil define o modelo",
+  "ceba2639289895a1": "Edite o perfil ou escolha outro para esta tarefa.",
   "77a5a402f217da4b": "Permissions",
   "77a5ed2fca169850": "As execuções vão para",
   "cdb305d7c5065a39": "Thread",
@@ -14278,6 +14280,7 @@
     ]
   ],
   "bbf04c5214fca9bb": "Entrega",
+  "25c11c0cd12a626c": ["Padrão (", ["name"], ")"],
   "cb6e80b32c4159b4": "Enfileirar",
   "a49146194dd37d55": "Espera o turno atual terminar e então inicia um novo turno.",
   "db00c929f2ff47c0": "Direcionar ou iniciar",

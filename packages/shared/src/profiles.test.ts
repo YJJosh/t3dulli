@@ -1,6 +1,12 @@
 import { assert, it } from "@effect/vitest";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
-import { selectProfile, supportsProfiles } from "./profiles.ts";
+import {
+  applyProfile,
+  DEFAULT_PROFILE_CHOICE,
+  scheduledTaskProfile,
+  selectProfile,
+  supportsProfiles,
+} from "./profiles.ts";
 
 it("applies portable provider instances, warns on fallback, and keeps explicit opt-outs", () => {
   const providers = [
@@ -98,4 +104,48 @@ it("sets effort through an ACP model's own reasoning option, and skips it withou
     },
   ];
   assert.deepEqual(selectProfile(current, "p", profile, plain).selection.options, current.options);
+});
+
+it("shows a scheduled task the profile and model its next run takes", () => {
+  const claude = ProviderInstanceId.make("claudeAgent");
+  const source = {
+    profiles: {
+      dulli: { prompts: [], skills: [] },
+      fast: { prompts: [], skills: [], model: "haiku" },
+    },
+    defaultId: "dulli",
+    providers: [
+      { instanceId: claude, driver: ProviderDriverKind.make("claudeAgent"), models: [] },
+      {
+        instanceId: ProviderInstanceId.make("opencode"),
+        driver: ProviderDriverKind.make("opencode"),
+        models: [],
+      },
+    ],
+  };
+  const selection = { instanceId: claude, model: "opus" };
+  const view = (profileId: string | null | undefined, createdByAgent = false) =>
+    scheduledTaskProfile({ ...source, selection, profileId, createdByAgent });
+
+  const unset = view(undefined);
+  assert.equal(unset.choice, DEFAULT_PROFILE_CHOICE);
+  assert.equal(unset.shown.profileId, "dulli");
+  // Saving keeps it unset, so the task follows a later change of the default.
+  assert.notProperty(unset.saved, "profileId");
+
+  assert.deepInclude(view(null), { choice: "", shown: { ...selection, profileId: null } });
+
+  const fast = view("fast");
+  assert.equal(fast.shown.model, "haiku");
+  assert.isTrue(fast.setsModel);
+  // The user's own model is saved, so it returns when the profile is removed.
+  assert.deepEqual(fast.saved, { ...selection, profileId: "fast" });
+
+  const byAgent = view("fast", true);
+  assert.equal(byAgent.shown.model, "opus");
+  assert.isFalse(byAgent.setsModel);
+
+  assert.equal(view("removed").choice, "removed");
+  const unsupported = { instanceId: ProviderInstanceId.make("opencode"), model: "x" };
+  assert.deepEqual(applyProfile(unsupported, source, { keepModel: false }), unsupported);
 });

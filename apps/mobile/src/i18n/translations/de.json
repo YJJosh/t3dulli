@@ -2678,6 +2678,8 @@
   "386970de589b9a12": "Was soll der Agent jedes Mal tun?",
   "0311ab4e64a48fbf": "Kontext",
   "614cb7779d6932a5": "Keine Projekte verfügbar",
+  "8a2af63243bdcf1c": "Das Profil legt das Modell fest",
+  "ceba2639289895a1": "Bearbeite das Profil oder wähle ein anderes für diese Aufgabe.",
   "77a5a402f217da4b": "Permissions",
   "77a5ed2fca169850": "Ausführungen gehen an",
   "cdb305d7c5065a39": "Thread",
@@ -14331,6 +14333,7 @@
     ]
   ],
   "bbf04c5214fca9bb": "Zustellung",
+  "25c11c0cd12a626c": ["Standard (", ["name"], ")"],
   "cb6e80b32c4159b4": "Einreihen",
   "a49146194dd37d55": "Wartet, bis die aktuelle Runde endet, und startet dann eine neue Runde.",
   "db00c929f2ff47c0": "Umlenken oder starten",

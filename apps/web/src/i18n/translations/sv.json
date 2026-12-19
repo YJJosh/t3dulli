@@ -18758,6 +18758,11 @@
   "855b8ea5de8616f2": "Sökväg till utcheckning",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "Vad ska agenten göra varje gång den här körs?",
+  "0e0bc25934aa7a59": "Profil",
+  "25c11c0cd12a626c": ["Standard (", ["name"], ")"],
+  "ee522d6bfb549a54": "Körningar använder trådens egen profil.",
+  "9d285a56ddc5753d": "Profilen anger modellen. Senare ändringar i profilen gäller från nästa körning.",
+  "7e815563fdde5474": "Senare ändringar i profilen gäller från nästa körning.",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Byt uppgiften till en tid eller ett intervall, eller stäng av den, för att spara den."

@@ -2816,6 +2816,8 @@
   "386970de589b9a12": "Co agent ma robić za każdym razem?",
   "0311ab4e64a48fbf": "Kontekst",
   "614cb7779d6932a5": "Brak dostępnych projektów",
+  "8a2af63243bdcf1c": "Profil określa model",
+  "ceba2639289895a1": "Edytuj profil lub wybierz inny dla tego zadania.",
   "77a5a402f217da4b": "Permissions",
   "77a5ed2fca169850": "Uruchomienia trafiają do",
   "cdb305d7c5065a39": "Wątek",
@@ -15394,6 +15396,7 @@
     ]
   ],
   "bbf04c5214fca9bb": "Dostarczanie",
+  "25c11c0cd12a626c": ["Domyślny (", ["name"], ")"],
   "cb6e80b32c4159b4": "Kolejkuj",
   "a49146194dd37d55": "Czeka na zakończenie bieżącej tury, a potem rozpoczyna nową turę.",
   "db00c929f2ff47c0": "Steruj lub rozpocznij",

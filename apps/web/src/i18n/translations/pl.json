@@ -20337,6 +20337,11 @@
   "855b8ea5de8616f2": "Ścieżka checkoutu",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "Co agent ma robić przy każdym uruchomieniu?",
+  "0e0bc25934aa7a59": "Profil",
+  "25c11c0cd12a626c": ["Domyślny (", ["name"], ")"],
+  "ee522d6bfb549a54": "Uruchomienia używają własnego profilu wątku.",
+  "9d285a56ddc5753d": "Profil określa model. Późniejsze zmiany w profilu obowiązują od następnego uruchomienia.",
+  "7e815563fdde5474": "Późniejsze zmiany w profilu obowiązują od następnego uruchomienia.",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Przełącz to zadanie na godzinę lub interwał albo je wyłącz, aby je zapisać."

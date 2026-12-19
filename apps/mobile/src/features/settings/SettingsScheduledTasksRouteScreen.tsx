@@ -33,6 +33,7 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { resolvePastedPath } from "@t3tools/shared/path";
+import { DEFAULT_PROFILE_CHOICE, withProfileChoice } from "@t3tools/shared/profiles";
 import {
   DEFAULT_WEBHOOK_PROMPT,
   emptyWebhookFilterDraft,
@@ -101,6 +102,7 @@ import { settingsTargetsForProject } from "./settings-environment-filter.logic";
 import {
   useScheduledTaskDestinationLabel,
   useScheduledTaskEditor,
+  useScheduledTaskProfile,
   useScheduledTaskThread,
 } from "./scheduled-task-editor";
 import {
@@ -242,6 +244,7 @@ function SelectRow(props: {
   readonly valueIcon?: ReactNode;
   readonly actions: MenuAction[];
   readonly onSelect: (id: string) => void;
+  readonly onOpen?: () => void;
   readonly borderTop?: boolean;
 }) {
   const gt = useGT();
@@ -276,6 +279,7 @@ function SelectRow(props: {
   return (
     <Menu
       actions={props.actions}
+      {...(props.onOpen ? { onOpenMenu: props.onOpen } : {})}
       onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
     >
       <Pressable
@@ -775,8 +779,14 @@ function TaskForm({
   const destinationLabel = useScheduledTaskDestinationLabel(environmentId, draft.threadId);
   const boundThread = useScheduledTaskThread(environmentId, draft.threadId);
   // Bound runs use the thread's current model, so the locked row shows that one.
+  const profile = useScheduledTaskProfile(environmentId, draft);
   const shownSelection =
-    draft.threadId === null ? draft.modelSelection : (boundThread?.modelSelection ?? null);
+    draft.threadId === null
+      ? (profile?.view?.shown ?? draft.modelSelection)
+      : (boundThread?.modelSelection ?? null);
+  const defaultProfileLabel = profile?.defaultId
+    ? gt`Default (${{ name: profile.defaultId }})`
+    : null;
   const modelOptions = buildModelOptions(config, null, undefined, draft.projectId);
   // Existing webhook tasks keep the option so they can still switch to a timer.
   const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
@@ -886,7 +896,10 @@ function TaskForm({
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       projectId: draft.projectId,
-      modelSelection: withImplicitFastModeSelection(draft.modelSelection, config?.providers ?? []),
+      modelSelection: withImplicitFastModeSelection(
+        withProfileChoice(draft.modelSelection, draft.profileId),
+        config?.providers ?? [],
+      ),
       schedule,
       enabled: draft.enabled,
       threadId: draft.threadId,
@@ -1044,6 +1057,47 @@ function TaskForm({
               saving || dictationPending || environmentUnavailable || draft.threadId !== null
             }
           />
+          {profile && (Object.keys(profile.profiles).length > 0 || shownSelection?.profileId) ? (
+            <SelectRow
+              label={gt({ context: "noun, agent profile picker" })`Profile`}
+              borderTop
+              value={
+                draft.threadId === null &&
+                profile.view?.choice === DEFAULT_PROFILE_CHOICE &&
+                defaultProfileLabel
+                  ? defaultProfileLabel
+                  : (shownSelection?.profileId ?? gt`No profile`)
+              }
+              onOpen={profile.refresh}
+              // Bound runs use the thread's own profile, and some providers have none.
+              actions={
+                draft.threadId !== null || profile.view?.supported !== true
+                  ? []
+                  : [
+                      ...(defaultProfileLabel
+                        ? [{ id: DEFAULT_PROFILE_CHOICE, title: defaultProfileLabel }]
+                        : []),
+                      { id: "", title: gt`No profile` },
+                      ...Object.entries(profile.profiles).map(([id, entry]) => ({
+                        id,
+                        title: id,
+                        subtitle: entry.warning ?? entry.description,
+                        attributes: { disabled: Boolean(entry.warning) },
+                      })),
+                    ].map((action) => ({
+                      ...action,
+                      state: action.id === profile.view?.choice ? ("on" as const) : undefined,
+                    }))
+              }
+              onSelect={(id) => {
+                if (profile.profiles[id]?.warning) return;
+                setEnvironmentDraft((current) => ({
+                  ...current,
+                  profileId: id === DEFAULT_PROFILE_CHOICE ? undefined : id || null,
+                }));
+              }}
+            />
+          ) : null}
         </SettingsSection>
 
         {offersThreadModes || draft.threadMode !== "new_thread" ? (

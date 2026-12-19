@@ -621,7 +621,7 @@ const launchesThread = McpToolAccess.startsThreads(
           projectDefault === null
             ? undefined
             : projectDefault.profileId === undefined
-              ? yield* context.threads.withDefaultProfile(projectDefault, { keepModel: false })
+              ? yield* context.threads.withProfile(projectDefault, { keepModel: false })
               : projectDefault;
       }
       if (modelSelection === undefined)

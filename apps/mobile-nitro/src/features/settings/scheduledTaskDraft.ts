@@ -37,6 +37,8 @@ export type ScheduledTaskDraft = {
   readonly threadId: ThreadId | null;
   readonly modelSelection: ModelSelection | null;
   readonly modelSelectionIsExplicit: boolean;
+  /** Kept apart from the model, so picking another model or project keeps the profile. */
+  readonly profileId: ModelSelection["profileId"];
   readonly schedule: ScheduleDraft;
   readonly threadMode: ScheduledTaskThreadMode;
   readonly sendMode: ScheduledTaskSendMode;
@@ -142,6 +144,8 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.threadId,
     draft.modelSelection?.instanceId,
     draft.modelSelection?.model,
+    // JSON writes undefined and null alike, but only null means "No profile".
+    draft.profileId === undefined ? "" : draft.profileId,
     [...(draft.modelSelection?.options ?? [])]
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((option) => [option.id, option.value]),
@@ -226,6 +230,7 @@ export function createDraft(
     threadId: null,
     modelSelection,
     modelSelectionIsExplicit: false,
+    profileId: undefined,
     schedule: DEFAULT_SCHEDULE,
     threadMode: "new_thread",
     sendMode: "queue",
@@ -248,6 +253,7 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
     threadId: task.threadId,
     modelSelection: task.modelSelection,
     modelSelectionIsExplicit: true,
+    profileId: task.modelSelection.profileId,
     schedule: scheduleDraftForTask(task),
     threadMode: scheduledTaskThreadMode(task),
     sendMode: task.sendMode,
@@ -268,6 +274,7 @@ const DRAFT_FIELD_GROUPS: FieldGroups<ScheduledTaskDraft> = [
   ["sendMode"],
   ["gateScript"],
   ["modelSelection", "modelSelectionIsExplicit"],
+  ["profileId"],
 ];
 const DESTINATION_FIELDS = ["projectId", "threadId", "threadMode"] as const;
 const WORKSPACE_FIELDS = ["workspace", "baseRef", "checkoutPath", "startFromOrigin"] as const;
