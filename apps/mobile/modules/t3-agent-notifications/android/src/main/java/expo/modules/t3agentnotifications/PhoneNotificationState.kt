@@ -15,6 +15,7 @@ internal class PhoneNotificationState(private val prefs: SharedPreferences) {
     val seenKey: String,
     val value: String
   )
+
   data class Decision(val alerts: List<Alert>, val clear: List<String>)
 
   // One decision per thread shell: pending request, finished run, and what to clear.
