@@ -41,6 +41,12 @@ export function useThreadMarkSettings(environmentId: EnvironmentId): ThreadMarkS
   );
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const firstLetter = (name: string) => {
+  const [first] = graphemes.segment(name.trim());
+  return first?.segment.toLocaleUpperCase();
+};
+
 /** Sets `--mark`, which every part of a thread's color or light draws with. */
 const MARK_COLOR_CLASSES: Record<ProjectIconColor, string> = {
   gray: "[--mark:var(--color-zinc-400)]",
@@ -159,7 +165,7 @@ export function ThreadLightMark({
           : count
         : isThreadLight(mark.id)
           ? null
-          : Array.from(mark.name.trim())[0]?.toLocaleUpperCase();
+          : firstLetter(mark.name);
   return (
     <span
       aria-hidden
