@@ -1046,6 +1046,15 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
+    id: "cli-tools-auto-update",
+    title: msg("Automatically update Workler and Portler"),
+    to: "/settings/maintenance",
+    searchTerms: [
+      msg("install update version cli command line tools dev services worktrees workspaces"),
+    ],
+    scope: "environment-defaults",
+  },
+  {
     id: "continue-threads-after-server-update",
     title: msg("Continue threads after restarts"),
     to: "/settings/maintenance",

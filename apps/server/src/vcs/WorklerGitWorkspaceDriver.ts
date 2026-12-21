@@ -16,6 +16,7 @@ import {
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import { parseRemoteNames, parseRemoteRefWithRemoteNames } from "../git/remoteRefs.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
+import type * as Portler from "../portler/Portler.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
 import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
@@ -475,6 +476,7 @@ export const withWorklerWorkspaceSupport = (input: {
   readonly path: Path.Path;
   readonly fileSystem?: FileSystem.FileSystem;
   readonly settings?: ServerSettingsService["Service"] | undefined;
+  readonly portler?: Portler.Portler["Service"] | undefined;
 }): GitVcsDriver.GitVcsDriver["Service"] => {
   const resolveRoot = Effect.fn("WorklerGitWorkspaceDriver.resolveRoot")(function* (cwd: string) {
     const result = yield* input.git.execute({
@@ -839,6 +841,10 @@ export const withWorklerWorkspaceSupport = (input: {
   const removeWorktree = Effect.fn("WorklerGitWorkspaceDriver.removeWorktree")(function* (
     removeInput: VcsRemoveWorktreeInput,
   ): Effect.fn.Return<void, GitCommandError> {
+    // Its dev servers would keep running, and hold their ports, from a folder that is gone.
+    yield* (
+      input.portler?.stopIn(input.path.resolve(removeInput.cwd, removeInput.path)) ?? Effect.void
+    );
     const gitRemoval = yield* input.git.removeWorktree(removeInput).pipe(Effect.result);
     if (Result.isSuccess(gitRemoval)) return;
 

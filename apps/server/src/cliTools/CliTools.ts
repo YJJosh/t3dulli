@@ -1,0 +1,298 @@
+import {
+  CliToolId,
+  type CliToolStatus,
+  CliToolUpdateError,
+  type CliToolsListInput,
+  type CliToolUpdateInput,
+} from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { compareSemverVersions } from "@t3tools/shared/semver";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+
+import * as ProcessRunner from "../processRunner.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
+import { locateCliTool } from "./locateCliTool.ts";
+
+const TOOLS = CliToolId.literals;
+const REPOSITORIES: Record<CliToolId, string> = {
+  workler: "https://github.com/YJJosh/Workler",
+  portler: "https://github.com/YJJosh/Portler",
+};
+const LATEST_VERSION_TTL = Duration.toMillis("1 hour");
+const DIAGNOSTICS_MAX_LENGTH = 1_000;
+
+/** Who replaces the files of an install, as both tools name it in `update --check --json`. */
+const Install = Schema.Literals([
+  "binary",
+  "npm",
+  "pnpm",
+  "yarn",
+  "bun",
+  "project",
+  "npx",
+  "source",
+]);
+type Install = typeof Install.Type;
+
+const decodeCheck = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Struct({ latest: Schema.String, install: Install })),
+);
+const NpmLatest = Schema.Struct({ version: Schema.String });
+
+const PACKAGE_MANAGER_ARGS = {
+  npm: ["install", "-g"],
+  pnpm: ["add", "-g"],
+  yarn: ["global", "add"],
+  bun: ["add", "-g"],
+} as const;
+
+/** The install kind of a tool from before `update --check --json`, from where its real file is. */
+export function installFromRealPath(realPath: string): Install {
+  const parts = realPath.split(/[\\/]/).map((part) => part.toLowerCase());
+  const modules = parts.indexOf("node_modules");
+  if (modules < 0) return parts.includes("dist") ? "source" : "binary";
+  if (parts.includes("_npx")) return "npx";
+  if (parts.includes(".bun")) return "bun";
+  if (parts.includes("pnpm")) return "pnpm";
+  if (parts.includes("yarn")) return "yarn";
+  // npm's global folder is <prefix>/lib/node_modules, or <prefix>\node_modules on Windows.
+  return parts[modules - 1] === "lib" || parts.includes("npm") || parts.includes("nodejs")
+    ? "npm"
+    : "project";
+}
+
+export class CliTools extends Context.Service<
+  CliTools,
+  {
+    readonly list: (input: CliToolsListInput) => Effect.Effect<ReadonlyArray<CliToolStatus>>;
+    /** Installs a missing tool, or updates an installed one the way it was installed. */
+    readonly update: (
+      input: CliToolUpdateInput,
+    ) => Effect.Effect<CliToolStatus, CliToolUpdateError>;
+  }
+>()("t3/cliTools/CliTools") {}
+
+const make = Effect.gen(function* () {
+  const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const http = yield* HttpClient.HttpClient;
+  const runner = yield* ProcessRunner.ProcessRunner;
+  const settings = yield* ServerSettingsService;
+  const platform = yield* HostProcess.Platform;
+  const environment = yield* HostProcess.Environment;
+
+  interface Known {
+    readonly version: string;
+    readonly install: Install;
+    readonly latest: string | null;
+    readonly selfUpdates: boolean;
+    readonly checkedAt: number;
+  }
+  const known = new Map<CliToolId, Known>();
+  const updates = Semaphore.makeUnsafe(1);
+
+  const run = (input: ProcessRunner.ProcessRunInput) =>
+    runner.run({
+      outputMode: "truncate",
+      ...input,
+      env: { ...environment, NO_COLOR: "1", ...input.env },
+    });
+
+  const readVersion = Effect.fn("CliTools.readVersion")(
+    function* (command: string) {
+      const result = yield* run({ command, args: ["--version"], timeout: "10 seconds" });
+      const version = result.stdout.trim();
+      return result.code === 0 && /^\d+\.\d+\.\d+/.test(version) ? version : null;
+    },
+    Effect.orElseSucceed(() => null),
+  );
+
+  const latestOnNpm = Effect.fn("CliTools.latestOnNpm")(
+    function* (tool: CliToolId) {
+      const response = yield* http.get(`https://registry.npmjs.org/${tool}/latest`);
+      return (yield* HttpClientResponse.schemaBodyJson(NpmLatest)(response)).version;
+    },
+    Effect.timeout("15 seconds"),
+    Effect.orElseSucceed(() => null),
+  );
+
+  const check = Effect.fn("CliTools.check")(function* (
+    tool: CliToolId,
+    command: string,
+    version: string,
+  ) {
+    // The tool knows its own proxies, mirrors, registry and policy.
+    const own = yield* run({
+      command,
+      args: ["update", "--check", "--json"],
+      timeout: "20 seconds",
+    }).pipe(
+      Effect.flatMap((result) => decodeCheck(result.stdout)),
+      Effect.option,
+    );
+    const now = yield* Clock.currentTimeMillis;
+    if (own._tag === "Some") {
+      return { version, ...own.value, selfUpdates: true, checkedAt: now } satisfies Known;
+    }
+    // Workler 0.6 and older have no `update`; Portler has had it since before T3 looked for it.
+    const realPath = yield* fileSystem.realPath(command).pipe(Effect.orElseSucceed(() => command));
+    return {
+      version,
+      install: installFromRealPath(realPath),
+      latest: yield* latestOnNpm(tool),
+      selfUpdates: tool === "portler",
+      checkedAt: now,
+    } satisfies Known;
+  });
+
+  const inspect = Effect.fn("CliTools.inspect")(function* (tool: CliToolId, refresh: boolean) {
+    const command = yield* locateCliTool(tool).pipe(Effect.provide(services));
+    const version = command === null ? null : yield* readVersion(command);
+    if (command === null || version === null) {
+      known.delete(tool);
+      return { command: null, details: null };
+    }
+    const cached = known.get(tool);
+    if (
+      cached?.version === version &&
+      cached.latest !== null &&
+      !refresh &&
+      (yield* Clock.currentTimeMillis) - cached.checkedAt < LATEST_VERSION_TTL
+    ) {
+      return { command, details: cached };
+    }
+    const checksForUpdates = yield* settings.getSettings.pipe(
+      Effect.map((current) => current.enableProviderUpdateChecks),
+      Effect.orElseSucceed(() => true),
+    );
+    if (!checksForUpdates && !refresh) return { command, details: { version } };
+    const details = yield* check(tool, command, version);
+    known.set(tool, details);
+    return { command, details };
+  });
+
+  const toStatus = (
+    tool: CliToolId,
+    { command, details }: Effect.Success<ReturnType<typeof inspect>>,
+  ): CliToolStatus => {
+    if (details === null) {
+      return {
+        id: tool,
+        version: null,
+        latestVersion: null,
+        updateAvailable: false,
+        path: null,
+        // Portler has no Windows build.
+        change: tool === "portler" && platform === "win32" ? "unsupported" : "install",
+      };
+    }
+    const latest = "latest" in details ? details.latest : null;
+    const install = "install" in details ? details.install : null;
+    return {
+      id: tool,
+      version: details.version,
+      latestVersion: latest,
+      updateAvailable: latest !== null && compareSemverVersions(latest, details.version) > 0,
+      path: command,
+      change:
+        install === "project" || install === "npx" || install === "source"
+          ? "managed-elsewhere"
+          : "update",
+    };
+  };
+
+  const list: CliTools["Service"]["list"] = Effect.fn("CliTools.list")((input) =>
+    Effect.forEach(
+      TOOLS,
+      (tool) =>
+        inspect(tool, input.refresh === true).pipe(Effect.map((found) => toStatus(tool, found))),
+      { concurrency: "unbounded" },
+    ),
+  );
+
+  const failed = (tool: CliToolId, output?: ProcessRunner.ProcessRunOutput, cause?: unknown) => {
+    const diagnostics = (output?.stderr.trim() || output?.stdout.trim() || "").slice(
+      -DIAGNOSTICS_MAX_LENGTH,
+    );
+    return new CliToolUpdateError({
+      tool,
+      reason: "command-failed",
+      ...(diagnostics ? { diagnostics } : {}),
+      ...(cause === undefined ? {} : { cause }),
+    });
+  };
+
+  const runInstaller = Effect.fn("CliTools.runInstaller")(function* (
+    tool: CliToolId,
+    folder: string | null,
+  ) {
+    const script = platform === "win32" ? "install.ps1" : "install.sh";
+    const text = yield* http.get(`${REPOSITORIES[tool]}/releases/latest/download/${script}`).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.text),
+      Effect.timeout("30 seconds"),
+      Effect.mapError((cause) => failed(tool, undefined, cause)),
+    );
+    return yield* run({
+      ...(platform === "win32"
+        ? { command: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", "-"] }
+        : { command: "sh", args: ["-s"] }),
+      stdin: text,
+      timeout: "10 minutes",
+      env: folder === null ? {} : { [`${tool.toUpperCase()}_INSTALL_DIR`]: folder },
+    }).pipe(Effect.mapError((cause) => failed(tool, undefined, cause)));
+  });
+
+  const update: CliTools["Service"]["update"] = Effect.fn("CliTools.update")(function* ({ tool }) {
+    const before = yield* inspect(tool, true);
+    const status = toStatus(tool, before);
+    if (status.change === "unsupported" || status.change === "managed-elsewhere") {
+      return yield* new CliToolUpdateError({ tool, reason: status.change });
+    }
+    const { command, details } = before;
+    const install = details !== null && "install" in details ? details.install : null;
+    const result =
+      command === null
+        ? yield* runInstaller(tool, null)
+        : install !== null && install in PACKAGE_MANAGER_ARGS
+          ? yield* run({
+              command: install,
+              args: [
+                ...PACKAGE_MANAGER_ARGS[install as keyof typeof PACKAGE_MANAGER_ARGS],
+                `${tool}@latest`,
+              ],
+              // The package manager beside this copy is the one that owns it (nvm has several).
+              env:
+                platform === "win32"
+                  ? {}
+                  : { PATH: `${path.dirname(command)}:${environment.PATH ?? ""}` },
+              timeout: "10 minutes",
+            }).pipe(Effect.mapError((cause) => failed(tool, undefined, cause)))
+          : details !== null && "selfUpdates" in details && !details.selfUpdates
+            ? yield* runInstaller(tool, path.dirname(command))
+            : yield* run({ command, args: ["update"], timeout: "10 minutes" }).pipe(
+                Effect.mapError((cause) => failed(tool, undefined, cause)),
+              );
+    if (result.code !== 0) return yield* failed(tool, result);
+    const after = toStatus(tool, yield* inspect(tool, true));
+    if (after.version === null || (status.updateAvailable && after.version === status.version)) {
+      return yield* new CliToolUpdateError({ tool, reason: "unchanged" });
+    }
+    return after;
+  }, updates.withPermits(1));
+
+  return CliTools.of({ list, update });
+});
+
+export const layer = Layer.effect(CliTools, make).pipe(Layer.provide(ProcessRunner.layer));

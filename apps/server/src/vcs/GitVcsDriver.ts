@@ -51,6 +51,7 @@ import {
   PATCH_RENDER_PREFIX_ARGS,
   splitNullSeparatedGitStdoutPaths,
 } from "./GitVcsDriverCore.ts";
+import * as Portler from "../portler/Portler.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { withWorklerWorkspaceSupport } from "./WorklerGitWorkspaceDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
@@ -3277,6 +3278,7 @@ export const make = Effect.gen(function* () {
   const workler = yield* Effect.serviceOption(WorklerWorkspaceService.WorklerWorkspaceService);
   if (Option.isNone(workler)) return GitVcsDriver.of(git);
   const settings = yield* Effect.serviceOption(ServerSettingsService);
+  const portler = yield* Effect.serviceOption(Portler.Portler);
   return GitVcsDriver.of(
     withWorklerWorkspaceSupport({
       git,
@@ -3284,6 +3286,7 @@ export const make = Effect.gen(function* () {
       path: yield* Path.Path,
       fileSystem: yield* FileSystem.FileSystem,
       ...(Option.isSome(settings) ? { settings: settings.value } : {}),
+      ...(Option.isSome(portler) ? { portler: portler.value } : {}),
     }),
   );
 });

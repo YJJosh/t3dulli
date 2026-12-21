@@ -2,8 +2,10 @@ import {
   managedNightlyDeniedMessage,
   managedUpdatesDenial,
 } from "@t3tools/client-runtime/contract-labels";
+import { CLI_TOOL_NAMES } from "@t3tools/client-runtime/state/cli-tools";
 import type { ServerUpdateState } from "@t3tools/client-runtime/state/server";
 import {
+  type CliToolId,
   type DesktopUpdateChannel,
   type EnvironmentId,
   PROVIDER_DISPLAY_NAMES,
@@ -590,8 +592,13 @@ export interface UpdateEverythingRun {
   readonly machines: ReadonlyArray<UpdateRunMachine>;
 }
 
+/** Workler and Portler update together with a machine's providers, before its server restarts. */
+export type MachineToolUpdateOutcome =
+  | ProviderUpdateRunOutcome
+  | { readonly status: "cli-updated"; readonly tool: CliToolId };
+
 export function machineProviderFailure(
-  outcomes: readonly ProviderUpdateRunOutcome[],
+  outcomes: readonly MachineToolUpdateOutcome[],
   resolve: MessageResolver = mSource,
 ): string | null {
   const failed = outcomes.find((outcome) => outcome.status === "failed");
@@ -790,6 +797,7 @@ export interface UpdateEverythingResult {
   readonly localVersion: string | null;
   readonly updatedServers: number;
   readonly updatedProviders: number;
+  readonly updatedCliTools?: ReadonlyArray<CliToolId>;
   readonly failures: ReadonlyArray<string>;
   readonly restarting: ReadonlyArray<string>;
 }
@@ -802,14 +810,20 @@ export function collectUpdateEverythingResult(
       readonly label: string;
       readonly outcome: ServerUpdateOutcome;
     }>;
-    readonly providers: ReadonlyArray<ProviderUpdateRunOutcome>;
+    readonly providers: ReadonlyArray<MachineToolUpdateOutcome>;
   },
   m: M,
 ): UpdateEverythingResult {
+  const updatedCliTools = new Set(
+    input.providers.flatMap((outcome) => (outcome.status === "cli-updated" ? [outcome.tool] : [])),
+  );
   return {
     localVersion: input.localVersion,
     updatedServers: input.servers.filter(({ outcome }) => outcome.status === "updated").length,
-    updatedProviders: countUpdatedProviders(input.providers),
+    updatedProviders: countUpdatedProviders(
+      input.providers.filter((outcome) => outcome.status !== "cli-updated"),
+    ),
+    ...(updatedCliTools.size === 0 ? {} : { updatedCliTools: [...updatedCliTools] }),
     restarting: [],
     failures: [
       ...input.localFailures.map((failure) => m(msg`This app: ${{ failure }}`)),
@@ -830,7 +844,10 @@ export function getUpdateEverythingToastView(
   readonly title: string;
   readonly description?: string;
 } | null {
-  const updated = updateTargetsSentence(
+  const cliTools = result.updatedCliTools ?? [];
+  const cliToolsUpdated =
+    cliTools.length === 0 ? null : m(msg`Updated ${{ tools: cliToolList(cliTools, m) }}`);
+  const targetsUpdated = updateTargetsSentence(
     "updated",
     {
       app: result.localVersion !== null && result.localVersion === appVersion,
@@ -839,11 +856,14 @@ export function getUpdateEverythingToastView(
     },
     m,
   );
+  const updated = targetsUpdated ?? cliToolsUpdated;
   const machines = formatConjunctionList(result.restarting, getLocale(), m);
+  const notes = targetsUpdated === null || cliToolsUpdated === null ? [] : [cliToolsUpdated];
   const restarting =
     result.restarting.length === 0
-      ? []
+      ? notes
       : [
+          ...notes,
           m(
             msg`${plural(
               { count: result.restarting.length },
@@ -884,6 +904,11 @@ export interface UpdateEverythingPlan {
     readonly label: string;
     readonly candidates: ReadonlyArray<{ readonly driver: ProviderDriverKind }>;
   }>;
+  readonly cliToolMachines?: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly label: string;
+    readonly tools: ReadonlyArray<CliToolId>;
+  }>;
   readonly skipped: ReadonlyArray<SkippedMachine>;
 }
 
@@ -893,7 +918,15 @@ export interface UpdateEverythingRow {
   readonly app: "this-app" | "server" | "desktop-app" | null;
   readonly skipped: string | null;
   readonly providers: ReadonlyArray<string>;
+  readonly cliTools?: ReadonlyArray<string>;
 }
+
+const cliToolList = (tools: Iterable<CliToolId>, resolve: MessageResolver) =>
+  formatConjunctionList(
+    [...tools].map((tool) => CLI_TOOL_NAMES[tool]),
+    getLocale(),
+    resolve,
+  );
 
 /** "Update this app, 2 servers, and 3 providers" as one sentence per combination; null when nothing. */
 function updateTargetsSentence(
@@ -1088,6 +1121,8 @@ export function describeUpdateEverything(
   readonly summary: string;
   readonly version: string | null;
   readonly providerCount: number;
+  /** "Portler and Workler", or null when neither has an update. */
+  readonly cliTools: string | null;
   readonly rows: ReadonlyArray<UpdateEverythingRow>;
 } {
   const rows = new Map<EnvironmentId | null, UpdateEverythingRow>();
@@ -1126,11 +1161,19 @@ export function describeUpdateEverything(
     });
     update(machine.environmentId, machine.label, { providers });
   }
+  const outdatedCliTools = new Set<CliToolId>();
+  for (const machine of plan.cliToolMachines ?? []) {
+    for (const tool of machine.tools) outdatedCliTools.add(tool);
+    update(machine.environmentId, machine.label, {
+      cliTools: machine.tools.map((tool) => CLI_TOOL_NAMES[tool]),
+    });
+  }
   for (const machine of plan.skipped) {
     update(machine.environmentId, machine.label, { skipped: machine.reason });
   }
 
   const providerCount = drivers.size;
+  const cliTools = outdatedCliTools.size === 0 ? null : cliToolList(outdatedCliTools, resolve);
   const summary =
     updateTargetsSentence(
       "update",
@@ -1141,7 +1184,10 @@ export function describeUpdateEverything(
         providerMachines: plan.providerMachines.length,
       },
       resolve,
-    ) ?? resolve(msg`Update ${{ items: "" }}`);
+    ) ??
+    (cliTools === null
+      ? resolve(msg`Update ${{ items: "" }}`)
+      : resolve(msg`Update ${{ tools: cliTools }}`));
 
   return {
     summary,
@@ -1150,6 +1196,7 @@ export function describeUpdateEverything(
       plan.servers.find((server) => server.selfUpdate !== "desktop-managed")?.targetVersion ??
       null,
     providerCount,
+    cliTools,
     rows: Array.from(rows.values()),
   };
 }

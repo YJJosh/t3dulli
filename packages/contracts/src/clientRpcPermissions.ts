@@ -30,6 +30,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
+  // Starting a project runs the commands in its portler.yml, as typing them in a terminal does.
+  [WS_METHODS.portlerRun]: AuthTerminalOperateScope,
+  // The tools are programs T3 and its agents run, like a provider's CLI.
+  [WS_METHODS.cliToolsUpdate]: AuthProvidersManageScope,
   [WS_METHODS.terminalSetController]: AuthTerminalOperateScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
   [WS_METHODS.profilesEditorWrite]: AuthSettingsWriteScope,

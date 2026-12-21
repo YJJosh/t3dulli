@@ -1,6 +1,11 @@
 import { getMessages, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Atom } from "effect/reactivity";
@@ -8,16 +13,15 @@ import { Atom } from "effect/reactivity";
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
+import { cliToolsEnvironment } from "~/state/cliTools";
+import { useCliToolUpdates } from "~/state/cliToolUpdates";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { npmReleaseAtom } from "~/state/npmRelease";
 import { environmentUpdateStatesAtom, serverEnvironment } from "~/state/server";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import {
-  getProviderUpdateRunOutcome,
-  type ProviderUpdateRunOutcome,
-} from "../ProviderUpdateLaunchNotification.logic";
+import { getProviderUpdateRunOutcome } from "../ProviderUpdateLaunchNotification.logic";
 import { useProviderUpdates } from "../ProviderUpdatesAction";
 import { canUpdateServer, type ServerUpdateOutcome, useServerUpdate } from "../ServerUpdateAction";
 import {
@@ -29,6 +33,7 @@ import {
   collectUpdateEverythingResult,
   describeUpdateEverything,
   finishMachineProviders,
+  type MachineToolUpdateOutcome,
   machineProviderFailure,
   resolveFleetTargetVersion,
   runUpdateEverything,
@@ -111,6 +116,9 @@ export function useUpdateEverything(
   const providerUpdates = useProviderUpdates();
   // A track switch moves app and servers only; provider updates stay a separate choice.
   const providers = channelSwitch ? { machines: [], updateAll: async () => [] } : providerUpdates;
+  const outdatedCliTools = useCliToolUpdates();
+  const cliToolMachines = channelSwitch ? [] : outdatedCliTools;
+  const updateCliTool = useAtomCommand(cliToolsEnvironment.update, { reportFailure: false });
   const updateServer = useServerUpdate();
   const stageServerUpdate = useAtomCommand(serverEnvironment.stageServerUpdate, {
     reportFailure: false,
@@ -123,12 +131,35 @@ export function useUpdateEverything(
       servers: moving,
       skipped,
       providerMachines: providers.machines,
+      cliToolMachines,
     },
     resolve,
   );
 
+  const updateMachineCliTools = async (
+    machine: (typeof cliToolMachines)[number],
+  ): Promise<ReadonlyArray<MachineToolUpdateOutcome>> => {
+    const outcomes: MachineToolUpdateOutcome[] = [];
+    for (const tool of machine.tools) {
+      const result = await updateCliTool({
+        environmentId: machine.environmentId,
+        input: { tool },
+      });
+      if (result._tag === "Success") outcomes.push({ status: "cli-updated", tool });
+      else if (isAtomCommandInterrupted(result)) outcomes.push({ status: "interrupted" });
+      else {
+        const error = squashAtomCommandFailure(result);
+        outcomes.push({
+          status: "failed",
+          line: `${machine.label}: ${thrownErrorMessage(error, resolve) ?? String(error)}`,
+        });
+      }
+    }
+    return outcomes;
+  };
+
   return {
-    hasUpdates: servers.length > 0 || providers.machines.length > 0,
+    hasUpdates: servers.length > 0 || providers.machines.length > 0 || cliToolMachines.length > 0,
     machines,
     ...view,
     restarts,
@@ -147,7 +178,13 @@ export function useUpdateEverything(
       };
       const startedAt = Date.now();
       const machinesById = new Map<UpdateRunMachine["environmentId"], UpdateRunMachine>();
-      for (const machine of providers.machines) {
+      const toolMachines = new Map(
+        [...providers.machines, ...cliToolMachines].map((machine) => [
+          machine.environmentId,
+          machine,
+        ]),
+      );
+      for (const machine of toolMachines.values()) {
         machinesById.set(machine.environmentId, {
           environmentId: machine.environmentId,
           label: machine.label,
@@ -182,7 +219,7 @@ export function useUpdateEverything(
         restartAt: null,
         machines: Array.from(machinesById.values()),
       }));
-      const providerMachineIds = providers.machines.map(({ environmentId }) => environmentId);
+      const providerMachineIds = [...toolMachines.keys()];
       const providerMachineIdSet = new Set(providerMachineIds);
       const stageableServers = servers.filter(
         (server) =>
@@ -192,7 +229,7 @@ export function useUpdateEverything(
       );
       const providerResults = new Map<
         UpdateRunMachine["environmentId"],
-        { outcomes: ProviderUpdateRunOutcome[]; failure: string | null }
+        { outcomes: MachineToolUpdateOutcome[]; failure: string | null }
       >();
       const finishedServers: Array<{ label: string; outcome: ServerUpdateOutcome }> = [];
       try {
@@ -201,28 +238,55 @@ export function useUpdateEverything(
             downloadLocal ? downloadLocal(reportLocalError) : Promise.resolve(localVersion),
           providerMachineIds,
           updateProviders: async (notifyMachineFinished) => {
+            const cliToolRuns = new Map(
+              cliToolMachines.map((machine) => [
+                machine.environmentId,
+                updateMachineCliTools(machine),
+              ]),
+            );
+            const finishMachine = async (
+              environmentId: UpdateRunMachine["environmentId"],
+              providerOutcomes: ReadonlyArray<MachineToolUpdateOutcome>,
+            ) => {
+              const batch = [
+                ...providerOutcomes,
+                ...((await cliToolRuns.get(environmentId)) ?? []),
+              ];
+              const failure = machineProviderFailure(batch, resolve);
+              providerResults.set(environmentId, { outcomes: batch, failure });
+              setUpdateEverythingRun(
+                (run) =>
+                  run && {
+                    ...run,
+                    machines: run.machines.map((machine) =>
+                      machine.environmentId === environmentId
+                        ? finishMachineProviders(machine, failure)
+                        : machine,
+                    ),
+                  },
+              );
+              notifyMachineFinished(environmentId);
+            };
+            const withProviders = new Set(
+              providers.machines.map(({ environmentId }) => environmentId),
+            );
+            const finished = cliToolMachines
+              .filter(({ environmentId }) => !withProviders.has(environmentId))
+              .map(({ environmentId }) => finishMachine(environmentId, []));
             await providers.updateAll({
               quiet: true,
               onMachineFinished(environmentId, completed) {
-                const batch = completed.map((run) => getProviderUpdateRunOutcome(run, resolve));
-                const failure = machineProviderFailure(batch, resolve);
-                providerResults.set(environmentId, { outcomes: batch, failure });
-                setUpdateEverythingRun(
-                  (run) =>
-                    run && {
-                      ...run,
-                      machines: run.machines.map((machine) =>
-                        machine.environmentId === environmentId
-                          ? finishMachineProviders(machine, failure)
-                          : machine,
-                      ),
-                    },
+                finished.push(
+                  finishMachine(
+                    environmentId,
+                    completed.map((run) => getProviderUpdateRunOutcome(run, resolve)),
+                  ),
                 );
-                notifyMachineFinished(environmentId);
               },
             });
-            return providers.machines.flatMap(
-              ({ environmentId }) => providerResults.get(environmentId)?.outcomes ?? [],
+            await Promise.all(finished);
+            return providerMachineIds.flatMap(
+              (environmentId) => providerResults.get(environmentId)?.outcomes ?? [],
             );
           },
           ...(stageableServers.length > 0

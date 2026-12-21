@@ -45,6 +45,7 @@ import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
+import { CliToolsSettingsRows } from "./CliToolsSettings";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
   canCheckForUpdate,
@@ -2676,6 +2677,36 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
+        <SettingsRow
+          serverScoped
+          settingKeys={["autoUpdateCliTools"]}
+          {...setting("cli-tools-auto-update")}
+          description={gt`Install newer Workler and Portler versions when no agent is working. Update everything includes them either way.`}
+          resetAction={
+            settings.autoUpdateCliTools !== DEFAULT_UNIFIED_SETTINGS.autoUpdateCliTools ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset automatic Workler and Portler updates to default`}
+                onClick={() =>
+                  updateSettings({
+                    autoUpdateCliTools: DEFAULT_UNIFIED_SETTINGS.autoUpdateCliTools,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["autoUpdateCliTools"]}
+              checked={settings.autoUpdateCliTools}
+              disabled={!hasServerTargets}
+              onCheckedChange={(checked) =>
+                updateSettings({ autoUpdateCliTools: Boolean(checked) })
+              }
+              aria-label={gt`Automatically update Workler and Portler`}
+            />
+          }
+        />
+        <CliToolsSettingsRows environments={connectedEnvironments} />
       </SettingsSection>
 
       <SettingsSection id="background" title={gt`Background activity`}>

@@ -136,6 +136,9 @@ import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
 import * as PreviewManager from "./preview/Manager.ts";
+import * as CliTools from "./cliTools/CliTools.ts";
+import * as CliToolsAutoUpdate from "./cliTools/CliToolsAutoUpdate.ts";
+import * as Portler from "./portler/Portler.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as PreviewTunnel from "./preview/PreviewTunnel.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
@@ -957,6 +960,9 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   // GitVcsDriver.layer is memoized and some of its build sites live outside this file, so the
   // fetch interval and settings go in context here, before the first build captures them.
   Layer.provideMerge(VcsAutomaticFetchInterval.layer),
+  // Here for the same reason: removing a checkout stops what Portler runs in it.
+  Layer.provideMerge(Portler.layer),
+  Layer.provideMerge(CliTools.layer),
   Layer.provideMerge(layerServerSettings),
   Layer.provide(NetService.layer),
 );
@@ -1027,6 +1033,7 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Shares the WebSocket's ProviderMaintenanceRunner, so its updates queue behind manual ones.
   ProviderAutoUpdate.layer,
+  CliToolsAutoUpdate.layer,
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),

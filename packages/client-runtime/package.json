@@ -252,6 +252,10 @@
       "types": "./src/rpc/index.ts",
       "default": "./src/rpc/index.ts"
     },
+    "./state/cli-tools": {
+      "types": "./src/state/cliTools.ts",
+      "default": "./src/state/cliTools.ts"
+    },
     "./state/resume-thread": {
       "types": "./src/state/resumeThread.ts",
       "default": "./src/state/resumeThread.ts"
@@ -419,6 +423,10 @@
     "./state/peerPairingCode": {
       "types": "./src/state/peerPairingCode.ts",
       "default": "./src/state/peerPairingCode.ts"
+    },
+    "./state/portler": {
+      "types": "./src/state/portler.ts",
+      "default": "./src/state/portler.ts"
     },
     "./state/preview": {
       "types": "./src/state/preview.ts",

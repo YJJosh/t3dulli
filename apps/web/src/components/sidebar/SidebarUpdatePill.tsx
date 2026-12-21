@@ -500,6 +500,7 @@ function SidebarUpdateControl() {
       version={everything.version}
       serversOnly={localUpdateVersion === null}
       providerCount={everything.providerCount}
+      cliTools={everything.cliTools}
       rows={everything.rows}
       notes={
         manualVersion

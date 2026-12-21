@@ -396,6 +396,21 @@ import {
   PreviewSessionSnapshot,
 } from "./preview.ts";
 import {
+  CliToolStatus,
+  CliToolsListInput,
+  CliToolsListResult,
+  CliToolUpdateError,
+  CliToolUpdateInput,
+} from "./cliTools.ts";
+import {
+  PortlerError,
+  PortlerLogsInput,
+  PortlerLogsResult,
+  PortlerRunInput,
+  PortlerSnapshot,
+  PortlerSubscribeInput,
+} from "./portler.ts";
+import {
   DeviceActionInput,
   DeviceCloseInput,
   DeviceConfigureInput,
@@ -650,6 +665,13 @@ export const WS_METHODS = {
   previewReportProfiles: "preview.reportProfiles",
   previewReportStatus: "preview.reportStatus",
   previewStopLocalServer: "preview.stopLocalServer",
+
+  portlerRun: "portler.run",
+  portlerLogs: "portler.logs",
+  subscribePortler: "subscribePortler",
+
+  cliToolsList: "cliTools.list",
+  cliToolsUpdate: "cliTools.update",
 
   deviceConfigure: "device.configure",
   deviceList: "device.list",
@@ -2362,6 +2384,36 @@ const WsPreviewStopLocalServerRpc = Rpc.make(WS_METHODS.previewStopLocalServer, 
   error: Schema.Union([PreviewStopLocalServerError, EnvironmentAuthorizationError]),
 });
 
+const WsPortlerRunRpc = Rpc.make(WS_METHODS.portlerRun, {
+  payload: PortlerRunInput,
+  error: Schema.Union([PortlerError, EnvironmentAuthorizationError]),
+});
+
+const WsPortlerLogsRpc = Rpc.make(WS_METHODS.portlerLogs, {
+  payload: PortlerLogsInput,
+  success: PortlerLogsResult,
+  error: Schema.Union([PortlerError, EnvironmentAuthorizationError]),
+});
+
+const WsSubscribePortlerRpc = Rpc.make(WS_METHODS.subscribePortler, {
+  payload: PortlerSubscribeInput,
+  success: PortlerSnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsCliToolsListRpc = Rpc.make(WS_METHODS.cliToolsList, {
+  payload: CliToolsListInput,
+  success: CliToolsListResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsCliToolsUpdateRpc = Rpc.make(WS_METHODS.cliToolsUpdate, {
+  payload: CliToolUpdateInput,
+  success: CliToolStatus,
+  error: Schema.Union([CliToolUpdateError, EnvironmentAuthorizationError]),
+});
+
 const WsSubscribeDiscoveredLocalServersRpc = Rpc.make(WS_METHODS.subscribeDiscoveredLocalServers, {
   payload: Schema.Struct({
     configuredUrls: Schema.optional(ConfiguredLocalServerUrls),
@@ -3103,6 +3155,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribePreviewEventsRpc,
   WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,
+  WsPortlerRunRpc,
+  WsPortlerLogsRpc,
+  WsSubscribePortlerRpc,
+  WsCliToolsListRpc,
+  WsCliToolsUpdateRpc,
   WsSubscribeDiscoveredLocalServersRpc,
   WsDeviceConfigureRpc,
   WsDeviceListRpc,

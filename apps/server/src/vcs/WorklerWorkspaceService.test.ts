@@ -4,6 +4,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
@@ -298,5 +299,87 @@ describe("WorklerWorkspaceService", () => {
         yield* Effect.promise(() => NodeFS.promises.writeFile(release, "go"));
         yield* Fiber.join(cancelling);
       }),
+  );
+
+  // A stand-in for the installed CLI: `version` answers what `cli.json` holds, `api` logs its request.
+  const withInstalledCli = <A, E>(
+    version: string,
+    reply: string,
+    test: (
+      service: WorklerWorkspaceService.WorklerWorkspaceService["Service"],
+      requests: () => ReadonlyArray<{ readonly method: string }>,
+      root: string,
+    ) => Effect.Effect<A, E>,
+  ) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const root = NodeFS.realpathSync(
+          NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-workler-cli-")),
+        );
+        NodeChildProcess.execFileSync("git", ["init", "-q", root]);
+        NodeFS.writeFileSync(
+          NodePath.join(root, "workler"),
+          `#!/bin/sh
+if [ "$1" = version ]; then echo '${version}'; exit; fi
+cat >> "${root}/requests"; echo >> "${root}/requests"
+echo '${reply}'
+`,
+          { mode: 0o755 },
+        );
+        return root;
+      }),
+      (root) =>
+        Effect.gen(function* () {
+          const service = yield* WorklerWorkspaceService.WorklerWorkspaceService;
+          const requests = () =>
+            NodeFS.existsSync(NodePath.join(root, "requests"))
+              ? NodeFS.readFileSync(NodePath.join(root, "requests"), "utf8")
+                  .trim()
+                  .split("\n")
+                  .map((line) => JSON.parse(line) as { readonly method: string })
+              : [];
+          return yield* test(service, requests, root);
+        }).pipe(
+          Effect.provide(WorklerWorkspaceService.layer),
+          Effect.provideService(HostProcess.Environment, {
+            ...process.env,
+            PATH: `${root}:${process.env.PATH}`,
+          }),
+          Effect.provide(NodeServices.layer),
+        ),
+      (root) => Effect.sync(() => NodeFS.rmSync(root, { recursive: true, force: true })),
+    );
+
+  it.live("passes a refusal of the installed Workler on, without asking the bundled one", () =>
+    withInstalledCli(
+      '{"version":"99.0.0","api":1}',
+      '{"ok":false,"code":"WORKSPACE_DIRTY","message":"has local files"}',
+      (service, requests, root) =>
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(service.removeWorkspace({ root, name: "feat" }));
+          assert.equal(error.code, "WORKSPACE_DIRTY");
+          assert.equal(error.detail, "has local files");
+          assert.deepEqual(requests(), [
+            { method: "removeWorkspace", args: [root, "feat", {}] },
+          ] as never);
+        }),
+    ),
+  );
+
+  it.live.each([
+    ["has no API", "0.6.0"],
+    ["is older than the bundled one", '{"version":"0.1.0","api":1}'],
+    ["speaks another API version", '{"version":"99.0.0","api":2}'],
+  ] as const)("uses the bundled Workler when the installed one %s", ([, version]) =>
+    withInstalledCli(version, "{}", (service, requests, root) =>
+      Effect.gen(function* () {
+        const workspaces = yield* service.listWorkspaces(root);
+        assert.deepEqual(
+          workspaces.map(({ name }) => name),
+          ["main"],
+        );
+        assert.deepEqual(requests(), []);
+      }),
+    ),
   );
 });
