@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { isPortlerServiceUp } from "@t3tools/client-runtime/state/portler";
+import {
+  PORTLER_FAILURE_TITLES,
+  portlerShareQuestion,
+} from "@t3tools/client-runtime/state/portler";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -13,7 +16,7 @@ import type {
   PortlerShareTarget,
 } from "@t3tools/contracts";
 import { listensOnLoopback } from "@t3tools/shared/hostClassification";
-import { msg, part, plural, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { resolveReachableExternalServerUrl } from "../../browser/browserTargetResolver";
@@ -23,13 +26,6 @@ import { portlerEnvironment } from "../../state/portler";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenServerExternally } from "../preview/useOpenServerExternally";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-
-const FAILURE_TITLES = {
-  up: msg("Could not start the services"),
-  down: msg("Could not stop the services"),
-  restart: msg("Could not restart the services"),
-  share: msg("Could not change sharing"),
-} as const;
 
 /** Whether this browser can load a service that only listens on the environment's own localhost. */
 function reachesLocalhostOf(environmentId: EnvironmentId, url: string): boolean {
@@ -73,7 +69,7 @@ export function usePortlerProject(environmentId: EnvironmentId, project: Portler
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(FAILURE_TITLES[action]),
+        title: m(PORTLER_FAILURE_TITLES[action]),
         description: thrownErrorMessage(error, m) ?? String(error),
       }),
     );
@@ -81,27 +77,12 @@ export function usePortlerProject(environmentId: EnvironmentId, project: Portler
 
   /** Portler cannot move a running service to another network, so what runs is started again. */
   const share = async (target: PortlerShareTarget) => {
-    const running = project.services.filter(isPortlerServiceUp).length;
-    if (running === 0) return run("up", { share: target });
+    const question = portlerShareQuestion(project, target);
+    if (question === null) return run("up", { share: target });
     const confirmed =
-      (await requestConfirmDialog(
-        target === "tailscale"
-          ? gt`Share ${{ project: project.name }} on Tailscale? ${plural(
-              { count: running },
-              {
-                one: part`${{ count: running }} running service restarts.`,
-                other: part`${{ count: running }} running services restart.`,
-              },
-            )} Every device in your tailnet can then open them.`
-          : gt`Stop sharing ${{ project: project.name }}? ${plural(
-              { count: running },
-              {
-                one: part`${{ count: running }} running service restarts.`,
-                other: part`${{ count: running }} running services restart.`,
-              },
-            )}`,
-        { initialFocus: "confirm" },
-      )) ?? true;
+      (await requestConfirmDialog(`${m(question.title)} ${m(question.detail)}`, {
+        initialFocus: "confirm",
+      })) ?? true;
     if (confirmed) await run("share", { share: target });
   };
 

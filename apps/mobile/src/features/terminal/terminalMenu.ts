@@ -176,6 +176,8 @@ export interface ThreadTerminalMenuInput {
   readonly onOpenTerminal: (terminalId?: string | null) => void;
   readonly onOpenNewTerminal: () => void;
   readonly onRunProjectScript: (script: ProjectScript) => Promise<void>;
+  /** Absent when the server cannot run Portler. */
+  readonly onOpenServices?: () => void;
 }
 
 export function buildThreadTerminalMenu(
@@ -246,6 +248,19 @@ export function buildThreadTerminalMenu(
         inline: true,
         items: scriptItems,
       },
+      ...(props.onOpenServices === undefined
+        ? []
+        : [
+            {
+              id: "services",
+              title: resolve(
+                msg({ context: "page listing the dev services on every machine" })`Services`,
+              ),
+              icon: "server.rack",
+              subtitle: resolve(msg("Start, open or share what Portler runs")),
+              onPress: props.onOpenServices,
+            },
+          ]),
     ],
   };
 }

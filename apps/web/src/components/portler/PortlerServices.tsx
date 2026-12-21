@@ -1,6 +1,11 @@
-import { isPortlerServiceUp, portlerShare } from "@t3tools/client-runtime/state/portler";
+import {
+  isPortlerServiceUp,
+  PORTLER_STATUS_LABELS,
+  portlerServiceAddress,
+  portlerShare,
+} from "@t3tools/client-runtime/state/portler";
 import type { PortlerService, PortlerServiceStatus } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   CopyIcon,
   ExternalLinkIcon,
@@ -23,14 +28,6 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/men
 import { Spinner } from "../ui/spinner";
 import { PortlerLogsDialog, PortlerQrDialog } from "./PortlerDialogs";
 import type { PortlerProjectControls } from "./usePortlerProject";
-
-const STATUS_LABELS: Record<PortlerServiceStatus, string> = {
-  running: msg("Running"),
-  starting: msg("Starting…"),
-  stopped: msg("Stopped"),
-  dead: msg("Crashed"),
-  unknown: msg("Unknown"),
-};
 
 const STATUS_DOTS: Record<PortlerServiceStatus, string> = {
   running: "bg-success",
@@ -122,11 +119,6 @@ export function PortlerProjectMenu({
   );
 }
 
-const serviceAddress = (service: PortlerService) => {
-  if (service.url === null) return service.port === null ? null : `:${service.port}`;
-  return service.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
-};
-
 export function PortlerServiceRow({
   controls,
   service,
@@ -144,7 +136,7 @@ export function PortlerServiceRow({
   const { project, run, canRun, environmentId } = controls;
   const up = isPortlerServiceUp(service);
   const { url } = service;
-  const address = up ? serviceAddress(service) : null;
+  const address = up ? portlerServiceAddress(service) : null;
   const open = (event: MouseEvent<HTMLElement>) => {
     if (event.button > 1) return;
     if (onOpen === undefined || event.metaKey || event.ctrlKey || event.button === 1) {
@@ -183,7 +175,7 @@ export function PortlerServiceRow({
           </span>
           <span className="truncate text-2xs font-normal leading-4 text-muted-foreground">
             {[
-              service.status === "running" ? null : m(STATUS_LABELS[service.status]),
+              service.status === "running" ? null : m(PORTLER_STATUS_LABELS[service.status]),
               address,
               up && service.share !== null
                 ? service.share === "tailscale"

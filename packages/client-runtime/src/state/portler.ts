@@ -1,5 +1,13 @@
-import { type PortlerProject, type PortlerService, WS_METHODS } from "@t3tools/contracts";
+import {
+  type PortlerProject,
+  type PortlerRunInput,
+  type PortlerService,
+  type PortlerServiceStatus,
+  type PortlerShareTarget,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
+import { msg, part, plural } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -66,3 +74,53 @@ export function groupPortlerProjects(
     stopped: sorted.filter((project) => !isActive(project)),
   };
 }
+
+export const PORTLER_STATUS_LABELS: Record<PortlerServiceStatus, string> = {
+  running: msg("Running"),
+  starting: msg("Starting…"),
+  stopped: msg("Stopped"),
+  dead: msg("Crashed"),
+  unknown: msg("Unknown"),
+};
+
+export const PORTLER_FAILURE_TITLES: Record<PortlerRunInput["action"], string> = {
+  up: msg("Could not start the services"),
+  down: msg("Could not stop the services"),
+  restart: msg("Could not restart the services"),
+  share: msg("Could not change sharing"),
+};
+
+/** What to ask before sharing changes, or null when nothing runs that it would restart. */
+export function portlerShareQuestion(project: PortlerProject, target: PortlerShareTarget) {
+  const count = project.services.filter(isPortlerServiceUp).length;
+  if (count === 0) return null;
+  return target === "tailscale"
+    ? {
+        title: msg`Share ${{ project: project.name }} on Tailscale?`,
+        detail: msg`${plural(
+          { count },
+          {
+            one: part`${{ count }} running service restarts.`,
+            other: part`${{ count }} running services restart.`,
+          },
+        )} Every device in your tailnet can then open them.`,
+      }
+    : {
+        title: msg`Stop sharing ${{ project: project.name }}?`,
+        detail: msg`${plural(
+          { count },
+          {
+            one: part`${{ count }} running service restarts.`,
+            other: part`${{ count }} running services restart.`,
+          },
+        )}`,
+      };
+}
+
+/** The address without its scheme, or its port when Portler has no URL for it. */
+export const portlerServiceAddress = (service: PortlerService) =>
+  service.url === null
+    ? service.port === null
+      ? null
+      : `:${service.port}`
+    : service.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
