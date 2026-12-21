@@ -20,6 +20,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ProcessRunner from "../processRunner.ts";
+import { withMachineLock } from "../provider/providerMaintenanceCommandCoordinator.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { locateCliTool } from "./locateCliTool.ts";
 
@@ -75,9 +76,13 @@ export class CliTools extends Context.Service<
   CliTools,
   {
     readonly list: (input: CliToolsListInput) => Effect.Effect<ReadonlyArray<CliToolStatus>>;
-    /** Installs a missing tool, or updates an installed one the way it was installed. */
+    /**
+     * Installs a missing tool, or updates an installed one the way it was installed. `canStart` is
+     * asked last, since waiting for another update and for the latest version takes a while.
+     */
     readonly update: (
       input: CliToolUpdateInput,
+      canStart?: Effect.Effect<boolean>,
     ) => Effect.Effect<CliToolStatus, CliToolUpdateError>;
   }
 >()("t3/cliTools/CliTools") {}
@@ -254,12 +259,18 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.mapError((cause) => failed(tool, undefined, cause)));
   });
 
-  const update: CliTools["Service"]["update"] = Effect.fn("CliTools.update")(function* ({ tool }) {
+  const updateLocked = Effect.fn("CliTools.update")(function* (
+    tool: CliToolId,
+    canStart: Effect.Effect<boolean>,
+  ) {
     const before = yield* inspect(tool, true);
     const status = toStatus(tool, before);
     if (status.change === "unsupported" || status.change === "managed-elsewhere") {
       return yield* new CliToolUpdateError({ tool, reason: status.change });
     }
+    // Another server on this machine may have updated it while this one waited.
+    const isCurrent = status.latestVersion !== null && !status.updateAvailable;
+    if (isCurrent || !(yield* canStart)) return status;
     const { command, details } = before;
     const install = details !== null && "install" in details ? details.install : null;
     const result =
@@ -290,7 +301,9 @@ const make = Effect.gen(function* () {
       return yield* new CliToolUpdateError({ tool, reason: "unchanged" });
     }
     return after;
-  }, updates.withPermits(1));
+  });
+  const update: CliTools["Service"]["update"] = ({ tool }, canStart = Effect.succeed(true)) =>
+    updates.withPermits(1)(withMachineLock(`cli-tool:${tool}`, updateLocked(tool, canStart)));
 
   return CliTools.of({ list, update });
 });

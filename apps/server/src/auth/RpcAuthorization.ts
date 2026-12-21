@@ -263,7 +263,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.previewReportStatus]: AuthPreviewOperateScope,
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
   [WS_METHODS.portlerRun]: AuthTerminalOperateScope,
-  [WS_METHODS.portlerLogs]: AuthTerminalOperateScope,
+  [WS_METHODS.subscribePortlerLogs]: AuthTerminalOperateScope,
   [WS_METHODS.subscribePortler]: AuthOrchestrationReadScope,
   [WS_METHODS.cliToolsList]: AuthOrchestrationReadScope,
   [WS_METHODS.cliToolsUpdate]: AuthProvidersManageScope,

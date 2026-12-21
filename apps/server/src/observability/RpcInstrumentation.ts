@@ -290,7 +290,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeDiscoveredLocalServers]: "preview",
   [WS_METHODS.previewStopLocalServer]: "preview",
   [WS_METHODS.portlerRun]: "portler",
-  [WS_METHODS.portlerLogs]: "portler",
+  [WS_METHODS.subscribePortlerLogs]: "portler",
   [WS_METHODS.subscribePortler]: "portler",
   [WS_METHODS.cliToolsList]: "server",
   [WS_METHODS.cliToolsUpdate]: "server",

@@ -65,9 +65,10 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
       workspace: NodePath.join(checkout, ".workspaces/feature"),
       sibling: NodePath.join(root, "shop-copy"),
     };
-    const project = (dir: string, status: string) => ({
+    const project = (dir: string, status: string, starting = false) => ({
       name: "shop",
       dir,
+      starting,
       folder: "present",
       config: { error: null },
       projectUrl: null,
@@ -76,7 +77,7 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
     const list = {
       projects: [
         project(dirs.own, "running"),
-        project(dirs.nested, "running"),
+        project(dirs.nested, "stopped", true),
         project(dirs.workspace, "running"),
         project(dirs.sibling, "running"),
       ],
@@ -89,7 +90,7 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
       await NodeFSP.writeFile(NodePath.join(root, "list.json"), JSON.stringify(list));
       await NodeFSP.writeFile(
         NodePath.join(bin, "portler"),
-        `#!/bin/sh\nif [ "$1" = ps ]; then cat "${root}/list.json"; else echo "$1 $(pwd -P)" >> "${downs}"; fi\n`,
+        `#!/bin/sh\nif [ "$1" = ps ]; then cat "${root}/list.json"; else echo "$1 $(pwd -P)$T3CODE_HOME" >> "${downs}"; test ! -e stuck; fi\n`,
         { mode: 0o755 },
       );
     });
@@ -99,9 +100,15 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
       yield* portler.stopIn(checkout);
       const log = yield* fileSystem.readFileString(downs);
       assert.deepEqual(log.trim().split("\n"), [`down ${dirs.own}`, `down ${dirs.nested}`]);
+
+      yield* fileSystem.writeFileString(NodePath.join(checkout, "stuck"), "");
+      assert.isTrue(Result.isFailure(yield* portler.stopIn(checkout).pipe(Effect.result)));
     }).pipe(
       Effect.provide(Portler.layer),
-      Effect.provideService(HostProcess.Environment, { PATH: `${bin}:/usr/bin:/bin` }),
+      Effect.provideService(HostProcess.Environment, {
+        PATH: `${bin}:/usr/bin:/bin`,
+        T3CODE_HOME: "/t3-home",
+      }),
       Effect.provideService(HostProcess.HomeDirectory, root),
     );
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer))),

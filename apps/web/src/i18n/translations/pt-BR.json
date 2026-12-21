@@ -19489,7 +19489,7 @@
   "300f34b1fe2a3b6a": "Retoma automaticamente as threads interrompidas após uma atualização, uma falha ou uma reinicialização da máquina nos ambientes selecionados.",
   "e65136ce506339f5": "Todos os ambientes conectados selecionados precisam suportar a continuação após reinícios.",
   "2bcccc63d8bf9734": "Redefinir a continuação de threads após reinicializações para o padrão",
-  "3a440eedf4a8a6e2": "Instala versões mais novas do Workler e do Portler quando nenhum agente está trabalhando. “Atualizar tudo” os inclui de qualquer forma.",
+  "185bc9c543e11e5a": "Instala versões mais novas do Workler e do Portler quando nenhum agente está trabalhando. Requer a verificação de atualizações dos provedores. “Atualizar tudo” os inclui de qualquer forma.",
   "5641ac59e93b4b14": "Redefinir as atualizações automáticas do Workler e do Portler para o padrão",
   "72cab397213ef36f": "Atualizar o Workler e o Portler automaticamente",
   "648e1a87627b7bf8": "Impede que o computador entre em repouso enquanto os agentes trabalham e permite o repouso quando terminam. Fechar a tampa do notebook ainda o coloca em repouso.",

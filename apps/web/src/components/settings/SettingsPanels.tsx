@@ -2681,7 +2681,7 @@ export function MaintenanceSettingsPanel() {
           serverScoped
           settingKeys={["autoUpdateCliTools"]}
           {...setting("cli-tools-auto-update")}
-          description={gt`Install newer Workler and Portler versions when no agent is working. Update everything includes them either way.`}
+          description={gt`Install newer Workler and Portler versions when no agent is working. Needs provider update checks. Update everything includes them either way.`}
           resetAction={
             settings.autoUpdateCliTools !== DEFAULT_UNIFIED_SETTINGS.autoUpdateCliTools ? (
               <SettingResetButton
@@ -2698,7 +2698,12 @@ export function MaintenanceSettingsPanel() {
             <ScopedSwitch
               settingKeys={["autoUpdateCliTools"]}
               checked={settings.autoUpdateCliTools}
-              disabled={!hasServerTargets}
+              disabled={
+                !hasServerTargets ||
+                !connectedEnvironments.every(
+                  (entry) => entry.serverConfig?.environment.capabilities.portler === true,
+                )
+              }
               onCheckedChange={(checked) =>
                 updateSettings({ autoUpdateCliTools: Boolean(checked) })
               }

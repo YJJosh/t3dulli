@@ -48,6 +48,7 @@ import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as Portler from "../portler/Portler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { chooseIsolatedCheckoutKind } from "../vcs/isolatedCheckoutKind.ts";
@@ -709,6 +710,7 @@ const make = Effect.gen(function* () {
   // Fork: new checkouts follow the "New isolated checkouts" setting and record what they became,
   // so removal and restore follow the record, not the setting as it is now.
   const workler = yield* Effect.serviceOption(WorklerWorkspaceService.WorklerWorkspaceService);
+  const portler = yield* Effect.serviceOption(Portler.Portler);
   const worklerFor = (cwd: string) =>
     Effect.fromOption(workler).pipe(
       Effect.mapError(
@@ -1293,6 +1295,20 @@ const make = Effect.gen(function* () {
     const removed: string[] = [];
     const kept: Array<{ path: string; reason: string }> = [];
     let remaining = taskFolder.repositories;
+    // With `inspect`, storage cleanup removes only folders it saw nothing run in.
+    if (Option.isSome(portler) && input.inspect === undefined) {
+      if (input.checkUnused) yield* input.checkUnused;
+      yield* portler.value.stopIn(taskFolder.root).pipe(
+        Effect.mapError(
+          (cause) =>
+            new TaskFolderError({
+              operation: "remove",
+              detail: `Could not stop what Portler runs in this folder: ${cause.message}`,
+              cause,
+            }),
+        ),
+      );
+    }
     const inspect = Effect.fnUntraced(function* (
       checkout: TaskFolderCheckout,
       phase: "teardown" | "remove",

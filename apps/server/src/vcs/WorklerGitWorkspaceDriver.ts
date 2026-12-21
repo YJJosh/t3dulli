@@ -838,13 +838,45 @@ export const withWorklerWorkspaceSupport = (input: {
     };
   });
 
+  // Its dev servers would keep running, and hold their ports, from a folder that is gone. Only in
+  // a checkout this repository can lose: the path may name any folder, and Git checks it later.
+  const stopServices = Effect.fn("WorklerGitWorkspaceDriver.stopServices")(function* ({
+    cwd,
+    path,
+  }: VcsRemoveWorktreeInput) {
+    const { portler } = input;
+    if (portler === undefined) return;
+    const real = (dir: string) =>
+      (input.fileSystem?.realPath(dir) ?? Effect.succeed(dir)).pipe(
+        Effect.orElseSucceed(() => dir),
+      );
+    const target = yield* real(input.path.resolve(cwd, path));
+    if (!(yield* portler.runsIn(target))) return;
+    const main = yield* resolveRoot(cwd).pipe(Effect.orElseSucceed(() => null));
+    if (main !== null && (yield* real(main)) === target) return;
+    const checkouts = yield* listWorktreePaths(cwd).pipe(
+      Effect.flatMap((paths) => Effect.forEach(paths, real)),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+    if (!checkouts.includes(target)) return;
+    yield* portler.stopIn(target).pipe(
+      Effect.mapError(
+        (cause) =>
+          new GitCommandError({
+            operation: "GitVcsDriver.removeWorktree",
+            command: "portler down",
+            cwd: target,
+            detail: `Could not stop what Portler runs in this checkout: ${cause.message}`,
+            cause,
+          }),
+      ),
+    );
+  });
+
   const removeWorktree = Effect.fn("WorklerGitWorkspaceDriver.removeWorktree")(function* (
     removeInput: VcsRemoveWorktreeInput,
   ): Effect.fn.Return<void, GitCommandError> {
-    // Its dev servers would keep running, and hold their ports, from a folder that is gone.
-    yield* (
-      input.portler?.stopIn(input.path.resolve(removeInput.cwd, removeInput.path)) ?? Effect.void
-    );
+    yield* stopServices(removeInput);
     const gitRemoval = yield* input.git.removeWorktree(removeInput).pipe(Effect.result);
     if (Result.isSuccess(gitRemoval)) return;
 

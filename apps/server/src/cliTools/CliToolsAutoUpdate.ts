@@ -8,14 +8,28 @@ import * as Settings from "../serverSettings.ts";
 import * as CliTools from "./CliTools.ts";
 
 const sweep = Effect.gen(function* () {
-  const settings = yield* (yield* Settings.ServerSettingsService).getSettings;
-  if (!settings.autoUpdateCliTools || !settings.enableProviderUpdateChecks) return;
+  const serverSettings = yield* Settings.ServerSettingsService;
+  const context = yield* Effect.context<Effect.Services<typeof KeepAwake.hasProviderWork>>();
+  // Agents run both tools, on this server and on others on the same machine.
+  const mayUpdate = Effect.gen(function* () {
+    const settings = yield* serverSettings.getSettings;
+    if (!settings.autoUpdateCliTools || !settings.enableProviderUpdateChecks) return false;
+    return !(yield* KeepAwake.hasProviderWork) && !(yield* machineHasWork());
+  }).pipe(
+    Effect.orElseSucceed(() => false),
+    Effect.provide(context),
+  );
+  if (!(yield* mayUpdate)) return;
   const tools = yield* CliTools.CliTools;
   for (const tool of yield* tools.list({})) {
     if (!tool.updateAvailable || tool.change !== "update") continue;
-    // Agents run both tools, on this server and on others on the same machine.
-    if ((yield* KeepAwake.hasProviderWork) || (yield* machineHasWork())) return;
-    yield* tools.update({ tool: tool.id });
+    yield* tools
+      .update({ tool: tool.id }, mayUpdate)
+      .pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("CLI tool auto-update failed", { tool: tool.id, cause }),
+        ),
+      );
   }
 });
 

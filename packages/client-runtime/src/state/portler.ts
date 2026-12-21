@@ -12,7 +12,6 @@ import { msg, part, plural } from "gt-i18n";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
   createEnvironmentRpcCommand,
-  createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 
@@ -26,12 +25,10 @@ export function createPortlerEnvironmentAtoms<R, E>(
       // The server polls Portler for as long as this is mounted.
       idleTtlMs: 0,
     }),
-    logs: createEnvironmentRpcQueryAtomFamily(runtime, {
+    logs: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:portler:logs",
-      tag: WS_METHODS.portlerLogs,
+      tag: WS_METHODS.subscribePortlerLogs,
       idleTtlMs: 0,
-      staleTimeMs: 0,
-      refreshIntervalMs: 2_000,
     }),
     run: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:portler:run",

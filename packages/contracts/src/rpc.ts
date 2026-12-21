@@ -667,7 +667,7 @@ export const WS_METHODS = {
   previewStopLocalServer: "preview.stopLocalServer",
 
   portlerRun: "portler.run",
-  portlerLogs: "portler.logs",
+  subscribePortlerLogs: "subscribePortlerLogs",
   subscribePortler: "subscribePortler",
 
   cliToolsList: "cliTools.list",
@@ -2389,10 +2389,11 @@ const WsPortlerRunRpc = Rpc.make(WS_METHODS.portlerRun, {
   error: Schema.Union([PortlerError, EnvironmentAuthorizationError]),
 });
 
-const WsPortlerLogsRpc = Rpc.make(WS_METHODS.portlerLogs, {
+const WsSubscribePortlerLogsRpc = Rpc.make(WS_METHODS.subscribePortlerLogs, {
   payload: PortlerLogsInput,
   success: PortlerLogsResult,
   error: Schema.Union([PortlerError, EnvironmentAuthorizationError]),
+  stream: true,
 });
 
 const WsSubscribePortlerRpc = Rpc.make(WS_METHODS.subscribePortler, {
@@ -3156,7 +3157,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,
   WsPortlerRunRpc,
-  WsPortlerLogsRpc,
+  WsSubscribePortlerLogsRpc,
   WsSubscribePortlerRpc,
   WsCliToolsListRpc,
   WsCliToolsUpdateRpc,

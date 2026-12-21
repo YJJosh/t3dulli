@@ -31,7 +31,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
 
 const LOG_TAIL_LINES = 400;
-const LOG_MAX_BYTES = 256 * 1024;
+const LOG_MAX_CHARS = 64 * 1024;
 const DIAGNOSTICS_MAX_LENGTH = 1_000;
 const POLL_INTERVAL = "2 seconds";
 // Portler's records change when it starts or stops something; a service that crashes changes none.
@@ -84,6 +84,9 @@ const decodePsAll = Schema.decodeEffect(Schema.fromJsonString(PsAll));
 const sameSnapshot = Schema.toEquivalence(PortlerSnapshot);
 
 const isLive = (service: PsService) => service.status === "running" || service.status === "unknown";
+const isActive = (project: PsProject) =>
+  project.starting === true ||
+  project.services.some((service) => service.starting === true || isLive(service));
 
 function serviceStatus(service: PsService): PortlerServiceStatus {
   if (service.starting === true) return "starting";
@@ -146,11 +149,15 @@ export function shareCommand(
 // As a terminal T3 opens: the app's own variables would reach the user's dev servers.
 function commandEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return {
+    ...environment,
+    // Undefined, not left out: the runner adds this process's own variables below these.
     ...Object.fromEntries(
-      Object.entries(environment).filter(
-        ([name]) =>
-          !/^(T3CODE_|VITE_|ELECTRON_)/i.test(name) && !["PORT", "NODE_OPTIONS"].includes(name),
-      ),
+      Object.keys(environment)
+        .filter(
+          (name) =>
+            /^(T3CODE_|VITE_|ELECTRON_)/i.test(name) || ["PORT", "NODE_OPTIONS"].includes(name),
+        )
+        .map((name) => [name, undefined]),
     ),
     NO_COLOR: "1",
     PORTLER_NO_UPDATE_CHECK: "1",
@@ -164,11 +171,16 @@ export class Portler extends Context.Service<
     readonly changes: (input: PortlerSubscribeInput) => Stream.Stream<PortlerSnapshot>;
     /** Finishes once Portler does, even when the caller stops waiting. */
     readonly run: (input: PortlerRunInput) => Effect.Effect<void, PortlerError>;
-    readonly logs: (input: PortlerLogsInput) => Effect.Effect<PortlerLogsResult, PortlerError>;
-    /** Whether a project in this checkout still runs something. */
+    /** The end of a service's output, then again whenever it changes. */
+    readonly logs: (input: PortlerLogsInput) => Stream.Stream<PortlerLogsResult, PortlerError>;
+    /** Whether a project in this checkout runs or starts something, or may: Portler cannot tell. */
     readonly runsIn: (checkout: string) => Effect.Effect<boolean>;
-    /** Stops what runs in a checkout about to be deleted; Portler cannot once its folder is gone. */
-    readonly stopIn: (checkout: string) => Effect.Effect<void>;
+    /**
+     * Stops what runs in a checkout about to be deleted; Portler cannot once its folder is gone.
+     * Fails when something may still run there. A list Portler cannot read does not: that would
+     * keep every checkout of the machine.
+     */
+    readonly stopIn: (checkout: string) => Effect.Effect<void, PortlerError>;
   }
 >()("t3/portler/Portler") {}
 
@@ -217,22 +229,24 @@ const make = Effect.gen(function* () {
   const realPath = (dir: string) =>
     fileSystem.realPath(dir).pipe(Effect.orElseSucceed(() => path.resolve(dir)));
 
+  const isInCheckout = (root: string, dir: string) => {
+    const relative = path.relative(root, dir);
+    if (relative === "") return true;
+    const parts = relative.split(path.sep);
+    return (
+      parts[0] !== ".." &&
+      !path.isAbsolute(relative) &&
+      !parts.some((part) => WORKLER_WORKSPACES_DIRS.some((folder) => folder === part))
+    );
+  };
+
   /** The projects in `checkout` or a folder of it, without those of workspaces made inside it. */
   const projectsIn = Effect.fn("Portler.projectsIn")(function* (
     checkout: string,
     projects: ReadonlyArray<PsProject>,
   ) {
     const root = yield* realPath(checkout);
-    return projects.filter((project) => {
-      const relative = path.relative(root, project.checkout?.dir ?? project.dir);
-      if (relative === "") return true;
-      const parts = relative.split(path.sep);
-      return (
-        parts[0] !== ".." &&
-        !path.isAbsolute(relative) &&
-        !parts.some((part) => WORKLER_WORKSPACES_DIRS.some((folder) => folder === part))
-      );
-    });
+    return projects.filter((project) => isInCheckout(root, project.checkout?.dir ?? project.dir));
   });
 
   /** A checkout with a portler.yml that Portler never started, so its list does not have it. */
@@ -388,48 +402,57 @@ const make = Effect.gen(function* () {
     return yield* Fiber.join(fiber);
   });
 
-  const logs: Portler["Service"]["logs"] = Effect.fn("Portler.logs")(function* (input) {
+  const readLogs = Effect.fn("Portler.readLogs")(function* (input: PortlerLogsInput) {
     const result = yield* execute(["logs", input.service, "--tail", String(LOG_TAIL_LINES)], {
       cwd: input.dir,
       timeout: "20 seconds",
-      maxOutputBytes: LOG_MAX_BYTES,
     });
     // Docker prints a container's stderr there; Portler's own notes ("no log yet") go there too.
-    return {
-      text: NodeUtil.stripVTControlCharacters([result.stdout, result.stderr].join("").trimEnd()),
-    };
+    const text = NodeUtil.stripVTControlCharacters(
+      [result.stdout, result.stderr].join("").trimEnd(),
+    );
+    return { text: text.slice(-LOG_MAX_CHARS) } satisfies PortlerLogsResult;
+  });
+  const logs: Portler["Service"]["logs"] = (input) =>
+    Stream.fromEffectSchedule(readLogs(input), Schedule.spaced(POLL_INTERVAL)).pipe(
+      Stream.changesWith((left, right) => left.text === right.text),
+    );
+
+  const activeIn = Effect.fn("Portler.activeIn")(function* (checkout: string) {
+    return (yield* projectsIn(checkout, yield* readProjects)).filter(isActive);
+  });
+  const isBusyIn = Effect.fn("Portler.isBusyIn")(function* (checkout: string) {
+    const root = yield* realPath(checkout);
+    for (const dir of busy) if (isInCheckout(root, yield* realPath(dir))) return true;
+    return false;
   });
 
-  const runningIn = Effect.fn("Portler.runningIn")(
-    function* (checkout: string) {
-      yield* invalidate;
-      const found = yield* projectsIn(checkout, yield* readProjects);
-      return found.filter((project) => project.services.some(isLive));
-    },
-    Effect.orElseSucceed(() => []),
-  );
-
-  return Portler.of({
-    changes,
-    run,
-    logs,
-    runsIn: Effect.fn("Portler.runsIn")((checkout) =>
-      Effect.map(runningIn(checkout), (projects) => projects.length > 0),
-    ),
-    stopIn: Effect.fn("Portler.stopIn")(function* (checkout) {
-      for (const { dir } of yield* runningIn(checkout)) {
-        yield* command(dir, ["down"]).pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("Could not stop Portler services before removing a checkout", {
-              dir,
-              cause,
-            }),
-          ),
-        );
-      }
-      yield* invalidate;
-    }),
+  const runsIn: Portler["Service"]["runsIn"] = Effect.fn("Portler.runsIn")(function* (checkout) {
+    if (yield* isBusyIn(checkout)) return true;
+    return yield* activeIn(checkout).pipe(
+      Effect.map((projects) => projects.length > 0),
+      Effect.catch((error) => Effect.succeed(error.reason !== "not-installed")),
+    );
   });
+
+  const stopIn: Portler["Service"]["stopIn"] = Effect.fn("Portler.stopIn")(function* (checkout) {
+    if (yield* isBusyIn(checkout)) return yield* new PortlerError({ reason: "busy" });
+    const projects = yield* activeIn(checkout).pipe(
+      Effect.catch((error) =>
+        error.reason === "not-installed"
+          ? Effect.succeed([])
+          : Effect.logWarning("Could not look for Portler services before removing a checkout", {
+              checkout,
+              cause: error,
+            }).pipe(Effect.as([])),
+      ),
+    );
+    yield* Effect.forEach(projects, ({ dir }) => command(dir, ["down"]), { discard: true }).pipe(
+      Effect.ensuring(invalidate),
+    );
+  });
+
+  return Portler.of({ changes, run, logs, runsIn, stopIn });
 });
 
 export const layer = Layer.effect(Portler, make).pipe(Layer.provide(ProcessRunner.layer));

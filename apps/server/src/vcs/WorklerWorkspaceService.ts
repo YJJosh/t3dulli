@@ -495,6 +495,43 @@ const decodeCliReply = Schema.decodeEffect(
     ]),
   ),
 );
+const OptionalText = Schema.optionalKey(Schema.NullOr(Schema.String));
+/** What T3 reads of each reply. Another shape is an error here, not a crash where it is read. */
+const decodeCliValue = {
+  createWorkspace: Schema.decodeUnknownEffect(
+    Schema.Struct({
+      name: Schema.String,
+      path: Schema.String,
+      branch: OptionalText,
+      head: OptionalText,
+      detached: Schema.Boolean,
+    }),
+  ),
+  listWorkspaces: Schema.decodeUnknownEffect(
+    Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        path: Schema.String,
+        isMain: Schema.Boolean,
+        isClone: Schema.Boolean,
+        broken: OptionalText,
+        branch: OptionalText,
+      }),
+    ),
+  ),
+  removeWorkspace: Schema.decodeUnknownEffect(
+    Schema.Struct({ name: Schema.String, path: Schema.String }),
+  ),
+  identifyWorkspace: Schema.decodeUnknownEffect(
+    Schema.NullOr(Schema.Struct({ root: Schema.String, name: Schema.String, path: Schema.String })),
+  ),
+  inspectProject: Schema.decodeUnknownEffect(
+    Schema.Struct({
+      isGroup: Schema.Boolean,
+      projects: Schema.Array(Schema.String),
+    }),
+  ),
+} satisfies Record<WorklerMethod, unknown>;
 const encodeCliRequest = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 /**
@@ -536,6 +573,9 @@ const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(functio
     return probed.usable ? command : null;
   }).pipe(Effect.orElseSucceed(() => null));
 
+  const unexpected = (cause: unknown) =>
+    new WorklerCallFailure({ code: "UNEXPECTED", detail: UNEXPECTED_DETAIL, cause });
+
   const run = Effect.fnUntraced(function* (method: WorklerMethod, args: ReadonlyArray<unknown>) {
     const command = yield* usableCli;
     const callBundled = bundled(method, args as never) as Effect.Effect<
@@ -558,18 +598,16 @@ const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(functio
           // Nothing ran: an update may be replacing the file right now.
           ProcessSpawnError: () => Effect.succeedNone,
         }),
-        Effect.mapError(
-          (cause) =>
-            new WorklerCallFailure({ code: "UNEXPECTED", detail: UNEXPECTED_DETAIL, cause }),
-        ),
+        Effect.mapError(unexpected),
       );
     if (Option.isNone(output)) return yield* callBundled;
-    const reply = yield* decodeCliReply(output.value.stdout).pipe(
-      Effect.mapError(
-        (cause) => new WorklerCallFailure({ code: "UNEXPECTED", detail: UNEXPECTED_DETAIL, cause }),
-      ),
-    );
-    if (reply.ok) return reply.value;
+    const reply = yield* decodeCliReply(output.value.stdout).pipe(Effect.mapError(unexpected));
+    if (reply.ok) {
+      const decoded: Effect.Effect<unknown, Schema.SchemaError> = decodeCliValue[method](
+        reply.value,
+      );
+      return yield* decoded.pipe(Effect.mapError(unexpected));
+    }
     return yield* reply.code === null
       ? new WorklerCallFailure({
           code: "UNEXPECTED",

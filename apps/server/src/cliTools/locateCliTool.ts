@@ -10,8 +10,8 @@ import * as Path from "effect/Path";
  * joins PATH only in shells opened later, not in this server.
  */
 export const locateCliTool = Effect.fn("cliTools.locate")(function* (tool: CliToolId) {
-  const onPath = yield* resolveCommandPath(tool).pipe(Effect.option);
-  if (onPath._tag === "Some") return onPath.value;
+  const onPath = yield* resolveCommandPath(tool).pipe(Effect.orElseSucceed(() => null));
+  if (onPath !== null) return onPath;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const env = yield* HostProcess.Environment;

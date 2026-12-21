@@ -19458,7 +19458,7 @@
   "300f34b1fe2a3b6a": "Reanuda automáticamente los hilos interrumpidos tras una actualización, un fallo o un reinicio de la máquina en los entornos seleccionados.",
   "e65136ce506339f5": "Todos los entornos conectados seleccionados deben admitir la continuación tras reinicios.",
   "2bcccc63d8bf9734": "Restablecer continuar hilos tras reiniciar al valor predeterminado",
-  "3a440eedf4a8a6e2": "Instala versiones más recientes de Workler y Portler cuando ningún agente está trabajando. «Actualizar todo» las incluye en cualquier caso.",
+  "185bc9c543e11e5a": "Instala versiones más recientes de Workler y Portler cuando ningún agente está trabajando. Requiere las comprobaciones de actualizaciones de proveedores. «Actualizar todo» las incluye en cualquier caso.",
   "5641ac59e93b4b14": "Restablecer las actualizaciones automáticas de Workler y Portler",
   "72cab397213ef36f": "Actualizar Workler y Portler automáticamente",
   "648e1a87627b7bf8": "Evita que el equipo entre en reposo mientras los agentes trabajan y deja que lo haga cuando terminen. Cerrar la tapa de un portátil lo pone en reposo igualmente.",
