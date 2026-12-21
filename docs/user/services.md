@@ -9,9 +9,9 @@ A project needs a `portler.yml` in its folder. Ask an agent to write one, or run
 - **In a thread**: open the right panel and choose **Services** (on mobile: the thread's **Terminal** menu → **Services**). It covers the thread's own checkout.
 - **Everything at once**: the **Services** page in the sidebar lists every project Portler runs on every connected machine (on mobile: **Settings → Services**).
 
-Click a running service to open it. On the web and desktop it opens in the [built-in browser](./browser.md); on mobile it opens in the phone's browser. Portler doesn't record what a service speaks, so a database is clickable too but has no page to show.
+Click a running service to open it, also when it runs on another machine: the desktop and mobile apps reach its `localhost` address through T3 Dulli's own connection. In a web browser on another device, share the project first.
 
-An address like `http://localhost:4100` only works on the machine that runs the service. To open it from another device, share the project first.
+Portler doesn't record what kind of service it runs, so a database is clickable too but has no page to show.
 
 ## Share on Tailscale
 
