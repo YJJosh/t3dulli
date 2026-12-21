@@ -192,9 +192,9 @@ const make = Effect.gen(function* () {
   const scope = yield* Effect.scope;
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
-  const env = commandEnvironment(environment);
   const recordsDir = path.join(yield* HostProcess.HomeDirectory, ".portler");
   const busy = new Set<string>();
+  let readFailed = false;
 
   const locate = locateCliTool("portler").pipe(Effect.provide(services));
 
@@ -205,7 +205,13 @@ const make = Effect.gen(function* () {
     const command = yield* locate;
     if (command === null) return yield* new PortlerError({ reason: "not-installed" });
     return yield* runner
-      .run({ command, args, env, outputMode: "truncate", ...options })
+      .run({
+        command,
+        args,
+        env: commandEnvironment(environment),
+        outputMode: "truncate",
+        ...options,
+      })
       .pipe(Effect.mapError((cause) => new PortlerError({ reason: "command-failed", cause })));
   });
 
@@ -221,7 +227,19 @@ const make = Effect.gen(function* () {
   });
   // Every open client reads the same list.
   const [readCached, invalidate] = yield* Effect.cachedInvalidateWithTTL(
-    readAll().pipe(Effect.result),
+    readAll().pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          readFailed = false;
+        }),
+      ),
+      Effect.tapError((error) => {
+        if (readFailed || error.reason === "not-installed") return Effect.void;
+        readFailed = true;
+        return Effect.logWarning("Could not read what Portler runs", { cause: error });
+      }),
+      Effect.result,
+    ),
     "1500 millis",
   );
   const readProjects = Effect.flatMap(readCached, Effect.fromResult);

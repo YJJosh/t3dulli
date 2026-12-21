@@ -1,3 +1,4 @@
+import { CliToolId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
@@ -172,6 +173,25 @@ function hydratePosixHome(
     env.HOME = homeDir;
   }
 }
+
+/**
+ * Workler's and Portler's installers put them in ~/.local/bin but only ask the user to add that
+ * folder to PATH. Terminals and agents find them once T3 adds it.
+ */
+export const addCliToolFolderToPath = Effect.fn("addCliToolFolderToPath")(function* () {
+  const platform = yield* HostProcess.Platform;
+  const env = yield* HostProcess.Environment;
+  if (platform === "win32" || !env.HOME) return;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const folder = (yield* Path.Path).join(env.HOME, ".local", "bin");
+  for (const tool of CliToolId.literals) {
+    if (yield* fileSystem.exists(`${folder}/${tool}`).pipe(Effect.orElseSucceed(() => false))) {
+      const merged = mergePathEntries(env.PATH, folder, platform);
+      if (merged) env.PATH = merged;
+      return;
+    }
+  }
+});
 
 export const fixPath = Effect.fn("fixPath")(function* (options?: {
   readonly shellEnvironmentPrepared?: boolean | undefined;

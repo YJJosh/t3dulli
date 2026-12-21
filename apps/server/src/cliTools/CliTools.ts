@@ -23,6 +23,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
+import { addCliToolFolderToPath } from "../os-jank.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { withMachineLock } from "../provider/providerMaintenanceCommandCoordinator.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
@@ -340,6 +341,7 @@ const make = Effect.gen(function* () {
       : withMachineLock(yield* packageManagerLock(tool, manager, command), startIfAllowed);
     if (result === null) return status;
     if (result.code !== 0) return yield* failed(tool, result);
+    if (command === null) yield* addCliToolFolderToPath().pipe(Effect.provide(services));
     const after = toStatus(tool, yield* inspect(tool, true));
     if (after.version === null || (status.updateAvailable && after.version === status.version)) {
       return yield* new CliToolUpdateError({ tool, reason: "unchanged" });

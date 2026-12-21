@@ -25,7 +25,7 @@ Agents can do the same with the `portler` command, so "start this project and gi
 
 Add `portler up -d` to the project's [setup action](./t3-json.md), for example `npm install && portler up -d`. Each new worktree or workspace then starts with its own running services.
 
-Deleting a worktree or workspace stops its services first.
+Deleting a worktree or workspace stops its services first. Automatic cleanup leaves one alone while its services run.
 
 ## Install and update Portler and Workler
 
