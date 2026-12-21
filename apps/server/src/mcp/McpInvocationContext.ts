@@ -275,11 +275,12 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   return scope?.threadGroups === true;
 };
 
-/** `McpSchema.EnabledWhen` for the thread mark tool: its rules are for an agent's own thread. */
+/** `McpSchema.EnabledWhen` for the thread mark tool: for agents here and on linked machines only. */
 export const hiddenWithoutThreadMarks = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.thread !== undefined && scope.threadMarks !== undefined;
+  const isAgent = scope?.thread !== undefined || scope?.client?.linked === true;
+  return isAgent && scope?.threadMarks !== undefined;
 };
 
 /**

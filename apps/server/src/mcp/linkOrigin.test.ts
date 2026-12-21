@@ -564,6 +564,11 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         });
         yield* mark({ color: "Bug" });
         assert.include((yield* role)?.color, { id: "bug", by: "agent" });
+
+        // An agent on a linked machine can mark a thread here too.
+        const { threadMarks } = agent;
+        yield* call({ ...trusted, threadMarks }, "t3_thread_mark", { threadId, color: null });
+        assert.isUndefined((yield* role)?.color);
       }),
   );
 
