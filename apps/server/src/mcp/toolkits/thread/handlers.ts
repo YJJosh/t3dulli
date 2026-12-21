@@ -567,8 +567,13 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   t3_thread_mark: writesThread((input) =>
     Effect.gen(function* () {
       const { threadMarks } = yield* McpInvocationContext.McpInvocationContext;
-      const color = yield* threadMarkId("color", threadMarks?.colors ?? [], input.color);
-      const light = yield* threadMarkId("light", threadMarks?.lights ?? [], input.light);
+      if (threadMarks === undefined)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "The user has no colors or lights for agents to set on this machine.",
+        });
+      const color = yield* threadMarkId("color", threadMarks.colors, input.color);
+      const light = yield* threadMarkId("light", threadMarks.lights, input.light);
       if (color === undefined && light === undefined)
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
@@ -578,7 +583,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const { role } = projection.thread;
       // One the user has deleted since shows nowhere, so it holds nothing back.
       const isUsers = (mark: OrchestrationV2ThreadMark | undefined) =>
-        mark?.by === "user" && threadMarks?.existingIds.has(mark.id) === true;
+        mark?.by === "user" && threadMarks.existingIds.has(mark.id);
       const change = {
         ...(color === undefined || isUsers(role?.color) ? {} : { color }),
         ...(light === undefined || isUsers(role?.light) ? {} : { light }),

@@ -540,6 +540,12 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         assert.equal(failureCode(yield* mark({ color: "Bug" })), "invalid_request");
         assert.include((yield* role)?.color, { id: "mine", by: "user" });
 
+        // With no rule left, a session that still knows the tool cannot clear the user's color.
+        const { threadMarks: _rules, ...withoutRules } = agent;
+        const refused = yield* Effect.flip(call(withoutRules, "t3_thread_mark", { color: null }));
+        assert.include(refused.message, "not found");
+        assert.include((yield* role)?.color, { id: "mine", by: "user" });
+
         // The user's color stays, and the light named with it still lands.
         const withLights = resolveAgentThreadMarks({ ...settings, threadLightsEnabled: true });
         yield* call({ ...agent, threadMarks: withLights }, "t3_thread_mark", {
