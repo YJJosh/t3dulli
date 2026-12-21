@@ -6,7 +6,7 @@ T3 Code clients and servers can run on different machines and must share a compa
 
 The desktop app and servers running as a T3 Code background service download updates for their current track in advance. Preparing an update leaves the app and server running. Choose when to install it, since restarting can interrupt work. Nightly builds can download several times a day.
 
-Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
+Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, Workler and Portler, behind servers, and the desktop app in one step.
 
 - Hover to preview what will update; click while running to view per-machine progress or retry failures.
 - Confirmation dialogs show which machines are skipped (offline or manual-only) and how many active threads will pause/resume.
@@ -52,6 +52,16 @@ The stable-based T3 Dulli release keeps your existing `~/.t3-dulli` home and eve
 Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
 
 Turn on **Automatically update provider CLIs** in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
+
+## Update Workler and Portler
+
+T3 Dulli runs the `workler` and `portler` commands installed on each machine ([dev services](./services.md), [workspaces](./source-control.md#worktrees-and-workler-workspaces)). **Update everything** includes them.
+
+- Install or update one in **Settings → Maintenance** (on mobile: the environment's page under **Settings → Environments**).
+- Turn on **Automatically update Workler and Portler** in the same place to install new versions when no agent is working.
+- A copy that belongs to a project or a source checkout is left alone; update it there.
+
+Without an installed `workler`, or with one that is too old, T3 Dulli uses the copy it ships with.
 
 ## Mobile updates
 

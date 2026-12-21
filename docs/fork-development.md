@@ -76,6 +76,8 @@ Fork migrations belong in `apps/server/src/persistence/Migrations/dulli/` and th
 ## Fork features
 
 - **Workler workspaces and multi-repo setup:** fork workspace selection, and cloning a multi-repo project from Git URLs or onto another machine (workstream C). Which repositories a project covers is upstream's multi-repo model.
+- **Workler and Portler as installed tools:** the server runs the `workler` CLI found on PATH through `workler api` and falls back to the bundled package when the CLI is missing or has no `api` command. A Workler fix therefore ships with a Workler release alone. Keep the fallback: a server without npm or GitHub access must still create workspaces.
+- **Portler services:** the server only wraps the `portler` CLI ([user guide](user/services.md)). Portler owns processes, ports and sharing, and T3 stores no copy of that state.
 - **Agent terminals:** grouped thread terminals that the user and agent take turns controlling (workstream D).
 - **1Password agent vaults:** per-vault allowed or denied agent access, with no approval mode (workstream E).
 - **Profiles:** reusable prompt parts, skills and provider settings from a folder the app copies between environments (workstream F).
