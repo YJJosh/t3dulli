@@ -5,6 +5,7 @@ import {
   type ProviderUserInputAnswers,
   type RuntimeRequestId,
   ThreadId,
+  type OrchestrationV2ThreadMark,
   type OrchestrationV2ThreadProjection,
   type RunId,
   OrchestratorMcpFailure,
@@ -203,7 +204,7 @@ const threadMarkId = Effect.fn("mcp.threadMarkId")(function* (
   name: string | null | undefined,
 ) {
   if (name === undefined || name === null) return name;
-  const wanted = name.trim().toLowerCase();
+  const wanted = name.replaceAll(/\s+/g, " ").trim().toLowerCase();
   const mark = marks.find((candidate) => candidate.name.toLowerCase() === wanted);
   if (mark) return mark.id;
   const names = marks.map((candidate) => `"${candidate.name}"`).join(", ");
@@ -575,22 +576,24 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         });
       const { threads, projection } = yield* readThread(input.threadId);
       const { role } = projection.thread;
-      const chosenByUser = [
-        ...(color !== undefined && role?.color?.by === "user" ? ["color"] : []),
-        ...(light !== undefined && role?.light?.by === "user" ? ["light"] : []),
-      ];
-      if (chosenByUser.length > 0)
+      // One the user has deleted since shows nowhere, so it holds nothing back.
+      const isUsers = (mark: OrchestrationV2ThreadMark | undefined) =>
+        mark?.by === "user" && threadMarks?.existingIds.has(mark.id) === true;
+      const change = {
+        ...(color === undefined || isUsers(role?.color) ? {} : { color }),
+        ...(light === undefined || isUsers(role?.light) ? {} : { light }),
+      };
+      if (Object.keys(change).length === 0)
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
-          message: `The user chose this thread's ${chosenByUser.join(" and ")}. Nothing changed; leave it.`,
+          message: "The user chose this by hand. Nothing changed; leave it.",
         });
       const result = yield* threads
         .dispatch({
           commandId: yield* newCommandId(),
           threadId: projection.thread.id,
           type: "thread.role.set",
-          ...(color === undefined ? {} : { color }),
-          ...(light === undefined ? {} : { light }),
+          ...change,
           markedBy: "agent",
         })
         .pipe(Effect.mapError(dispatchFailure));

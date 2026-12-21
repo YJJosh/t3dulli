@@ -174,10 +174,7 @@ export function useThreadActionMenu(input: {
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
         managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
         quickQuestion: thread.source.role?.quickQuestion === true,
-        marks: resolveThreadMarkChoices(
-          readThreadMarkSettings(threadRef.environmentId),
-          thread.source.role,
-        ),
+        marks: resolveThreadMarkChoices(readThreadMarkSettings(threadRef.environmentId), thread),
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,

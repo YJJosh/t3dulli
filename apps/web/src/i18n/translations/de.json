@@ -21686,6 +21686,7 @@
   "96874cab2755a7e6": "Neues Licht",
   "ea3b806161df5a9b": "Licht hinzufügen",
   "2b7ac08f40d9ae32": "Thread-Lichter auf Standard zurücksetzen",
+  "0fce064e4320d24a": "Deine Umgebungen haben unterschiedliche Listen. Wähle oben eine Umgebung aus, um ihre Liste zu bearbeiten, oder setze sie zurück, um überall die Standardwerte zu verwenden.",
   "0fe4183c1a55a46c": ["Farbe von ", ["name"]],
   "1cc41f17ded822c8": ["Name von ", ["name"]],
   "bb82d61fbe2b391e": ["Wann ", ["name"], " gilt"],

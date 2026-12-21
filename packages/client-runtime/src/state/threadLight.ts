@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  type OrchestrationV2ThreadMark,
   type OrchestrationV2ThreadRole,
   threadIsManaged,
   type ThreadMarkSetting,
@@ -190,29 +191,43 @@ export function resolveThreadGroupColor(
   const [first] = colors;
   if (first && colors.every((color) => color?.id === first.id)) return first;
   const kind = resolveThreadGroupKind(members, managers);
-  return colors.find((color) => color?.id === kind) ?? null;
+  const member = members.find((thread) => resolveThreadKind(thread, managers) === kind);
+  if (!member) return null;
+  return colorsFor(member.environmentId).find((color) => color.id === kind) ?? null;
+}
+
+interface ThreadWithLightMark extends Pick<ThreadLightInput, "latestRun"> {
+  readonly source?: { readonly role?: OrchestrationV2ThreadRole | undefined } | undefined;
+}
+
+const isMarkOfLatestRun = (thread: ThreadWithLightMark, mark: OrchestrationV2ThreadMark) => {
+  const runStart = thread.latestRun?.startedAt ?? thread.latestRun?.requestedAt;
+  return !runStart || Date.parse(mark.at) >= Date.parse(runStart);
+};
+
+/** The light put on a thread. One an agent put there describes its run, so it ends with the next. */
+export function resolveThreadLightMark(
+  thread: ThreadWithLightMark,
+): OrchestrationV2ThreadMark | undefined {
+  const mark = thread.source?.role?.light;
+  return mark && (mark.by === "user" || isMarkOfLatestRun(thread, mark)) ? mark : undefined;
 }
 
 /**
  * The entry of the user's lights a thread shows. A light put on the thread never hides that it
  * needs the user or has failed, and hides "working" only when it was put there during that work.
- * One an agent put there describes that work, so it ends with the next run.
  */
 export function resolveShownThreadLight(
-  thread: Pick<ThreadLightInput, "latestRun"> & {
-    readonly source?: { readonly role?: OrchestrationV2ThreadRole | undefined } | undefined;
-  },
+  thread: ThreadWithLightMark,
   light: ThreadLight,
   lights: ReadonlyArray<ThreadMarkSetting>,
 ): ThreadMarkSetting | null {
   const automatic = lights.find((candidate) => candidate.id === light) ?? null;
   if (light !== "working" && light !== "done" && light !== "idle") return automatic;
-  const mark = thread.source?.role?.light;
+  const mark = resolveThreadLightMark(thread);
   const chosen = customMark(mark?.id, lights, isThreadLight);
   if (!mark || !chosen) return automatic;
-  const runStart = thread.latestRun?.startedAt ?? thread.latestRun?.requestedAt;
-  const isOfThisRun = !runStart || Date.parse(mark.at) >= Date.parse(runStart);
-  return isOfThisRun || (mark.by === "user" && light !== "working") ? chosen : automatic;
+  return light !== "working" || isMarkOfLatestRun(thread, mark) ? chosen : automatic;
 }
 
 const customMark = (

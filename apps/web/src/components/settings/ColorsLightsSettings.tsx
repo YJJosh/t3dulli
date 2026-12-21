@@ -92,6 +92,7 @@ function ThreadMarksRow(props: {
   readonly addLabel: string;
   readonly resetLabel: string;
 }) {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -120,7 +121,11 @@ function ThreadMarksRow(props: {
         />
       }
     >
-      {enabled ? (
+      {!enabled ? null : listMixed ? (
+        <p className="pt-3 pb-2 text-xs text-muted-foreground">
+          {gt`Your environments have different lists. Choose one environment above to edit its list, or reset to use the defaults everywhere.`}
+        </p>
+      ) : (
         <ThreadMarkList
           shape={props.shape}
           marks={marks}
@@ -129,7 +134,7 @@ function ThreadMarksRow(props: {
           addLabel={props.addLabel}
           onChange={save}
         />
-      ) : null}
+      )}
     </SettingsRow>
   );
 }
@@ -147,13 +152,23 @@ function ThreadMarkList(props: {
   const [addedId, setAddedId] = useState<string | null>(null);
   const removed = defaults.filter((mark) => !marks.some((candidate) => candidate.id === mark.id));
   const isFull = marks.length >= MAX_THREAD_MARKS;
+  // Agents pick an entry by its name.
+  const uniqueName = (name: string, id: string) => {
+    const taken = new Set(
+      marks.filter((mark) => mark.id !== id).map((mark) => markName(mark).toLowerCase()),
+    );
+    let unique = name;
+    for (let copy = 2; taken.has(unique.toLowerCase()); copy++)
+      unique = `${name.slice(0, MAX_THREAD_MARK_NAME - 3)} ${copy}`;
+    return unique;
+  };
   const addNew = () => {
     const id = `custom-${randomUUID().slice(0, 8)}`;
     const color =
       PROJECT_ICON_COLORS.find(({ value }) => !marks.some((mark) => mark.color === value))?.value ??
       "gray";
     setAddedId(id);
-    onChange([...marks, { id, name: props.newName, color, description: "" }]);
+    onChange([...marks, { id, name: uniqueName(props.newName, id), color, description: "" }]);
   };
   // A built-in one goes back to its usual place, before the user's own.
   const addBack = (mark: ThreadMarkSetting) => {
@@ -185,6 +200,7 @@ function ThreadMarkList(props: {
             builtIn={defaults.some((candidate) => candidate.id === mark.id)}
             justAdded={mark.id === addedId}
             newName={props.newName}
+            uniqueName={uniqueName}
             onChange={(next) =>
               onChange(marks.map((candidate) => (candidate.id === mark.id ? next : candidate)))
             }
@@ -236,6 +252,7 @@ function ThreadMarkItem(props: {
   readonly builtIn: boolean;
   readonly justAdded: boolean;
   readonly newName: string;
+  readonly uniqueName: (name: string, id: string) => string;
   readonly onChange: (mark: ThreadMarkSetting) => void;
   readonly onRemove: () => void;
 }) {
@@ -262,11 +279,12 @@ function ThreadMarkItem(props: {
           maxLength={MAX_THREAD_MARK_NAME}
           autoFocus={props.justAdded}
           value={name}
-          onCommit={(next) => {
-            const typed = next.trim();
+          onCommit={(value) => {
+            const typed = value.trim();
             // Saved empty, a built-in name keeps following the app's language.
             const kept = builtIn && typed === builtInName ? "" : typed;
-            onChange({ ...mark, name: kept || (builtIn ? "" : props.newName) });
+            const next = kept || (builtIn ? "" : props.newName);
+            onChange({ ...mark, name: next && props.uniqueName(next, mark.id) });
           }}
         />
         {builtIn && rule ? (

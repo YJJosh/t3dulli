@@ -1,12 +1,15 @@
 import type {
   ContextMenuItem,
   KeybindingCommand,
-  OrchestrationV2ThreadRole,
   ThreadGroup,
   ThreadMarkSetting,
   ThreadRoleChange,
 } from "@t3tools/contracts";
-import { isThreadKind, isThreadLight } from "@t3tools/client-runtime/state/thread-light";
+import {
+  isThreadKind,
+  isThreadLight,
+  resolveThreadLightMark,
+} from "@t3tools/client-runtime/state/thread-light";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
@@ -129,7 +132,7 @@ export interface ThreadMarkChoices {
 
 export function resolveThreadMarkChoices(
   settings: ThreadMarkSettings,
-  role: OrchestrationV2ThreadRole | undefined,
+  thread: Parameters<typeof resolveThreadLightMark>[0],
 ): ThreadMarkChoices {
   const choice = (options: ReadonlyArray<ThreadMarkSetting>, id: string | undefined) => ({
     options,
@@ -140,13 +143,13 @@ export function resolveThreadMarkChoices(
       settings.threadColorsEnabled
         ? settings.threadColors.filter((mark) => !isThreadKind(mark.id))
         : [],
-      role?.color?.id,
+      thread.source?.role?.color?.id,
     ),
     light: choice(
       settings.threadLightsEnabled
         ? settings.threadLights.filter((mark) => !isThreadLight(mark.id))
         : [],
-      role?.light?.id,
+      resolveThreadLightMark(thread)?.id,
     ),
   };
 }

@@ -539,6 +539,25 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         });
         assert.equal(failureCode(yield* mark({ color: "Bug" })), "invalid_request");
         assert.include((yield* role)?.color, { id: "mine", by: "user" });
+
+        // The user's color stays, and the light named with it still lands.
+        const withLights = resolveAgentThreadMarks({ ...settings, threadLightsEnabled: true });
+        yield* call({ ...agent, threadMarks: withLights }, "t3_thread_mark", {
+          color: "Bug",
+          light: "review",
+        });
+        assert.include((yield* role)?.color, { id: "mine", by: "user" });
+        assert.include((yield* role)?.light, { id: "review", by: "agent" });
+
+        // A color the user has deleted since shows nowhere, so an agent may replace it.
+        yield* orchestrator.dispatch({
+          type: "thread.role.set",
+          commandId: CommandId.make("marks:deleted"),
+          threadId,
+          color: "deleted",
+        });
+        yield* mark({ color: "Bug" });
+        assert.include((yield* role)?.color, { id: "bug", by: "agent" });
       }),
   );
 

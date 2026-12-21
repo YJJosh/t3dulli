@@ -11,6 +11,7 @@ import {
   managerCanAnswer,
   resolveShownThreadLight,
   resolveThreadColor,
+  resolveThreadGroupColor,
   resolveThreadGroupKind,
   resolveThreadKind,
   resolveThreadLight,
@@ -139,6 +140,9 @@ describe("the user's own colors and lights", () => {
     const colors = [...DEFAULT_THREAD_COLORS, { ...custom, id: "custom-color" }];
     expect(resolveThreadColor(colored, managers, colors)?.id).toBe("custom-color");
     expect(resolveThreadColor(colored, managers, DEFAULT_THREAD_COLORS)?.id).toBe("own");
+    // Members that share no color give the group the one for its kind.
+    const quick = thread({ source: { createdBy: "user", role: { quickQuestion: true } } });
+    expect(resolveThreadGroupColor([colored, quick], managers, () => colors)?.id).toBe("own");
     expect(resolveThreadColor(colored, managers, [])).toBeNull();
   });
 });

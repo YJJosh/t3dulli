@@ -21722,6 +21722,7 @@
   "96874cab2755a7e6": "Nouveau voyant",
   "ea3b806161df5a9b": "Ajouter un voyant",
   "2b7ac08f40d9ae32": "Réinitialiser les voyants des fils",
+  "0fce064e4320d24a": "Vos environnements ont des listes différentes. Choisissez un environnement ci-dessus pour modifier sa liste, ou réinitialisez pour utiliser les valeurs par défaut partout.",
   "0fe4183c1a55a46c": ["Couleur de ", ["name"]],
   "1cc41f17ded822c8": ["Nom de ", ["name"]],
   "bb82d61fbe2b391e": ["Quand utiliser ", ["name"]],

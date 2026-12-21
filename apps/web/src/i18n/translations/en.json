@@ -21337,6 +21337,7 @@
   "96874cab2755a7e6": "New light",
   "ea3b806161df5a9b": "Add light",
   "2b7ac08f40d9ae32": "Reset thread lights to default",
+  "0fce064e4320d24a": "Your environments have different lists. Choose one environment above to edit its list, or reset to use the defaults everywhere.",
   "0fe4183c1a55a46c": ["Color of ", ["name"]],
   "1cc41f17ded822c8": ["Name of ", ["name"]],
   "bb82d61fbe2b391e": ["When to use ", ["name"]],

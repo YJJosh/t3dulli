@@ -21493,6 +21493,7 @@
   "96874cab2755a7e6": "Ny lampa",
   "ea3b806161df5a9b": "Lägg till lampa",
   "2b7ac08f40d9ae32": "Återställ trådlampor till standard",
+  "0fce064e4320d24a": "Dina miljöer har olika listor. Välj en miljö ovan för att redigera dess lista, eller återställ för att använda standardvärdena överallt.",
   "0fe4183c1a55a46c": ["Färg för ", ["name"]],
   "1cc41f17ded822c8": ["Namn på ", ["name"]],
   "bb82d61fbe2b391e": ["När ", ["name"], " ska användas"],

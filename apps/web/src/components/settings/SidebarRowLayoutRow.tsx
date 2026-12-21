@@ -33,11 +33,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  DEFAULT_THREAD_COLORS,
-  DEFAULT_THREAD_LIGHTS,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts";
 
 import * as Schema from "effect/Schema";
 
@@ -111,6 +107,7 @@ import {
 } from "../ui/dialog";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { useScopedSettings } from "./useScopedSettings";
 
 function saveLayout(layout: SidebarRowLayout) {
   updateClientSettings({
@@ -701,6 +698,7 @@ function PreviewWidthHandle(props: {
 function PreviewSidebar(props: { layout: SidebarRowLayout }) {
   const gt = useGT();
   const m = useMessages();
+  const marks = useScopedSettings();
   const environmentId = usePrimaryEnvironmentId();
   const multiplePullRequestsSupported = useSupportsMultiplePullRequests(environmentId);
   const environments = useEnvironmentIdentities();
@@ -791,8 +789,12 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 preview
                 thread={sample.thread}
                 variant="card"
-                color={DEFAULT_THREAD_COLORS.find((color) => color.id === "own") ?? null}
-                lights={DEFAULT_THREAD_LIGHTS}
+                color={
+                  marks.threadColorsEnabled
+                    ? (marks.threadColors.find((color) => color.id === "own") ?? null)
+                    : null
+                }
+                lights={marks.threadLightsEnabled ? marks.threadLights : null}
                 managerCanAnswer={false}
                 layout={layout}
                 variantAction="settle"

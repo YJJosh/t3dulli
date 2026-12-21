@@ -10,7 +10,7 @@ type MarkSettings = Pick<
   "threadColorsEnabled" | "threadColors" | "threadLightsEnabled" | "threadLights"
 >;
 
-const singleLine = (value: string) => value.replaceAll(/[\s<>]+/g, " ").trim();
+const singleLine = (value: string) => value.replaceAll(/\s+/g, " ").trim();
 
 /** The user's own entries, which T3 cannot decide. One without a rule is for the user to set. */
 const forAgents = (
@@ -34,7 +34,9 @@ export function resolveAgentThreadMarks(settings: MarkSettings) {
   const lights = settings.threadLightsEnabled
     ? forAgents(settings.threadLights, DEFAULT_THREAD_LIGHTS)
     : [];
-  return colors.length + lights.length === 0 ? undefined : { colors, lights };
+  if (colors.length + lights.length === 0) return undefined;
+  const all = [...settings.threadColors, ...settings.threadLights];
+  return { colors, lights, existingIds: new Set(all.map((mark) => mark.id)) };
 }
 
 type AgentThreadMarks = NonNullable<ReturnType<typeof resolveAgentThreadMarks>>;
