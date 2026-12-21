@@ -158,6 +158,41 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
 /**
+ * What a listed thread is for. A thread another thread's agent launched is managed by it until
+ * the user takes it over. `managedBy` stays after that, so the thread can be given back.
+ */
+export const OrchestrationV2ThreadRole = Schema.Struct({
+  managedBy: Schema.optional(
+    Schema.Struct({
+      threadId: ThreadId,
+      /** Set when the manager runs in a linked environment. */
+      environmentId: Schema.optional(EnvironmentId),
+    }),
+  ),
+  takenOver: Schema.optional(Schema.Literal(true)),
+  quickQuestion: Schema.optional(Schema.Literal(true)),
+});
+export type OrchestrationV2ThreadRole = typeof OrchestrationV2ThreadRole.Type;
+
+export interface ThreadRoleChange {
+  readonly takenOver?: boolean | undefined;
+  readonly quickQuestion?: boolean | undefined;
+}
+
+export function applyThreadRoleChange(
+  role: OrchestrationV2ThreadRole | undefined,
+  change: ThreadRoleChange,
+): OrchestrationV2ThreadRole {
+  const takenOver = change.takenOver ?? role?.takenOver === true;
+  const quickQuestion = change.quickQuestion ?? role?.quickQuestion === true;
+  return {
+    ...(role?.managedBy === undefined ? {} : { managedBy: role.managedBy }),
+    ...(takenOver ? { takenOver: true as const } : {}),
+    ...(quickQuestion ? { quickQuestion: true as const } : {}),
+  };
+}
+
+/**
  * The thread in a linked environment whose agent sent this message here, and its title
  * then, for a client that cannot reach that environment. `senderThreadId` names only a
  * thread in this environment.
@@ -654,6 +689,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
+  role: Schema.optional(OrchestrationV2ThreadRole),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
@@ -710,6 +746,27 @@ export function applyOrchestrationV2ThreadVisit<Thread extends OrchestrationV2Ap
     ...(visit.opens === undefined ? {} : { opens: visit.opens }),
   };
 }
+
+type ManagedThreadFields = Pick<
+  OrchestrationV2AppThread,
+  "id" | "role" | "linkOrigin" | "createdBy" | "delegatedFrom" | "workflowRun"
+>;
+
+/** Whether a thread has a manager, the one that launched it, also while the user has taken over. */
+export const threadHasManager = (thread: ManagedThreadFields): boolean =>
+  thread.role?.managedBy !== undefined ||
+  // Threads launched over a link before launches recorded their manager. Moved
+  // threads, delegated tasks and workflow steps look the same but have none.
+  (thread.createdBy === "agent" &&
+    !isMovedThreadId(thread.id) &&
+    thread.delegatedFrom == null &&
+    thread.workflowRun == null &&
+    thread.linkOrigin !== undefined &&
+    thread.linkOrigin.adopted !== true);
+
+/** Whether another thread's agent answers for this thread. */
+export const threadIsManaged = (thread: ManagedThreadFields): boolean =>
+  threadHasManager(thread) && thread.role?.takenOver !== true;
 
 /** A thread another agent drives: a local subagent or a task delegated from a linked environment. */
 export const isDelegatedAppThread = (
@@ -2516,6 +2573,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.unsnoozed",
       "thread.pinned",
       "thread.auto-settle-set",
+      "thread.role-set",
       "thread.unpinned",
       "thread.pin-reordered",
       "thread.active-reordered",
@@ -2707,6 +2765,8 @@ export const OrchestrationV2PendingRuntimeRequestSummary = Schema.Struct({
   blocking: Schema.optional(Schema.Boolean),
   /** Secret and link cards: only the user can answer them, never a coordinating agent. */
   userOnly: Schema.optional(Schema.Boolean),
+  /** How many requests and cards wait on the user, this one included. Absent for one. */
+  waitingCount: Schema.optional(NonNegativeInt),
 });
 export type OrchestrationV2PendingRuntimeRequestSummary =
   typeof OrchestrationV2PendingRuntimeRequestSummary.Type;
@@ -2802,6 +2862,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
+  role: Schema.optional(OrchestrationV2ThreadRole),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2893,6 +2954,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
   tags: OrchestrationV2ThreadShell.fields.tags,
   group: OrchestrationV2ThreadShell.fields.group,
+  role: OrchestrationV2ThreadShell.fields.role,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
@@ -3400,6 +3462,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.unsnoozed",
       "thread.pinned",
       "thread.auto-settle-set",
+      "thread.role-set",
       "thread.unpinned",
       "thread.pin-reordered",
       "thread.active-reordered",
@@ -3581,6 +3644,8 @@ export const OrchestrationV2Command = Schema.Union([
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    /** Only the server sets this, for a thread another thread's agent launched. */
+    managedBy: OrchestrationV2ThreadRole.fields.managedBy,
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({
@@ -3678,6 +3743,13 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     enabled: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.role.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    takenOver: Schema.optional(Schema.Boolean),
+    quickQuestion: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin"),

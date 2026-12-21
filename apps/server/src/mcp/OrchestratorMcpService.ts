@@ -3930,6 +3930,7 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
+                  managedBy: { threadId: parent.thread.id },
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
                 .pipe(

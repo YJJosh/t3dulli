@@ -10832,7 +10832,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               yield* projectionStore.getThreadProjection(threadId),
             ),
           ]) {
-            assert.equal(shell?.pendingRuntimeRequest?.id, fresh ? requestId : "secret:b");
+            // The run works past a message question, so the secret it waits on wins.
+            const showsRequest = fresh && responseCapability.type === "live";
+            assert.equal(shell?.pendingRuntimeRequest?.id, showsRequest ? requestId : "secret:b");
           }
         }
       }

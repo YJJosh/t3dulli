@@ -10,10 +10,14 @@ import {
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-  type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+  managerCanAnswer,
+  resolveThreadGroupKind,
+  resolveThreadLight,
+  type ThreadLight,
+  type ThreadManagers,
+  threadWaitingCount,
+} from "@t3tools/client-runtime/state/thread-light";
+import { ThreadKindTint, ThreadLightMark, useThreadLightLabel } from "../ThreadLight";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -55,8 +59,6 @@ import {
   SIDEBAR_SORTABLE_DRAG_DISABLED,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
   SnoozeWakeLabel,
-  TopStatusIcon,
-  resolveThreadStatusPresentation,
 } from "./SidebarThreadRow";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -86,39 +88,37 @@ interface Outline {
   readonly sharedWakeAt: string | null;
 }
 
-// Lower is more urgent. A status left out, like offline, leaves the heading its count.
-const HEADING_STATUS_RANK: Partial<Record<ThreadListStatus, number>> = {
-  input: 0,
-  approval: 1,
-  request: 2,
-  limited: 2,
-  failed: 3,
-  preparing: 4,
-  working: 4,
-  waiting: 5,
-};
-const UNREAD_DONE_RANK = 6;
+// Most urgent first. A group with nothing to show keeps its count.
+const HEADING_LIGHT_ORDER: ReadonlyArray<ThreadLight> = [
+  "blocked",
+  "asking",
+  "failed",
+  "working",
+  "done",
+  "offline",
+];
 
-/** The status of the member whose row status is most urgent, or null when none has one. */
-function resolveHeadingStatus(
+/** The light a collapsed group shows for its threads: the one that needs the user most. */
+function resolveHeadingLight(
   members: readonly Thread[],
   localLastVisitedAtById: Readonly<Record<string, string>>,
-) {
-  let best: { status: ThreadListStatus; unread: boolean; goal: boolean; rank: number } | null =
-    null;
+  managers: ThreadManagers,
+): { readonly light: ThreadLight; readonly count: number } | null {
+  let best: { light: ThreadLight; count: number; rank: number } | null = null;
   for (const thread of members) {
     const lastVisitedAt = resolveThreadLastVisitedAt(
       thread.lastVisitedAt,
       localLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
     );
-    const row = { ...thread, lastVisitedAt };
-    const status = resolveThreadListRowStatus(row);
-    const unread = status === "ready" && hasUnseenCompletion(row);
-    const rank =
-      status === "ready" ? (unread ? UNREAD_DONE_RANK : undefined) : HEADING_STATUS_RANK[status];
-    if (rank !== undefined && (best === null || rank < best.rank)) {
-      best = { status, unread, goal: thread.goal?.status === "active", rank };
-    }
+    const light = resolveThreadLight(
+      { ...thread, lastVisitedAt },
+      { managerCanAnswer: managerCanAnswer(thread, managers) },
+    );
+    const rank = HEADING_LIGHT_ORDER.indexOf(light);
+    if (rank === -1) continue;
+    const count = threadWaitingCount(thread);
+    if (best === null || rank < best.rank) best = { light, count, rank };
+    else if (rank === best.rank && light === "asking") best.count += count;
   }
   return best;
 }
@@ -242,6 +242,7 @@ export function useSidebarOutlines(input: {
 
 export function SidebarThreadGroup(props: {
   outline: Outline;
+  managers: ThreadManagers;
   canEdit: boolean;
   canSettle: boolean;
   canPin: boolean;
@@ -311,15 +312,15 @@ export function SidebarThreadGroup(props: {
     if (!snoozed) setPresets(resolveSnoozePresets(now, props.timestampFormat, environmentId, m));
   };
   const sharedWake = props.outline.sharedWakeAt;
+  // Threads the user set aside stay plain, in a group or not.
+  const isParked = props.outline.section === "snoozed" || props.outline.section === "settled";
   const localLastVisitedAtById = useUiStateStore((state) =>
-    collapsed ? state.threadLastVisitedAtById : null,
+    collapsed && !isParked ? state.threadLastVisitedAtById : null,
   );
-  const headingStatus = localLastVisitedAtById
-    ? resolveHeadingStatus(members, localLastVisitedAtById)
+  const headingLight = localLastVisitedAtById
+    ? resolveHeadingLight(members, localLastVisitedAtById, props.managers)
     : null;
-  const status = headingStatus
-    ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
-    : null;
+  const lightLabel = useThreadLightLabel();
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -391,12 +392,16 @@ export function SidebarThreadGroup(props: {
         onClick={props.onToggle}
         className={cn(
           // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "relative isolate flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           active
             ? "text-sidebar-foreground"
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
         )}
       >
+        {/* Open groups leave the color to their rows, and a group's own tint comes first. */}
+        {collapsed && !props.tint && !isParked ? (
+          <ThreadKindTint kind={resolveThreadGroupKind(members, props.managers)} />
+        ) : null}
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />
@@ -439,13 +444,10 @@ export function SidebarThreadGroup(props: {
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
-          {status ? (
+          {headingLight ? (
             <>
-              <TopStatusIcon
-                icon={status.icon}
-                className={status.icon === "waiting" ? "text-info-foreground" : status.className}
-              />
-              <span className="sr-only">{status.label}</span>
+              <ThreadLightMark light={headingLight.light} count={headingLight.count} />
+              <span className="sr-only">{lightLabel(headingLight.light, headingLight.count)}</span>
             </>
           ) : (
             <>

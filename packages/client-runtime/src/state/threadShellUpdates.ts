@@ -1,3 +1,4 @@
+import { applyThreadRoleChange } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import type {
@@ -5,6 +6,7 @@ import type {
   ReorderActiveThreadInput,
   ReorderPinnedThreadInput,
   SetThreadAutoSettleInput,
+  SetThreadRoleInput,
   SnoozeThreadInput,
   UnsettleThreadInput,
   UpdateThreadMetadataInput,
@@ -76,6 +78,10 @@ export const setAutoSettle =
     ...thread,
     autoSettleDisabledAt: input.enabled ? null : (thread.autoSettleDisabledAt ?? now),
   });
+
+export const setRole =
+  (input: Pick<SetThreadRoleInput, "takenOver" | "quickQuestion">): ThreadShellUpdate =>
+  (thread) => ({ ...thread, role: applyThreadRoleChange(thread.role, input) });
 
 export const pin =
   (input: Pick<PinThreadInput, "orderKey">): ThreadShellUpdate =>

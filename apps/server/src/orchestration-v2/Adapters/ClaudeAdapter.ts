@@ -164,6 +164,7 @@ import {
   type ThreadId,
   resolveIdleCompaction,
   isDelegatedAppThread,
+  threadIsManaged,
 } from "@t3tools/contracts";
 
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
@@ -6253,6 +6254,21 @@ function claudeUserInputQuestions(input: unknown): ReadonlyArray<OrchestrationV2
   });
 }
 
+const CLAUDE_ANSWERED_LATER =
+  "[T3 Code: not answered yet. The user will answer later, in a new message. Do not guess the answer or ask again. Keep working on everything that does not depend on it. When only work that needs the answer is left, end your turn and say what is waiting.]";
+
+/**
+ * Only the user's own threads: a managing agent reads a question while the run waits on it, and
+ * a plan is not worth writing without the answers it asked for.
+ */
+const claudeQuestionsWaitForLater = (
+  input: Pick<ProviderAdapter.ProviderAdapterTurnInput, "appThread" | "runtimePolicy">,
+): boolean =>
+  input.runtimePolicy.interactionMode !== "plan" &&
+  !isDelegatedAppThread(input.appThread) &&
+  input.appThread.workflowRun == null &&
+  !threadIsManaged(input.appThread);
+
 function claudeSdkUserInputAnswers(
   answers: ProviderUserInputAnswers,
 ): NonNullable<AskUserQuestionInput["answers"]> {
@@ -10653,6 +10669,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly presentation?: ReturnType<typeof claudeApprovalPresentation>;
 
           readonly questions?: ReadonlyArray<OrchestrationV2UserInputQuestion>;
+          /** The user answers later, by message, and the turn goes on without the answer. */
+          readonly answeredLater?: boolean;
         }) {
           const createdAt = yield* DateTime.now;
           const requestId = yield* idAllocator.allocate.runtimeRequest({
@@ -10710,13 +10728,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             },
             kind: input.requestKind,
             status: "pending",
-            responseCapability: {
-              type: "live",
-              providerSessionId,
-              ...(input.questions === undefined && input.requestKind !== "mcp-elicitation"
-                ? { supportsFeedback: true }
-                : {}),
-            },
+            responseCapability:
+              input.answeredLater === true
+                ? { type: "message" }
+                : {
+                    type: "live",
+                    providerSessionId,
+                    ...(input.questions === undefined && input.requestKind !== "mcp-elicitation"
+                      ? { supportsFeedback: true }
+                      : {}),
+                  },
             createdAt,
             resolvedAt: null,
           };
@@ -14596,6 +14617,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
           if (toolName === "AskUserQuestion") {
             const questions = claudeUserInputQuestions(nativeToolInput);
+            const answeredLater =
+              options?.startToolCall !== false &&
+              callbackOptions.agentID === undefined &&
+              questions.length > 0 &&
+              claudeQuestionsWaitForLater(context.input);
             const artifacts = yield* buildApprovalRequestArtifacts({
               context,
               nativeItemId: nativeRequestId,
@@ -14606,16 +14632,19 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 : {}),
               requestKind: "user_input",
               questions,
+              answeredLater,
             });
             const answers = yield* Deferred.make<ProviderUserInputAnswers, never>();
-            yield* Ref.update(pendingRuntimeRequests, (current) => {
-              const updated = new Map(current);
-              updated.set(String(artifacts.request.id), {
-                type: "user_input",
-                answers,
+            if (!answeredLater) {
+              yield* Ref.update(pendingRuntimeRequests, (current) => {
+                const updated = new Map(current);
+                updated.set(String(artifacts.request.id), {
+                  type: "user_input",
+                  answers,
+                });
+                return updated;
               });
-              return updated;
-            });
+            }
             yield* Effect.all(
               [
                 emitProviderEvent({
@@ -14636,6 +14665,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ],
               { concurrency: 1 },
             );
+            if (answeredLater) {
+              return {
+                behavior: "allow",
+                updatedInput: {
+                  questions: toolInput.questions,
+                  answers: Object.fromEntries(
+                    questions.map((question) => [question.id, CLAUDE_ANSWERED_LATER]),
+                  ),
+                },
+                toolUseID: callbackOptions.toolUseID,
+              } satisfies PermissionResult;
+            }
             const resolvedAnswers = yield* awaitClaudeUserInputAnswers(
               answers,
               callbackOptions.signal,

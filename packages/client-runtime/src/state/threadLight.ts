@@ -1,0 +1,162 @@
+import { type OrchestrationV2ThreadRole, threadIsManaged } from "@t3tools/contracts";
+
+import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
+import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+  type ThreadListRowStatusInput,
+} from "./threadStatus.ts";
+
+/**
+ * The one light a thread row shows. `blocked` always means the agent has stopped until the user
+ * acts; a failure has its own light, since nothing waits for an answer.
+ */
+export const THREAD_LIGHTS = [
+  "blocked",
+  "asking",
+  "working",
+  "done",
+  "failed",
+  "offline",
+  "idle",
+] as const;
+export type ThreadLight = (typeof THREAD_LIGHTS)[number];
+
+export const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
+export type ThreadKind = (typeof THREAD_KINDS)[number];
+
+export const isThreadLight = (value: string): value is ThreadLight =>
+  THREAD_LIGHTS.some((light) => light === value);
+export const isThreadKind = (value: string): value is ThreadKind =>
+  THREAD_KINDS.some((kind) => kind === value);
+
+type ManagedThreadInput = Pick<
+  EnvironmentThreadShell,
+  "environmentId" | "id" | "archivedAt" | "settledOverride" | "runtime"
+> & {
+  readonly source: Parameters<typeof threadIsManaged>[0];
+};
+
+const threadKey = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
+  scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+
+function managerKey(
+  thread: Pick<EnvironmentThreadShell, "environmentId">,
+  managedBy: NonNullable<OrchestrationV2ThreadRole["managedBy"]>,
+) {
+  return scopedThreadKey(
+    scopeThreadRef(managedBy.environmentId ?? thread.environmentId, managedBy.threadId),
+  );
+}
+
+export interface ThreadManagers {
+  /** Threads with at least one open thread they still manage. */
+  readonly managing: ReadonlySet<string>;
+  /** Managers at work now and not stopped themselves, so they can answer what their threads ask. */
+  readonly busy: ReadonlySet<string>;
+}
+
+export function indexThreadManagers(
+  threads: ReadonlyArray<ManagedThreadInput & ThreadLightInput>,
+): ThreadManagers {
+  const managing = new Set<string>();
+  for (const thread of threads) {
+    const managedBy = thread.source.role?.managedBy;
+    if (
+      managedBy !== undefined &&
+      threadIsManaged(thread.source) &&
+      thread.archivedAt === null &&
+      thread.settledOverride !== "settled"
+    ) {
+      managing.add(managerKey(thread, managedBy));
+    }
+  }
+  const busy = new Set<string>();
+  if (managing.size > 0) {
+    for (const thread of threads) {
+      const key = threadKey(thread);
+      if (!managing.has(key) || !threadRuntimeIsActive(thread.runtime)) continue;
+      const light = resolveThreadLight(thread, { managerCanAnswer: false });
+      if (light === "working" || light === "asking") busy.add(key);
+    }
+  }
+  return { managing, busy };
+}
+
+export function resolveThreadKind(
+  thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
+  managers: ThreadManagers,
+): ThreadKind {
+  if (thread.source.role?.quickQuestion === true) return "quick";
+  if (threadIsManaged(thread.source)) return "managed";
+  return managers.managing.has(threadKey(thread)) ? "manager" : "own";
+}
+
+// A group reads as its manager's work, else as the user's own before anyone else's.
+const GROUP_KIND_ORDER: ReadonlyArray<ThreadKind> = ["manager", "own", "managed", "quick"];
+
+/** The kind a collapsed group shows for all its threads. */
+export function resolveThreadGroupKind(
+  members: ReadonlyArray<Pick<ManagedThreadInput, "environmentId" | "id" | "source">>,
+  managers: ThreadManagers,
+): ThreadKind {
+  const kinds = new Set(members.map((thread) => resolveThreadKind(thread, managers)));
+  return GROUP_KIND_ORDER.find((kind) => kinds.has(kind)) ?? "own";
+}
+
+export function managerCanAnswer(
+  thread: Pick<ManagedThreadInput, "environmentId" | "source">,
+  managers: ThreadManagers,
+): boolean {
+  const managedBy = thread.source.role?.managedBy;
+  return (
+    managedBy !== undefined &&
+    threadIsManaged(thread.source) &&
+    managers.busy.has(managerKey(thread, managedBy))
+  );
+}
+
+export type ThreadLightInput = ThreadListRowStatusInput &
+  Pick<EnvironmentThreadShell, "hasActionableProposedPlan" | "interactionMode">;
+
+export function resolveThreadLight(
+  thread: ThreadLightInput,
+  options: { readonly managerCanAnswer: boolean },
+): ThreadLight {
+  const status = resolveThreadListRowStatus(thread);
+  // An async question holds nothing back, but once the run has ended only its answer moves on.
+  const worksOn = threadRuntimeIsActive(thread.runtime) && thread.blockedOnThreadWait !== true;
+  switch (status) {
+    case "approval":
+      return !thread.hasPendingApprovals && worksOn ? "asking" : "blocked";
+    case "input": {
+      const request = thread.source?.pendingRuntimeRequest;
+      if (request?.kind !== "user_input") return worksOn ? "asking" : "blocked";
+      if (options.managerCanAnswer && request.userOnly !== true) return "working";
+      return request.blocking === false && worksOn ? "asking" : "blocked";
+    }
+    case "action":
+    case "request":
+      return worksOn ? "asking" : "blocked";
+    case "preparing":
+    case "working":
+    case "waiting":
+      return "working";
+    case "connecting":
+    case "reconnecting":
+    case "offline":
+      return "offline";
+    case "failed":
+    case "limited":
+      return "failed";
+    case "ready":
+      // A plan stays open on the server after the user moves on to another mode.
+      if (thread.hasActionableProposedPlan && thread.interactionMode === "plan") return "blocked";
+      return hasUnseenCompletion(thread) ? "done" : "idle";
+  }
+}
+
+/** Requests waiting on the user, for the number in the light. */
+export const threadWaitingCount = (thread: Pick<ThreadListRowStatusInput, "source">): number =>
+  thread.source?.pendingRuntimeRequest?.waitingCount ?? 1;

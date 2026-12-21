@@ -29,6 +29,7 @@ import {
   type RuntimeMode,
   type RuntimeRequestId,
   type ThreadGroup,
+  type ThreadRoleChange,
   type ThreadId,
   type ThreadToolOverrides,
   type ThreadEnvMode,
@@ -701,6 +702,19 @@ export const setThreadAutoSettle = Effect.fn("EnvironmentCommands.setThreadAutoS
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     enabled: input.enabled,
+  });
+});
+
+export interface SetThreadRoleInput extends ThreadCommandInput, ThreadRoleChange {}
+export const setThreadRole = Effect.fn("EnvironmentCommands.setThreadRole")(function* (
+  input: SetThreadRoleInput,
+) {
+  return yield* dispatch({
+    type: "thread.role.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    ...(input.takenOver === undefined ? {} : { takenOver: input.takenOver }),
+    ...(input.quickQuestion === undefined ? {} : { quickQuestion: input.quickQuestion }),
   });
 });
 

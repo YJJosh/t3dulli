@@ -45,9 +45,30 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
+### Lights and thread colors (web and desktop)
+
+Each thread shows one light next to its title:
+
+| Light                | Meaning                                              |
+| -------------------- | ---------------------------------------------------- |
+| Green                | Working. You can ignore it.                          |
+| Yellow with a number | Still working, but that many questions wait for you. |
+| Red **!**            | Stopped until you answer.                            |
+| Blue check           | Finished, and you have not read it yet.              |
+| Triangle             | Failed.                                              |
+| Empty ring           | The machine is offline.                              |
+| No light             | Finished and read.                                   |
+
+The color of the row shows whose thread it is: **purple** for your own threads, **blue** for a thread that manages others, **teal** for a thread another one manages, and **gray** for a quick question.
+
+- **Answer in one place**: Open a yellow or red thread. The **Needs you** box above the message field holds every question and approval of that thread. A request for a secret or a sign-in link stays in the chat, and **Show in chat** takes you there. Approvals from subagents have their own card above the message field.
+- **Take over a managed thread**: Choose **Take over** in its menu. It turns purple, and its questions come to you. **Give back to its manager** undoes that. While a manager is working, questions from its threads stay green, because the manager can answer them. Their approvals still come to you. If the agent is in the middle of a turn, a change of manager counts from its next turn.
+- **Mark a quick question**: Choose **Quick question** in the thread's menu.
+- **Show only some threads**: Use the square button for thread colors and the round button for lights, next to the project filter. Each button shows what is still visible, and turns plain when everything is. Search, the open thread, **Snoozed**, and **Settled** are not filtered.
+
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
+Off by default on web and desktop (**Settings → General → Working section**, per device). When it is on, unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
 
 On web and desktop, drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
@@ -65,7 +86,7 @@ Enable **Settings → Labs → Thread groups** for each machine. The setting bel
 - **Threads an agent starts**: When a thread starts another thread, the new thread joins its group. If the first thread has no group, both join a new group named after it. This also applies to a thread started on a linked machine when both machines have the setting on. A fork joins the group of the thread you forked, and a thread with no group joins a new group with its first fork. Subagents, side chats, delegated tasks, and workflow steps do not join groups, and a thread one of them starts gets no new group. A thread you take out of a group stays out. If you take the first thread out, the next thread it starts joins a new group with it.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Ask one to organize your threads, or schedule a task that keeps them organized. Agents can also choose an icon for a group.
 - **What each row shows**: On web and desktop, grouped rows follow your sidebar row settings and show the provider icon without the model name. On mobile, rows show only the details that differ between the group's threads.
-- **Collapse a group**: Click or tap its heading. Groups in **Snoozed** and **Settled** start collapsed. On web and desktop, a collapsed group shows its most urgent thread status in place of the count. Mobile shows a status dot. Working and waiting threads take priority over unread results. The thread you have open stays visible. Each device remembers which groups you opened or closed.
+- **Collapse a group**: Click or tap its heading. Groups in **Snoozed** and **Settled** start collapsed. On web and desktop, a collapsed group shows its most urgent light in place of the count, and takes the color of its manager thread if it has one, else of your own threads. Mobile shows a status dot. Working threads take priority over unread results. The thread you have open stays visible. Each device remembers which groups you opened or closed.
 - **Act on the group on mobile**: Long press the group's heading or tap its **⋯** to rename the group or ungroup its threads.
 - **Act on the group** (web/desktop): Right-click the group's heading or open its **⋯** menu. It ungroups the group's threads, or opens **Edit group** to change its name and icon. Pin, settle, reopen, snooze, and wake act on the threads under that heading. **Unpin group** in **Pinned** unpins every pinned thread in the group, also threads in other projects and snoozed threads. Snoozed threads stay snoozed. A group with threads in more than one section has a heading in each. Each thread still has its own menu and hover controls. **Settled** lists a large group one page at a time: a count such as **10+** means more of the group's settled threads are below **Show more**.
 - **Order**: A group stays in place while its threads run, ask for input, or finish, also with the **Working** section on. The first thread in the group lists first, and new threads join below the others. Snoozed and settled threads stay in their sections.

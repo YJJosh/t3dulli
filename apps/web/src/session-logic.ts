@@ -100,6 +100,11 @@ export interface WorkLogEntry {
 
 export type PendingApproval = ThreadPendingApproval;
 export type PendingUserInput = ThreadPendingUserInput;
+/** Where a request sits in the chat: enough to scroll to it. */
+export interface RequestAnchor {
+  readonly requestId: string;
+  readonly createdAt: string;
+}
 
 export type TimelineAttempt = Pick<
   OrchestrationV2RunAttempt,
@@ -245,7 +250,13 @@ export function derivePendingApprovals(
 export function derivePendingUserInputs(
   inputs: ReadonlyArray<ThreadPendingUserInput>,
 ): ThreadPendingUserInput[] {
-  return [...inputs].toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
+  // The agent has stopped on every request but a "message" one, so those come first.
+  return [...inputs].toSorted(
+    (left, right) =>
+      Number(left.responseCapability === "message") -
+        Number(right.responseCapability === "message") ||
+      left.createdAt.localeCompare(right.createdAt),
+  );
 }
 
 export type TaskListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;

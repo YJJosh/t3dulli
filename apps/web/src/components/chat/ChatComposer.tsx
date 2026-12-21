@@ -282,7 +282,9 @@ import {
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
+import { ComposerNeedsYouHeader } from "./ComposerNeedsYouHeader";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+import { PendingApprovalCard } from "./TimelinePendingApprovalRow";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
 import { getComposerPromptInjectionState, getComposerReasoningStep } from "./composerProviderState";
@@ -325,7 +327,7 @@ import {
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
 import { usePendingUserInputDraft } from "./usePendingThreadRequests";
-import type { PendingApproval, PendingUserInput } from "../../session-logic";
+import type { PendingApproval, PendingUserInput, RequestAnchor } from "../../session-logic";
 import {
   composerRunsDraftLocally,
   resolveComposerDispatchMode,
@@ -543,6 +545,12 @@ export interface ChatComposerProps {
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
+  onRespondToApproval: React.ComponentProps<typeof PendingApprovalCard>["onRespondToApproval"];
+  /** A secret or link card in the chat that waits on the user. It is answered there. */
+  waitingCard: RequestAnchor | null;
+  /** The agent has stopped until another thread finishes. */
+  waitsOnThread: boolean;
+  onShowRequestInChat: (request: RequestAnchor) => void;
   pendingUserInputs: PendingUserInput[];
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
@@ -755,6 +763,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingApproval: incomingPendingApproval,
     pendingApprovals,
     onHeldRequestIdsChange,
+    onRespondToApproval,
+    waitingCard,
+    waitsOnThread,
+    onShowRequestInChat,
     pendingUserInputs: incomingPendingUserInputs,
     activePendingIsResponding: incomingPendingIsResponding,
     respondingRequestIds,
@@ -1574,7 +1586,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const isChoiceOnlyPendingQuestion =
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
-  const showComposerTopDrawer = pendingUserInputs.length > 0;
+  const shownApprovals = pendingApprovals.filter(
+    (approval) => !heldRequestIds.has(approval.requestId),
+  );
+  const shownRequests = [...shownApprovals, ...pendingUserInputs];
+  // Approvals each have their own link when several requests wait.
+  const headerRequest = pendingUserInputs[0] ?? waitingCard ?? shownApprovals[0];
+  // Only a question the agent did not wait for leaves it working.
+  const stoppedOnRequest =
+    (phase !== "running" && phase !== "connecting") ||
+    waitsOnThread ||
+    waitingCard !== null ||
+    shownRequests.some((request) => request.responseCapability !== "message");
   const showCollapsedMobilePromptRow = isComposerCollapsedMobile;
   const showComposerAttachAction =
     fileStagingLimit !== null &&
@@ -4903,9 +4926,34 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
-          {showComposerTopDrawer ? (
+          {headerRequest ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
+                <ComposerNeedsYouHeader
+                  stopped={stoppedOnRequest}
+                  count={shownRequests.length + (waitingCard === null ? 0 : 1)}
+                  onShowInChat={() => onShowRequestInChat(headerRequest)}
+                />
+                {shownApprovals.length > 0 ? (
+                  <ComposerBanner.Scroll>
+                    {shownApprovals.map((approval) => (
+                      <PendingApprovalCard
+                        key={approval.requestId}
+                        approval={approval}
+                        environmentId={environmentId}
+                        canOperateThread={canOperateThread}
+                        isResponding={respondingRequestIds.includes(approval.requestId)}
+                        onRespondToApproval={onRespondToApproval}
+                        onShowInChat={
+                          approval === headerRequest
+                            ? undefined
+                            : () => onShowRequestInChat(approval)
+                        }
+                        className="px-3 py-2"
+                      />
+                    ))}
+                  </ComposerBanner.Scroll>
+                ) : null}
                 {pendingUserInputs.length > 0 ? (
                   <ComposerPendingUserInputPanel
                     pendingUserInputs={pendingUserInputs}

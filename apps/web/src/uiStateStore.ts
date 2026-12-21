@@ -1,5 +1,11 @@
 import { Debouncer } from "@tanstack/react-pacer";
 import { EnvironmentId, PullRequestMergeMethod } from "@t3tools/contracts";
+import {
+  isThreadKind,
+  isThreadLight,
+  type ThreadKind,
+  type ThreadLight,
+} from "@t3tools/client-runtime/state/thread-light";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
@@ -30,6 +36,8 @@ export interface PersistedUiState {
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
   sidebarExcludedEnvironmentIds?: string[];
+  sidebarHiddenThreadLights?: string[];
+  sidebarHiddenThreadKinds?: string[];
   pullRequestMergeMethod?: string;
 }
 
@@ -38,6 +46,9 @@ export interface UiProjectState {
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
   sidebarExcludedEnvironmentIds: EnvironmentId[];
+  /** Hidden rather than shown, so a light or kind added later starts visible. */
+  sidebarHiddenThreadLights: ThreadLight[];
+  sidebarHiddenThreadKinds: ThreadKind[];
 }
 
 export interface UiThreadState {
@@ -60,6 +71,8 @@ const initialState: UiState = {
   projectOrder: [],
   sidebarProjectScopeKeys: [],
   sidebarExcludedEnvironmentIds: [],
+  sidebarHiddenThreadLights: [],
+  sidebarHiddenThreadKinds: [],
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
@@ -148,6 +161,12 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarExcludedEnvironmentIds: sanitizeStringArray(parsed.sidebarExcludedEnvironmentIds).filter(
       isEnvironmentId,
     ),
+    sidebarHiddenThreadLights: sanitizeStringArray(parsed.sidebarHiddenThreadLights).filter(
+      isThreadLight,
+    ),
+    sidebarHiddenThreadKinds: sanitizeStringArray(parsed.sidebarHiddenThreadKinds).filter(
+      isThreadKind,
+    ),
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
@@ -201,6 +220,8 @@ export function persistState(state: UiState): boolean {
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
         sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds,
+        sidebarHiddenThreadLights: state.sidebarHiddenThreadLights,
+        sidebarHiddenThreadKinds: state.sidebarHiddenThreadKinds,
         // Older clients read only this field.
         sidebarProjectScopeKey:
           state.sidebarProjectScopeKeys.length === 1
@@ -444,6 +465,12 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds) {
     pendingPreferences.sidebarExcludedEnvironmentIds = state.sidebarExcludedEnvironmentIds;
+  }
+  if (state.sidebarHiddenThreadLights !== previous.sidebarHiddenThreadLights) {
+    pendingPreferences.sidebarHiddenThreadLights = state.sidebarHiddenThreadLights;
+  }
+  if (state.sidebarHiddenThreadKinds !== previous.sidebarHiddenThreadKinds) {
+    pendingPreferences.sidebarHiddenThreadKinds = state.sidebarHiddenThreadKinds;
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;

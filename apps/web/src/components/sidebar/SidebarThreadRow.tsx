@@ -114,6 +114,12 @@ import {
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
+  resolveThreadLight,
+  type ThreadKind,
+  threadWaitingCount,
+} from "@t3tools/client-runtime/state/thread-light";
+import { ThreadKindTint, ThreadLightIndicator, useThreadLightLabel } from "../ThreadLight";
+import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
   type SidebarDropVerb,
@@ -849,18 +855,25 @@ export function resolveSidebarThreadStatus(
   return { status, topStatus, isWoke, isUnread };
 }
 
+/** When the shown stretch of work or waiting began, or null for a thread at rest. */
+function statusStartedAt(
+  status: ThreadListStatus,
+  thread: Pick<SidebarThreadSummary, "latestRun" | "runtime">,
+): string | null {
+  return status === "preparing" || status === "working"
+    ? resolveWorkingStartedAt(thread)
+    : status === "waiting"
+      ? (thread.latestRun?.completedAt ?? null)
+      : null;
+}
+
 export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   status: ThreadListStatus;
   thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
 }) {
   const { topStatus, status, thread } = props;
-  const durationStart =
-    status === "preparing" || status === "working"
-      ? resolveWorkingStartedAt(thread)
-      : status === "waiting"
-        ? (thread.latestRun?.completedAt ?? null)
-        : null;
+  const durationStart = statusStartedAt(status, thread);
   return (
     <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
       <TopStatusIcon icon={topStatus.icon} />
@@ -893,6 +906,10 @@ type SidebarThreadRowProps = {
   activeGroup?: boolean | undefined;
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
+  /** What the thread is for, drawn as the row's color. */
+  kind: ThreadKind;
+  /** The thread's manager is at work, so it answers what the thread asks. */
+  managerCanAnswer: boolean;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
@@ -1137,6 +1154,28 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isSelected,
   });
   const isWokeStatus = topStatus?.icon === "woke";
+  const light = resolveThreadLight(
+    { ...thread, lastVisitedAt },
+    { managerCanAnswer: props.managerCanAnswer },
+  );
+  // Threads the user set aside stay plain, in a group or not.
+  const isParked = props.section === "snoozed" || props.section === "settled";
+  const lightLabel = useThreadLightLabel();
+  const waitingCount = threadWaitingCount(thread);
+  // The manager answers this one, so the row must not say that it needs the user.
+  const answeredByManager = light === "working" && topStatus?.icon === "input";
+  const lightNode =
+    pendingSync || isWokeStatus || isParked || light === "idle" ? null : (
+      <ThreadLightIndicator
+        light={light}
+        count={waitingCount}
+        detail={
+          light === "blocked" || light === "asking" || status === "limited"
+            ? (topStatus?.label ?? null)
+            : null
+        }
+      />
+    );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1305,7 +1344,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
 
   const rowSurfaceClassName = cn(
-    "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "group/sidebar-row relative isolate w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
@@ -1318,9 +1357,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    shouldRecede &&
-      (status === "preparing" || status === "working") &&
-      "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1362,7 +1398,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync
+      ? gt`Pending`
+      : answeredByManager
+        ? lightLabel(light, waitingCount)
+        : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1642,12 +1682,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {runningSubagents}
       </SharedTooltipTrigger>
     ) : null;
-  // The status takes the time's place, wherever the layout puts the time.
+  const kindTint =
+    variant === "slim" || isParked ? null : (
+      <ThreadKindTint kind={props.kind} active={props.isActive} />
+    );
+  // These take the time's place, wherever the layout puts the time. The light says the rest.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
-  ) : topStatus ? (
+  ) : isWokeStatus && topStatus ? (
     <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
   ) : null;
+  const startedAt = statusStartedAt(status, thread);
+  const elapsedNode =
+    startedAt === null ? null : (
+      <span aria-hidden>
+        <WorkingDuration environmentId={thread.environmentId} startedAt={startedAt} />
+      </span>
+    );
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "projectIcon":
@@ -1734,7 +1785,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           // Inline, the status shrinks last rather than spilling, and its icon matches the line's text.
           <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg]:size-3.5">
-            {statusNode ?? activityTime}
+            {statusNode ?? elapsedNode ?? activityTime}
           </span>
         );
       case "title":
@@ -1991,6 +2042,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             />
           }
         >
+          {kindTint}
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
             {inFolder ? null : (
@@ -2064,9 +2116,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
-                  ) : (inFolder || isWokeStatus) && topStatus ? (
-                    // Folder rows have no status line, so the status takes the time slot.
-                    // Outline rows keep the room for the title and show the icon alone.
+                  ) : inFolder && lightNode ? (
+                    // Outline rows keep the room for the title and show the light alone.
+                    <span className="inline-flex items-center gap-1.5 text-xs">
+                      {outline
+                        ? null
+                        : (elapsedNode ?? (
+                            <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+                          ))}
+                      {lightNode}
+                    </span>
+                  ) : isWokeStatus && topStatus ? (
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 text-xs font-medium",
@@ -2218,6 +2278,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
+        {kindTint}
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
@@ -2248,6 +2309,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {pinIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
+              {/* A card with no middle line keeps its light on the top one. */}
+              {middleFolds && lightNode ? (
+                <span className="ms-auto inline-flex">{lightNode}</span>
+              ) : null}
             </div>
             {sortable?.isDragging ? (
               dragDestination
@@ -2273,11 +2338,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
                   )}
                 >
-                  {statusInSlot && statusNode !== null ? (
-                    statusNode
-                  ) : timeInStatusSlot ? (
-                    <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
-                  ) : null}
+                  {statusInSlot && statusNode !== null
+                    ? statusNode
+                    : timeInStatusSlot
+                      ? (elapsedNode ?? (
+                          <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+                        ))
+                      : null}
                 </span>
                 {hasStatusSlotControls ? (
                   <span
@@ -2359,6 +2426,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               )}
             >
               {titleLineItems}
+              {lightNode ? (
+                <span className="ms-auto inline-flex h-5 shrink-0 items-center">{lightNode}</span>
+              ) : null}
             </div>
           )}
           {metaLine}

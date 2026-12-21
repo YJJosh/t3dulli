@@ -14,6 +14,8 @@ const baseState: ThreadActionMenuState = {
   isPinned: false,
   isSettled: false,
   autoSettleEnabled: true,
+  managed: null,
+  quickQuestion: false,
   isSnoozed: false,
   canSnoozeNow: true,
   isRegeneratingTitle: false,
@@ -47,6 +49,7 @@ describe("buildThreadActionMenuItems", () => {
             "unpin",
             "unsettle",
             "unsnooze",
+            "quick-question",
             "rename",
             "regenerate-title",
             "auto-settle",
@@ -57,6 +60,7 @@ describe("buildThreadActionMenuItems", () => {
             "pin",
             "settle",
             "snooze",
+            "quick-question",
             "rename",
             "regenerate-title",
             "auto-settle",
@@ -104,6 +108,7 @@ describe("buildSidebarThreadMenuItems", () => {
       ]);
     expect(disabled(items)).toEqual([
       "pin",
+      "quick-question",
       "rename",
       "regenerate-title",
       "organize",
