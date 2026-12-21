@@ -157,9 +157,11 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
+const ThreadMarkId = Schema.String.check(Schema.isMaxLength(64));
+
 /** A color or light from the user's own list, by its id in the settings of the thread's machine. */
 export const OrchestrationV2ThreadMark = Schema.Struct({
-  id: Schema.String,
+  id: ThreadMarkId,
   /** What the user chose, an agent leaves alone. */
   by: Schema.Literals(["user", "agent"]),
   at: IsoDateTime,
@@ -3778,8 +3780,8 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     takenOver: Schema.optional(Schema.Boolean),
     quickQuestion: Schema.optional(Schema.Boolean),
-    color: Schema.optional(Schema.NullOr(Schema.String)),
-    light: Schema.optional(Schema.NullOr(Schema.String)),
+    color: Schema.optional(Schema.NullOr(ThreadMarkId)),
+    light: Schema.optional(Schema.NullOr(ThreadMarkId)),
     markedBy: Schema.optional(Schema.Literal("agent")),
   }),
   Schema.Struct({
