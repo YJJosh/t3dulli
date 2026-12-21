@@ -34,6 +34,7 @@ import {
   Settings2Icon,
   ShieldCheckIcon,
   SmartphoneIcon,
+  SwatchBookIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
@@ -110,6 +111,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/projects": PanelsTopLeftIcon,
   "/settings/keybindings": KeyboardIcon,
   "/settings/snap-shot": SnapShotIcon,
+  "/settings/colors-lights": SwatchBookIcon,
   "/settings/providers": BotIcon,
   "/settings/profiles": ContactRoundIcon,
   "/settings/tools": PlugIcon,

@@ -70,6 +70,7 @@ import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
+import { THREAD_MARK_TOOL_NAME } from "./toolkits/thread/tools.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
 import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
@@ -1340,7 +1341,7 @@ it.effect("gives outside clients an upload URL on the origin their request reach
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("offers agent feedback tools only while the setting is on, to every client", () =>
+it.effect("offers feedback and thread mark tools as the settings are now, to every client", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const registryContext = yield* Layer.build(layerSessionRegistry);
@@ -1361,10 +1362,22 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
         issuedAt: 1,
       };
       const settingsContext = yield* Layer.build(ServerSettings.layerTest());
+      const MarkToolkit = Toolkit.make(
+        Tool.make(THREAD_MARK_TOOL_NAME, {
+          description: "Marks.",
+          success: Schema.Struct({ ok: Schema.Boolean }),
+        }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutThreadMarks),
+      );
       const settings = Context.get(settingsContext, ServerSettings.ServerSettingsService);
       const serverLayer = McpHttpServer.layerMcpTransport(
         Layer.mergeAll(
           McpHttpServer.toolkitRegistration(FeedbackToolkit, FeedbackHandlers.layer),
+          McpHttpServer.toolkitRegistration(
+            MarkToolkit,
+            McpToolAccess.toLayer(MarkToolkit, {
+              [THREAD_MARK_TOOL_NAME]: McpToolAccess.reads(() => Effect.succeed({ ok: true })),
+            }),
+          ),
           McpHttpServer.layerToolSearch,
         ),
       ).pipe(
@@ -1464,6 +1477,15 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
       for (const token of [agentToken, "cliToken"]) {
         expect(yield* listed(token)).toEqual(["t3_feedback"]);
       }
+      yield* settings.updateSettings({
+        threadColors: [{ id: "bug", name: "Bug", color: "red", description: "It fixes a bug" }],
+      });
+      expect((yield* rpc(agentToken, "tools/list", {})).result?.tools).toContainEqual(
+        expect.objectContaining({
+          name: THREAD_MARK_TOOL_NAME,
+          description: 'Marks.\nColors:\n- "Bug": It fixes a bug',
+        }),
+      );
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

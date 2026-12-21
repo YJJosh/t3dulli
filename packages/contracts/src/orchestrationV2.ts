@@ -157,6 +157,15 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
+/** A color or light from the user's own list, by its id in the settings of the thread's machine. */
+export const OrchestrationV2ThreadMark = Schema.Struct({
+  id: Schema.String,
+  /** What the user chose, an agent leaves alone. */
+  by: Schema.Literals(["user", "agent"]),
+  at: IsoDateTime,
+});
+export type OrchestrationV2ThreadMark = typeof OrchestrationV2ThreadMark.Type;
+
 /**
  * What a listed thread is for. A thread another thread's agent launched is managed by it until
  * the user takes it over. `managedBy` stays after that, so the thread can be given back.
@@ -171,24 +180,43 @@ export const OrchestrationV2ThreadRole = Schema.Struct({
   ),
   takenOver: Schema.optional(Schema.Literal(true)),
   quickQuestion: Schema.optional(Schema.Literal(true)),
+  color: Schema.optional(OrchestrationV2ThreadMark),
+  light: Schema.optional(OrchestrationV2ThreadMark),
 });
 export type OrchestrationV2ThreadRole = typeof OrchestrationV2ThreadRole.Type;
 
 export interface ThreadRoleChange {
   readonly takenOver?: boolean | undefined;
   readonly quickQuestion?: boolean | undefined;
+  /** The id of a color or light. Null goes back to the automatic one. */
+  readonly color?: string | null | undefined;
+  readonly light?: string | null | undefined;
+  readonly markedBy?: "agent" | undefined;
 }
 
 export function applyThreadRoleChange(
   role: OrchestrationV2ThreadRole | undefined,
   change: ThreadRoleChange,
+  at: string,
 ): OrchestrationV2ThreadRole {
+  const by = change.markedBy ?? "user";
+  const mark = (
+    current: OrchestrationV2ThreadMark | undefined,
+    id: string | null | undefined,
+  ): OrchestrationV2ThreadMark | undefined => {
+    if (id === undefined || (by === "agent" && current?.by === "user")) return current;
+    return id === null ? undefined : { id, by, at };
+  };
+  const color = mark(role?.color, change.color);
+  const light = mark(role?.light, change.light);
   const takenOver = change.takenOver ?? role?.takenOver === true;
   const quickQuestion = change.quickQuestion ?? role?.quickQuestion === true;
   return {
     ...(role?.managedBy === undefined ? {} : { managedBy: role.managedBy }),
     ...(takenOver ? { takenOver: true as const } : {}),
     ...(quickQuestion ? { quickQuestion: true as const } : {}),
+    ...(color === undefined ? {} : { color }),
+    ...(light === undefined ? {} : { light }),
   };
 }
 
@@ -3750,6 +3778,9 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     takenOver: Schema.optional(Schema.Boolean),
     quickQuestion: Schema.optional(Schema.Boolean),
+    color: Schema.optional(Schema.NullOr(Schema.String)),
+    light: Schema.optional(Schema.NullOr(Schema.String)),
+    markedBy: Schema.optional(Schema.Literal("agent")),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin"),

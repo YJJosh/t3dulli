@@ -1,21 +1,10 @@
-import {
-  THREAD_KINDS,
-  THREAD_LIGHTS,
-  type ThreadKind,
-  type ThreadLight,
-} from "@t3tools/client-runtime/state/thread-light";
-import { useGT, useMessages, type Msg } from "gt-react";
-import type { ReactNode } from "react";
+import type { ThreadMarkSetting } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
+import type { ThreadMarkSettings } from "~/threadMarkSettings";
 import { useUiStateStore } from "~/uiStateStore";
-import {
-  THREAD_KIND_LABELS,
-  THREAD_KIND_SWATCH_CLASSES,
-  THREAD_LIGHT_DOT_CLASSES,
-  THREAD_LIGHT_LABELS,
-  ThreadLightMark,
-} from "../ThreadLight";
+import { ThreadLightMark, ThreadMarkSwatch, useThreadMarkName } from "../ThreadLight";
 import {
   Menu,
   MenuCheckboxItem,
@@ -28,17 +17,42 @@ import {
 } from "../ui/menu";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
+/** Threads at rest have no light, so the user cannot edit this one, only hide it. */
+const IDLE_MARK: ThreadMarkSetting = { id: "idle", name: "", color: "gray", description: "" };
+
+export interface ThreadFilterChoices {
+  readonly colors: ReadonlyArray<ThreadMarkSetting>;
+  readonly lights: ReadonlyArray<ThreadMarkSetting>;
+}
+
+/** What the filters offer: every machine's colors and lights, or none where they are off. */
+export function resolveThreadFilterChoices(
+  environments: Iterable<ThreadMarkSettings>,
+): ThreadFilterChoices {
+  const colors = new Map<string, ThreadMarkSetting>();
+  const lights = new Map<string, ThreadMarkSetting>();
+  const add = (into: Map<string, ThreadMarkSetting>, marks: ReadonlyArray<ThreadMarkSetting>) => {
+    for (const mark of marks) if (!into.has(mark.id)) into.set(mark.id, mark);
+  };
+  for (const settings of environments) {
+    if (settings.threadColorsEnabled) add(colors, settings.threadColors);
+    if (settings.threadLightsEnabled) add(lights, settings.threadLights);
+  }
+  if (lights.size > 0) lights.set(IDLE_MARK.id, IDLE_MARK);
+  return { colors: [...colors.values()], lights: [...lights.values()] };
+}
+
 /** One white shape while everything shows, else the shapes that still show, in their colors. */
 function FilterGlyph(props: {
   readonly shape: "ball" | "square";
-  readonly shownClasses: ReadonlyArray<string>;
+  readonly shown: ReadonlyArray<ThreadMarkSetting>;
   readonly allShown: boolean;
 }) {
   const shape = props.shape === "ball" ? "rounded-full" : "rounded-xs";
   if (props.allShown) {
     return <span aria-hidden className={cn("size-3.5 bg-sidebar-foreground", shape)} />;
   }
-  if (props.shownClasses.length === 0) {
+  if (props.shown.length === 0) {
     return (
       <span
         aria-hidden
@@ -48,14 +62,14 @@ function FilterGlyph(props: {
   }
   return (
     <span aria-hidden className="flex max-w-7 flex-wrap items-center justify-center gap-px">
-      {props.shownClasses.map((className) => (
-        <span
-          key={className}
+      {props.shown.slice(0, 6).map((mark) => (
+        <ThreadMarkSwatch
+          key={mark.id}
+          color={mark.color}
+          shape={props.shape}
           className={cn(
-            "shrink-0",
-            props.shownClasses.length > 2 ? "size-2" : "size-3",
-            shape,
-            className,
+            props.shown.length > 2 ? "size-2" : "size-3",
+            mark.id === IDLE_MARK.id && "opacity-50",
           )}
         />
       ))}
@@ -63,21 +77,18 @@ function FilterGlyph(props: {
   );
 }
 
-function FilterMenu<Value extends string>(props: {
+function FilterMenu(props: {
   readonly label: string;
   readonly heading: string;
   readonly showAllLabel: string;
   readonly shape: "ball" | "square";
-  readonly values: ReadonlyArray<Value>;
-  readonly hidden: ReadonlyArray<Value>;
-  readonly labels: Record<Value, string | Msg>;
-  readonly shapeClasses: Record<Value, string>;
-  readonly icons: Record<Value, ReactNode>;
-  readonly onChange: (hidden: Value[]) => void;
+  readonly marks: ReadonlyArray<ThreadMarkSetting>;
+  readonly hidden: ReadonlyArray<string>;
+  readonly onChange: (hidden: string[]) => void;
 }) {
-  const m = useMessages();
-  const shown = props.values.filter((value) => !props.hidden.includes(value));
-  const allShown = shown.length === props.values.length;
+  const markName = useThreadMarkName();
+  const shown = props.marks.filter((mark) => !props.hidden.includes(mark.id));
+  const allShown = shown.length === props.marks.length;
   return (
     <Menu>
       <MenuTrigger
@@ -90,43 +101,47 @@ function FilterMenu<Value extends string>(props: {
               ) : (
                 <span className="flex flex-col gap-0.5">
                   <span>{props.label}</span>
-                  {shown.map((value) => (
-                    <span key={value} className="text-muted-foreground">
-                      {m(props.labels[value])}
+                  {shown.map((mark) => (
+                    <span key={mark.id} className="text-muted-foreground">
+                      {markName(mark)}
                     </span>
                   ))}
                 </span>
               )
             }
           >
-            <FilterGlyph
-              shape={props.shape}
-              allShown={allShown}
-              shownClasses={shown.map((value) => props.shapeClasses[value])}
-            />
+            <FilterGlyph shape={props.shape} allShown={allShown} shown={shown} />
           </SidebarHeaderIconButton>
         }
       />
       <MenuPopup align="end">
         <MenuGroup>
           <MenuGroupLabel>{props.heading}</MenuGroupLabel>
-          {props.values.map((value) => (
+          {props.marks.map((mark) => (
             <MenuCheckboxItem
-              key={value}
-              checked={!props.hidden.includes(value)}
+              key={mark.id}
+              checked={!props.hidden.includes(mark.id)}
               onCheckedChange={(checked) =>
                 props.onChange(
                   checked
-                    ? props.hidden.filter((candidate) => candidate !== value)
-                    : [...props.hidden, value],
+                    ? props.hidden.filter((candidate) => candidate !== mark.id)
+                    : [...props.hidden, mark.id],
                 )
               }
             >
               <span className="flex items-center gap-2.5">
                 <span className="inline-flex size-4.5 shrink-0 items-center justify-center">
-                  {props.icons[value]}
+                  {props.shape === "ball" && mark.id !== IDLE_MARK.id ? (
+                    <ThreadLightMark mark={mark} />
+                  ) : (
+                    <ThreadMarkSwatch
+                      color={mark.color}
+                      shape={props.shape}
+                      className={mark.id === IDLE_MARK.id ? "size-3 opacity-50" : undefined}
+                    />
+                  )}
                 </span>
-                {m(props.labels[value])}
+                {markName(mark)}
               </span>
             </MenuCheckboxItem>
           ))}
@@ -140,56 +155,34 @@ function FilterMenu<Value extends string>(props: {
   );
 }
 
-const kindIcon = (kind: ThreadKind) => (
-  <span aria-hidden className={cn("size-3.5 rounded-xs", THREAD_KIND_SWATCH_CLASSES[kind])} />
-);
-const THREAD_KIND_ICONS: Record<ThreadKind, ReactNode> = {
-  manager: kindIcon("manager"),
-  managed: kindIcon("managed"),
-  own: kindIcon("own"),
-  quick: kindIcon("quick"),
-};
-
-const THREAD_LIGHT_ICONS: Record<ThreadLight, ReactNode> = {
-  blocked: <ThreadLightMark light="blocked" />,
-  asking: <ThreadLightMark light="asking" />,
-  working: <ThreadLightMark light="working" />,
-  done: <ThreadLightMark light="done" />,
-  failed: <ThreadLightMark light="failed" />,
-  offline: <ThreadLightMark light="offline" />,
-  idle: <span aria-hidden className={cn("size-3 rounded-full", THREAD_LIGHT_DOT_CLASSES.idle)} />,
-};
-
-export function SidebarThreadFilters() {
+export function SidebarThreadFilters({ choices }: { readonly choices: ThreadFilterChoices }) {
   const gt = useGT();
   const hiddenLights = useUiStateStore((store) => store.sidebarHiddenThreadLights);
   const hiddenKinds = useUiStateStore((store) => store.sidebarHiddenThreadKinds);
   return (
     <>
-      <FilterMenu<ThreadKind>
-        label={gt`Filter by thread color`}
-        heading={gt`Thread colors`}
-        showAllLabel={gt`Show all`}
-        shape="square"
-        values={THREAD_KINDS}
-        hidden={hiddenKinds}
-        labels={THREAD_KIND_LABELS}
-        shapeClasses={THREAD_KIND_SWATCH_CLASSES}
-        icons={THREAD_KIND_ICONS}
-        onChange={(hidden) => useUiStateStore.setState({ sidebarHiddenThreadKinds: hidden })}
-      />
-      <FilterMenu<ThreadLight>
-        label={gt`Filter by light`}
-        heading={gt`Lights`}
-        showAllLabel={gt`Show all`}
-        shape="ball"
-        values={THREAD_LIGHTS}
-        hidden={hiddenLights}
-        labels={THREAD_LIGHT_LABELS}
-        shapeClasses={THREAD_LIGHT_DOT_CLASSES}
-        icons={THREAD_LIGHT_ICONS}
-        onChange={(hidden) => useUiStateStore.setState({ sidebarHiddenThreadLights: hidden })}
-      />
+      {choices.colors.length > 0 ? (
+        <FilterMenu
+          label={gt`Filter by thread color`}
+          heading={gt`Thread colors`}
+          showAllLabel={gt`Show all`}
+          shape="square"
+          marks={choices.colors}
+          hidden={hiddenKinds}
+          onChange={(hidden) => useUiStateStore.setState({ sidebarHiddenThreadKinds: hidden })}
+        />
+      ) : null}
+      {choices.lights.length > 0 ? (
+        <FilterMenu
+          label={gt`Filter by light`}
+          heading={gt`Lights`}
+          showAllLabel={gt`Show all`}
+          shape="ball"
+          marks={choices.lights}
+          hidden={hiddenLights}
+          onChange={(hidden) => useUiStateStore.setState({ sidebarHiddenThreadLights: hidden })}
+        />
+      ) : null}
     </>
   );
 }

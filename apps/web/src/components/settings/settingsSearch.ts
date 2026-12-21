@@ -27,6 +27,7 @@ export type SettingsPath =
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/snap-shot"
+  | "/settings/colors-lights"
   | "/settings/providers"
   | "/settings/profiles"
   | "/settings/tools"
@@ -111,6 +112,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
+  "/settings/colors-lights": msg("Colors & lights"),
   "/settings/providers": msg("Providers"),
   "/settings/profiles": msg("Profiles"),
   "/settings/threads": msg("Threads"),
@@ -157,6 +159,7 @@ const SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/keybindings",
       "/settings/voice",
       "/settings/snap-shot",
+      "/settings/colors-lights",
     ],
   },
   {
@@ -1319,6 +1322,18 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "snap-shot-enabled",
   },
   {
+    id: "thread-colors",
+    title: msg("Thread colors"),
+    to: "/settings/colors-lights",
+    searchTerms: [msg("sidebar tint category manager own managed quick question rename")],
+  },
+  {
+    id: "thread-lights",
+    title: msg("Thread lights"),
+    to: "/settings/colors-lights",
+    searchTerms: [msg("sidebar traffic light status red yellow green rename")],
+  },
+  {
     id: "providers",
     title: msg("Providers"),
     to: "/settings/providers",
@@ -1823,6 +1838,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/chat": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,
+  "/settings/colors-lights": "environment-defaults",
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/profiles": "environment-defaults",

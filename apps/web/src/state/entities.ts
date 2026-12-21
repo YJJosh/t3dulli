@@ -44,6 +44,7 @@ import {
 } from "./shell";
 import { environmentThreadDetails, environmentThreadShells, threadFamilies } from "./threads";
 import { waitForAtomValue } from "./waitForAtomValue";
+import { DEFAULT_THREAD_MARK_SETTINGS, type ThreadMarkSettings } from "../threadMarkSettings";
 import { translatableError } from "@t3tools/client-runtime/errors";
 import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
@@ -494,6 +495,10 @@ export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId)
       .threadGroupsEnabled === true
   );
 }
+
+export const readThreadMarkSettings = (environmentId: EnvironmentId): ThreadMarkSettings =>
+  appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.settings ??
+  DEFAULT_THREAD_MARK_SETTINGS;
 
 export function readEnvironmentThreadRefs(
   environmentId: EnvironmentId,

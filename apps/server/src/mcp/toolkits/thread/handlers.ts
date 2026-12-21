@@ -33,6 +33,7 @@ import type * as ThreadManagement from "../../../orchestration-v2/ThreadManageme
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
+import type { AgentThreadMark } from "../../../orchestration-v2/threadMarks.ts";
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
 import { ThreadToolkit } from "./tools.ts";
@@ -194,6 +195,23 @@ const threadGroupsOn = McpInvocationContext.McpInvocationContext.pipe(
         ),
   ),
 );
+
+/** The id of the mark an agent named, or what it may choose from. */
+const threadMarkId = Effect.fn("mcp.threadMarkId")(function* (
+  kind: "color" | "light",
+  marks: ReadonlyArray<AgentThreadMark>,
+  name: string | null | undefined,
+) {
+  if (name === undefined || name === null) return name;
+  const wanted = name.trim().toLowerCase();
+  const mark = marks.find((candidate) => candidate.name.toLowerCase() === wanted);
+  if (mark) return mark.id;
+  const names = marks.map((candidate) => `"${candidate.name}"`).join(", ");
+  return yield* new OrchestratorMcpFailure({
+    code: "invalid_request",
+    message: `There is no ${kind} "${name}" for agents to set on this machine. ${names ? `Use one of: ${names}.` : `The user has none.`}`,
+  });
+});
 
 export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   run_scheduled_task_now: McpToolAccess.writesEnvironment((input) =>
@@ -542,6 +560,40 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           command = { ...common, type: `thread.${input.action}` };
       }
       const result = yield* threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
+      return { sequence: result.sequence };
+    }),
+  ),
+  t3_thread_mark: writesThread((input) =>
+    Effect.gen(function* () {
+      const { threadMarks } = yield* McpInvocationContext.McpInvocationContext;
+      const color = yield* threadMarkId("color", threadMarks?.colors ?? [], input.color);
+      const light = yield* threadMarkId("light", threadMarks?.lights ?? [], input.light);
+      if (color === undefined && light === undefined)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Give `color` or `light`.",
+        });
+      const { threads, projection } = yield* readThread(input.threadId);
+      const { role } = projection.thread;
+      const chosenByUser = [
+        ...(color !== undefined && role?.color?.by === "user" ? ["color"] : []),
+        ...(light !== undefined && role?.light?.by === "user" ? ["light"] : []),
+      ];
+      if (chosenByUser.length > 0)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: `The user chose this thread's ${chosenByUser.join(" and ")}. Nothing changed; leave it.`,
+        });
+      const result = yield* threads
+        .dispatch({
+          commandId: yield* newCommandId(),
+          threadId: projection.thread.id,
+          type: "thread.role.set",
+          ...(color === undefined ? {} : { color }),
+          ...(light === undefined ? {} : { light }),
+          markedBy: "agent",
+        })
+        .pipe(Effect.mapError(dispatchFailure));
       return { sequence: result.sequence };
     }),
   ),

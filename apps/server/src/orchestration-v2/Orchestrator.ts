@@ -5954,7 +5954,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           };
         }
         case "thread.role.set":
-          return { ...thread, role: applyThreadRoleChange(thread.role, command) };
+          return {
+            ...thread,
+            role: applyThreadRoleChange(thread.role, command, DateTime.formatIso(now)),
+          };
         case "thread.auto-settle.set": {
           const unchanged = command.enabled === (thread.autoSettleDisabledAt == null);
           return {

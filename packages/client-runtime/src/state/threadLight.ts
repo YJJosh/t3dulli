@@ -1,4 +1,9 @@
-import { type OrchestrationV2ThreadRole, threadIsManaged } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type OrchestrationV2ThreadRole,
+  threadIsManaged,
+  type ThreadMarkSetting,
+} from "@t3tools/contracts";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
@@ -160,3 +165,59 @@ export function resolveThreadLight(
 /** Requests waiting on the user, for the number in the light. */
 export const threadWaitingCount = (thread: Pick<ThreadListRowStatusInput, "source">): number =>
   thread.source?.pendingRuntimeRequest?.waitingCount ?? 1;
+
+/** The user's color for a thread: the one put on it, else the one for its kind. */
+export function resolveThreadColor(
+  thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
+  managers: ThreadManagers,
+  colors: ReadonlyArray<ThreadMarkSetting>,
+): ThreadMarkSetting | null {
+  const chosen = customMark(thread.source.role?.color?.id, colors, isThreadKind);
+  if (chosen) return chosen;
+  const kind = resolveThreadKind(thread, managers);
+  return colors.find((color) => color.id === kind) ?? null;
+}
+
+/** A collapsed group shows a color its threads share, else the one for the group's kind. */
+export function resolveThreadGroupColor(
+  members: ReadonlyArray<Pick<ManagedThreadInput, "environmentId" | "id" | "source">>,
+  managers: ThreadManagers,
+  colorsFor: (environmentId: EnvironmentId) => ReadonlyArray<ThreadMarkSetting>,
+): ThreadMarkSetting | null {
+  const colors = members.map((thread) =>
+    resolveThreadColor(thread, managers, colorsFor(thread.environmentId)),
+  );
+  const [first] = colors;
+  if (first && colors.every((color) => color?.id === first.id)) return first;
+  const kind = resolveThreadGroupKind(members, managers);
+  return colors.find((color) => color?.id === kind) ?? null;
+}
+
+/**
+ * The entry of the user's lights a thread shows. A light put on the thread never hides that it
+ * needs the user or has failed, and hides "working" only when it was put there during that work.
+ * One an agent put there describes that work, so it ends with the next run.
+ */
+export function resolveShownThreadLight(
+  thread: Pick<ThreadLightInput, "latestRun"> & {
+    readonly source?: { readonly role?: OrchestrationV2ThreadRole | undefined } | undefined;
+  },
+  light: ThreadLight,
+  lights: ReadonlyArray<ThreadMarkSetting>,
+): ThreadMarkSetting | null {
+  const automatic = lights.find((candidate) => candidate.id === light) ?? null;
+  if (light !== "working" && light !== "done" && light !== "idle") return automatic;
+  const mark = thread.source?.role?.light;
+  const chosen = customMark(mark?.id, lights, isThreadLight);
+  if (!mark || !chosen) return automatic;
+  const runStart = thread.latestRun?.startedAt ?? thread.latestRun?.requestedAt;
+  const isOfThisRun = !runStart || Date.parse(mark.at) >= Date.parse(runStart);
+  return isOfThisRun || (mark.by === "user" && light !== "working") ? chosen : automatic;
+}
+
+const customMark = (
+  id: string | undefined,
+  marks: ReadonlyArray<ThreadMarkSetting>,
+  isBuiltIn: (id: string) => boolean,
+) =>
+  id === undefined || isBuiltIn(id) ? undefined : marks.find((candidate) => candidate.id === id);

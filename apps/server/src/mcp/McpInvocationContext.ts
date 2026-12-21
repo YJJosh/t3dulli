@@ -16,6 +16,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
+import { type resolveAgentThreadMarks, threadMarkRules } from "../orchestration-v2/threadMarks.ts";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
@@ -175,6 +176,8 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  /** The user's own colors and lights with a rule; `/mcp` reads them per request. Unset is none. */
+  readonly threadMarks?: ReturnType<typeof resolveAgentThreadMarks>;
   /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -270,6 +273,23 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.threadGroups === true;
+};
+
+/** `McpSchema.EnabledWhen` for the thread mark tool. Discovery only: the handler refuses the call too. */
+export const hiddenWithoutThreadMarks = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.threadMarks !== undefined;
+};
+
+/**
+ * Ends the thread mark tool's description with the user's rules as they are now. A resumed Claude
+ * session keeps the instructions it started with, so this is how changed rules reach it.
+ */
+export const withThreadMarkRules = (description: string): string => {
+  const fiber = Fiber.getCurrent();
+  const marks = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext)?.threadMarks;
+  return marks === undefined ? description : `${description}\n${threadMarkRules(marks)}`;
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */

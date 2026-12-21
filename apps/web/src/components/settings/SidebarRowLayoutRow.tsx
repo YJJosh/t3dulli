@@ -33,7 +33,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useAtomValue } from "@effect/atom-react";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import {
+  DEFAULT_THREAD_COLORS,
+  DEFAULT_THREAD_LIGHTS,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
 
 import * as Schema from "effect/Schema";
 
@@ -787,7 +791,8 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 preview
                 thread={sample.thread}
                 variant="card"
-                kind="own"
+                color={DEFAULT_THREAD_COLORS.find((color) => color.id === "own") ?? null}
+                lights={DEFAULT_THREAD_LIGHTS}
                 managerCanAnswer={false}
                 layout={layout}
                 variantAction="settle"

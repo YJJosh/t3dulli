@@ -16,6 +16,7 @@ const baseState: ThreadActionMenuState = {
   autoSettleEnabled: true,
   managed: null,
   quickQuestion: false,
+  marks: { color: { options: [], chosen: null }, light: { options: [], chosen: null } },
   isSnoozed: false,
   canSnoozeNow: true,
   isRegeneratingTitle: false,

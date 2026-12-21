@@ -10,14 +10,16 @@ import {
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
+  isThreadLight,
   managerCanAnswer,
-  resolveThreadGroupKind,
+  resolveShownThreadLight,
+  resolveThreadGroupColor,
   resolveThreadLight,
   type ThreadLight,
   type ThreadManagers,
   threadWaitingCount,
 } from "@t3tools/client-runtime/state/thread-light";
-import { ThreadKindTint, ThreadLightMark, useThreadLightLabel } from "../ThreadLight";
+import { ThreadColorTint, ThreadLightMark, useThreadLightLabel } from "../ThreadLight";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -26,10 +28,17 @@ import { useLayoutEffect, useState } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { observeResize } from "~/lib/observeResize";
+import type { ThreadMarkSettings } from "../../threadMarkSettings";
 import { useUiStateStore } from "../../uiStateStore";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
-import type { ProjectIconColor, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ProjectIconColor,
+  ScopedProjectRef,
+  ThreadGroup,
+  ThreadMarkSetting,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AlarmClockOffIcon,
@@ -59,6 +68,8 @@ import {
   SIDEBAR_SORTABLE_DRAG_DISABLED,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
   SnoozeWakeLabel,
+  resolveSidebarThreadStatus,
+  TopStatusIcon,
 } from "./SidebarThreadRow";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -89,22 +100,27 @@ interface Outline {
 }
 
 // Most urgent first. A group with nothing to show keeps its count.
-const HEADING_LIGHT_ORDER: ReadonlyArray<ThreadLight> = [
-  "blocked",
-  "asking",
-  "failed",
-  "working",
-  "done",
-  "offline",
-];
+const HEADING_LIGHT_ORDER: ReadonlyArray<ThreadLight> = ["blocked", "asking", "failed"];
+const HEADING_CUSTOM_RANK = HEADING_LIGHT_ORDER.length;
+const HEADING_QUIET_ORDER: ReadonlyArray<ThreadLight> = ["working", "done", "offline"];
 
-/** The light a collapsed group shows for its threads: the one that needs the user most. */
+/**
+ * What a collapsed group shows for its threads: the light that needs the user most. A light of the
+ * user's own comes right after those. A machine with lights off gives the thread's status instead.
+ */
 function resolveHeadingLight(
   members: readonly Thread[],
   localLastVisitedAtById: Readonly<Record<string, string>>,
   managers: ThreadManagers,
-): { readonly light: ThreadLight; readonly count: number } | null {
-  let best: { light: ThreadLight; count: number; rank: number } | null = null;
+  marksFor: (environmentId: EnvironmentId) => ThreadMarkSettings,
+) {
+  let best: {
+    mark: ThreadMarkSetting | null;
+    thread: Thread;
+    lastVisitedAt: string | undefined;
+    count: number;
+    rank: number;
+  } | null = null;
   for (const thread of members) {
     const lastVisitedAt = resolveThreadLastVisitedAt(
       thread.lastVisitedAt,
@@ -114,10 +130,19 @@ function resolveHeadingLight(
       { ...thread, lastVisitedAt },
       { managerCanAnswer: managerCanAnswer(thread, managers) },
     );
-    const rank = HEADING_LIGHT_ORDER.indexOf(light);
-    if (rank === -1) continue;
+    const settings = marksFor(thread.environmentId);
+    const mark = settings.threadLightsEnabled
+      ? resolveShownThreadLight(thread, light, settings.threadLights)
+      : null;
+    if (settings.threadLightsEnabled && mark === null) continue;
+    const urgentRank = HEADING_LIGHT_ORDER.indexOf(light);
+    const quietRank = HEADING_QUIET_ORDER.indexOf(light);
+    const isCustom = mark !== null && !isThreadLight(mark.id);
+    if (urgentRank === -1 && quietRank === -1 && !isCustom) continue;
+    const rank =
+      urgentRank !== -1 ? urgentRank : HEADING_CUSTOM_RANK + (isCustom ? 0 : quietRank + 1);
     const count = threadWaitingCount(thread);
-    if (best === null || rank < best.rank) best = { light, count, rank };
+    if (best === null || rank < best.rank) best = { mark, thread, lastVisitedAt, count, rank };
     else if (rank === best.rank && light === "asking") best.count += count;
   }
   return best;
@@ -243,6 +268,7 @@ export function useSidebarOutlines(input: {
 export function SidebarThreadGroup(props: {
   outline: Outline;
   managers: ThreadManagers;
+  marksFor: (environmentId: EnvironmentId) => ThreadMarkSettings;
   canEdit: boolean;
   canSettle: boolean;
   canPin: boolean;
@@ -318,9 +344,21 @@ export function SidebarThreadGroup(props: {
     collapsed && !isParked ? state.threadLastVisitedAtById : null,
   );
   const headingLight = localLastVisitedAtById
-    ? resolveHeadingLight(members, localLastVisitedAtById, props.managers)
+    ? resolveHeadingLight(members, localLastVisitedAtById, props.managers, props.marksFor)
     : null;
   const lightLabel = useThreadLightLabel();
+  const headingStatus =
+    headingLight && headingLight.mark === null
+      ? resolveSidebarThreadStatus(headingLight.thread, headingLight.lastVisitedAt, null, gt)
+          .topStatus
+      : null;
+  const groupColor =
+    collapsed && !props.tint && !isParked
+      ? resolveThreadGroupColor(members, props.managers, (environmentId) => {
+          const settings = props.marksFor(environmentId);
+          return settings.threadColorsEnabled ? settings.threadColors : [];
+        })
+      : null;
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -399,9 +437,7 @@ export function SidebarThreadGroup(props: {
         )}
       >
         {/* Open groups leave the color to their rows, and a group's own tint comes first. */}
-        {collapsed && !props.tint && !isParked ? (
-          <ThreadKindTint kind={resolveThreadGroupKind(members, props.managers)} />
-        ) : null}
+        {groupColor ? <ThreadColorTint mark={groupColor} /> : null}
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />
@@ -444,11 +480,16 @@ export function SidebarThreadGroup(props: {
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
-          {headingLight ? (
+          {headingLight?.mark ? (
             <>
-              <ThreadLightMark light={headingLight.light} count={headingLight.count} />
-              <span className="sr-only">{lightLabel(headingLight.light, headingLight.count)}</span>
+              <ThreadLightMark mark={headingLight.mark} count={headingLight.count} />
+              <span className="sr-only">{lightLabel(headingLight.mark, headingLight.count)}</span>
             </>
+          ) : headingStatus ? (
+            <span className={headingStatus.className}>
+              <TopStatusIcon icon={headingStatus.icon} />
+              <span className="sr-only">{headingStatus.label}</span>
+            </span>
           ) : (
             <>
               {members.length}

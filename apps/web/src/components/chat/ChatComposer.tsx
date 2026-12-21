@@ -4930,6 +4930,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
                 <ComposerNeedsYouHeader
+                  environmentId={environmentId}
                   stopped={stoppedOnRequest}
                   count={shownRequests.length + (waitingCard === null ? 0 : 1)}
                   onShowInChat={() => onShowRequestInChat(headerRequest)}
