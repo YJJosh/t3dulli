@@ -184,7 +184,7 @@ export function PortlerProjectSection(props: {
       id: "start",
       title: m(msg("Start all")),
       systemImage: "play.fill",
-      run: () => void run("up", shared ? { share: "tailscale" } : undefined),
+      run: () => void run("up"),
     });
   }
   if (up.length > 0) {
@@ -260,7 +260,7 @@ export function PortlerProjectSection(props: {
         id: "start",
         title: m(msg({ context: "verb, start one dev service" })`Start`),
         systemImage: "play.fill",
-        run: () => void run("up", { services: [name], ...(shared ? { share: "tailscale" } : {}) }),
+        run: () => void run("up", { services: [name] }),
       });
     }
     return actions;

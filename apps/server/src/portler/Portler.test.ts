@@ -70,6 +70,7 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
       dir,
       starting,
       folder: "present",
+      checkout: { name: null, dir: checkout, project: "shop", main: checkout },
       config: { error: null },
       projectUrl: null,
       services: [service("web", { status })],
@@ -97,6 +98,7 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
     yield* Effect.gen(function* () {
       const portler = yield* Portler.Portler;
       assert.isTrue(yield* portler.runsIn(checkout));
+      assert.isTrue(yield* portler.runsIn(dirs.nested));
       yield* portler.stopIn(checkout);
       const log = yield* fileSystem.readFileString(downs);
       assert.deepEqual(log.trim().split("\n"), [`down ${dirs.own}`, `down ${dirs.nested}`]);

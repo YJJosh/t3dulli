@@ -116,8 +116,8 @@ export function usePortlerProject(environmentId: EnvironmentId, project: Portler
     canReach,
     openExternally: async (service: PortlerService) => {
       const { port, url } = service;
-      if (port === null || url === null || !canReach({ ...service, url })) return;
-      await openExternally({ port, url });
+      if (url === null || !canReach({ ...service, url })) return;
+      await openExternally({ port: port ?? (Number(new URL(url).port) || 80), url });
     },
   };
 }

@@ -1,3 +1,6 @@
+import type { CliToolId } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -6,6 +9,10 @@ import { machineHasWork } from "../provider/providerMaintenanceCommandCoordinato
 import { forkParked } from "../serverActivation.ts";
 import * as Settings from "../serverSettings.ts";
 import * as CliTools from "./CliTools.ts";
+
+const RETRY_MS = Duration.toMillis("1 day");
+/** The version of each tool that failed to install, so a broken install is not run every sweep. */
+const failures = new Map<CliToolId, { readonly version: string | null; readonly at: number }>();
 
 const sweep = Effect.gen(function* () {
   const serverSettings = yield* Settings.ServerSettingsService;
@@ -23,13 +30,15 @@ const sweep = Effect.gen(function* () {
   const tools = yield* CliTools.CliTools;
   for (const tool of yield* tools.list({})) {
     if (!tool.updateAvailable || tool.change !== "update") continue;
-    yield* tools
-      .update({ tool: tool.id }, mayUpdate)
-      .pipe(
-        Effect.catch((cause) =>
-          Effect.logWarning("CLI tool auto-update failed", { tool: tool.id, cause }),
-        ),
-      );
+    const now = yield* Clock.currentTimeMillis;
+    const failure = failures.get(tool.id);
+    if (failure?.version === tool.latestVersion && now - failure.at < RETRY_MS) continue;
+    yield* tools.update({ tool: tool.id }, mayUpdate).pipe(
+      Effect.catch((cause) => {
+        failures.set(tool.id, { version: tool.latestVersion, at: now });
+        return Effect.logWarning("CLI tool auto-update failed", { tool: tool.id, cause });
+      }),
+    );
   }
 });
 

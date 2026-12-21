@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isPortlerServiceUp } from "@t3tools/client-runtime/state/portler";
 import {
   AuthPreviewOperateScope,
   type DiscoveredLocalServer,
@@ -62,7 +63,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const gt = useGT();
   // Portler's own section already lists what it started for this checkout.
   const portlerPorts = useCheckoutPortlerProjects(props.environmentId, props.cwd).flatMap(
-    (project) => project.services.map((service) => service.port),
+    (project) => project.services.filter(isPortlerServiceUp).map((service) => service.port),
   );
   const servers = useThreadDiscoveredPorts(props).filter(
     (server) => !portlerPorts.includes(server.port),

@@ -5,6 +5,10 @@ import {
   type CliToolsListInput,
   type CliToolUpdateInput,
 } from "@t3tools/contracts";
+import {
+  normalizeCommandPath,
+  npmGlobalPrefixFromCommandPath,
+} from "@t3tools/provider-core/server/maintenanceResolver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as Clock from "effect/Clock";
@@ -30,6 +34,11 @@ const REPOSITORIES: Record<CliToolId, string> = {
   portler: "https://github.com/YJJosh/Portler",
 };
 const LATEST_VERSION_TTL = Duration.toMillis("1 hour");
+// Offline, or behind a policy that hides the latest version, each check waits for its timeouts.
+const FAILED_CHECK_TTL = Duration.toMillis("5 minutes");
+const REFRESH_TTL = Duration.toMillis("10 seconds");
+// Killing an installer halfway leaves a broken tool, so this only ends one that hangs.
+const INSTALL_TIMEOUT = "1 hour";
 const DIAGNOSTICS_MAX_LENGTH = 1_000;
 
 /** Who replaces the files of an install, as both tools name it in `update --check --json`. */
@@ -169,12 +178,12 @@ const make = Effect.gen(function* () {
       return { command: null, details: null };
     }
     const cached = known.get(tool);
-    if (
-      cached?.version === version &&
-      cached.latest !== null &&
-      !refresh &&
-      (yield* Clock.currentTimeMillis) - cached.checkedAt < LATEST_VERSION_TTL
-    ) {
+    const ttl = refresh
+      ? REFRESH_TTL
+      : cached?.latest === null
+        ? FAILED_CHECK_TTL
+        : LATEST_VERSION_TTL;
+    if (cached?.version === version && (yield* Clock.currentTimeMillis) - cached.checkedAt < ttl) {
       return { command, details: cached };
     }
     const checksForUpdates = yield* settings.getSettings.pipe(
@@ -242,21 +251,48 @@ const make = Effect.gen(function* () {
     tool: CliToolId,
     folder: string | null,
   ) {
-    const script = platform === "win32" ? "install.ps1" : "install.sh";
-    const text = yield* http.get(`${REPOSITORIES[tool]}/releases/latest/download/${script}`).pipe(
+    const url = `${REPOSITORIES[tool]}/releases/latest/download`;
+    const env = folder === null ? {} : { [`${tool.toUpperCase()}_INSTALL_DIR`]: folder };
+    if (platform === "win32") {
+      return yield* run({
+        command: "powershell.exe",
+        args: [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          `irm ${url}/install.ps1 | iex`,
+        ],
+        env,
+        timeout: INSTALL_TIMEOUT,
+      }).pipe(Effect.mapError((cause) => failed(tool, undefined, cause)));
+    }
+    const text = yield* http.get(`${url}/install.sh`).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.text),
       Effect.timeout("30 seconds"),
       Effect.mapError((cause) => failed(tool, undefined, cause)),
     );
     return yield* run({
-      ...(platform === "win32"
-        ? { command: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", "-"] }
-        : { command: "sh", args: ["-s"] }),
+      command: "sh",
+      args: ["-s"],
       stdin: text,
-      timeout: "10 minutes",
-      env: folder === null ? {} : { [`${tool.toUpperCase()}_INSTALL_DIR`]: folder },
+      timeout: INSTALL_TIMEOUT,
+      env,
     }).pipe(Effect.mapError((cause) => failed(tool, undefined, cause)));
+  });
+
+  /** The lock providers installed the same way take, so two installs never share a folder. */
+  const packageManagerLock = Effect.fn("CliTools.packageManagerLock")(function* (
+    tool: CliToolId,
+    manager: keyof typeof PACKAGE_MANAGER_ARGS,
+    command: string,
+  ) {
+    if (manager !== "npm") return `${manager}-global`;
+    const real = yield* fileSystem.realPath(command).pipe(Effect.orElseSucceed(() => command));
+    const prefix = npmGlobalPrefixFromCommandPath(real, tool) ?? path.dirname(command);
+    return `npm-global:${normalizeCommandPath(prefix)}`;
   });
 
   const updateLocked = Effect.fn("CliTools.update")(function* (
@@ -270,31 +306,39 @@ const make = Effect.gen(function* () {
     }
     // Another server on this machine may have updated it while this one waited.
     const isCurrent = status.latestVersion !== null && !status.updateAvailable;
-    if (isCurrent || !(yield* canStart)) return status;
+    if (isCurrent) return status;
     const { command, details } = before;
     const install = details !== null && "install" in details ? details.install : null;
-    const result =
+    const manager =
+      install !== null && install in PACKAGE_MANAGER_ARGS
+        ? (install as keyof typeof PACKAGE_MANAGER_ARGS)
+        : null;
+    const start =
       command === null
-        ? yield* runInstaller(tool, null)
-        : install !== null && install in PACKAGE_MANAGER_ARGS
-          ? yield* run({
-              command: install,
-              args: [
-                ...PACKAGE_MANAGER_ARGS[install as keyof typeof PACKAGE_MANAGER_ARGS],
-                `${tool}@latest`,
-              ],
+        ? runInstaller(tool, null)
+        : manager !== null
+          ? run({
+              command: manager,
+              args: [...PACKAGE_MANAGER_ARGS[manager], `${tool}@latest`],
               // The package manager beside this copy is the one that owns it (nvm has several).
               env:
                 platform === "win32"
                   ? {}
                   : { PATH: `${path.dirname(command)}:${environment.PATH ?? ""}` },
-              timeout: "10 minutes",
+              timeout: INSTALL_TIMEOUT,
             }).pipe(Effect.mapError((cause) => failed(tool, undefined, cause)))
           : details !== null && "selfUpdates" in details && !details.selfUpdates
-            ? yield* runInstaller(tool, path.dirname(command))
-            : yield* run({ command, args: ["update"], timeout: "10 minutes" }).pipe(
+            ? runInstaller(tool, path.dirname(command))
+            : run({ command, args: ["update"], timeout: INSTALL_TIMEOUT }).pipe(
                 Effect.mapError((cause) => failed(tool, undefined, cause)),
               );
+    const startIfAllowed = Effect.flatMap(canStart, (allowed) =>
+      allowed ? start : Effect.succeed(null),
+    );
+    const result = yield* manager === null || command === null
+      ? startIfAllowed
+      : withMachineLock(yield* packageManagerLock(tool, manager, command), startIfAllowed);
+    if (result === null) return status;
     if (result.code !== 0) return yield* failed(tool, result);
     const after = toStatus(tool, yield* inspect(tool, true));
     if (after.version === null || (status.updateAvailable && after.version === status.version)) {

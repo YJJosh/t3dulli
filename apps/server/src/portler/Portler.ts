@@ -137,8 +137,8 @@ export function shareCommand(
     "-d",
     "--share",
     share ?? "none",
-    ...[...volumeSets].flatMap((set) => ["--volume-set", set]),
-    ...(running.some((service) => service.setup === false) ? ["--no-setup"] : []),
+    ...(mode === "k8s" ? [] : [...volumeSets].flatMap((set) => ["--volume-set", set])),
+    ...(mode !== "k8s" && running.some((service) => service.setup === false) ? ["--no-setup"] : []),
     ...running.flatMap(({ name, image }) =>
       image === null ? [] : ["--image", `${name}=${image}`],
     ),
@@ -246,7 +246,7 @@ const make = Effect.gen(function* () {
     projects: ReadonlyArray<PsProject>,
   ) {
     const root = yield* realPath(checkout);
-    return projects.filter((project) => isInCheckout(root, project.checkout?.dir ?? project.dir));
+    return projects.filter((project) => isInCheckout(root, project.dir));
   });
 
   /** A checkout with a portler.yml that Portler never started, so its list does not have it. */
@@ -268,13 +268,13 @@ const make = Effect.gen(function* () {
       const projects = found.map(toProject);
       if (dir !== undefined && (yield* neverStarted(dir))) {
         const root = yield* realPath(dir);
-        if (!found.some((project) => (project.checkout?.dir ?? project.dir) === root)) {
+        if (!found.some((project) => project.dir === root)) {
           projects.unshift({
             dir,
             name: path.basename(dir),
             checkoutName: null,
             mainDir: dir,
-            starting: busy.has(dir),
+            starting: busy.has(root),
             configError: null,
             projectUrl: null,
             services: [],
@@ -340,12 +340,13 @@ const make = Effect.gen(function* () {
   const command = Effect.fn("Portler.command")(function* (
     dir: string,
     args: ReadonlyArray<string>,
+    // Setup steps, image builds and health checks run inside this.
+    timeout: Duration.Input = "30 minutes",
   ) {
     const portler = yield* locate;
     if (portler === null) return yield* new PortlerError({ reason: "not-installed" });
     const [file, ...rest] = [...scopePrefix, portler, ...args] as [string, ...string[]];
-    // Setup steps, image builds and health checks run inside this.
-    const result = yield* execute(rest, { command: file, cwd: dir, timeout: "30 minutes" });
+    const result = yield* execute(rest, { command: file, cwd: dir, timeout });
     if (result.code === 0) return;
     const text = NodeUtil.stripVTControlCharacters(result.stderr.trim() || result.stdout.trim());
     const at = text.lastIndexOf("[portler] error: ");
@@ -353,10 +354,10 @@ const make = Effect.gen(function* () {
       reason: "command-failed",
       ...(text
         ? {
-            diagnostics: (at < 0 ? text : text.slice(at + "[portler] error: ".length)).slice(
-              0,
-              DIAGNOSTICS_MAX_LENGTH,
-            ),
+            diagnostics:
+              at < 0
+                ? text.slice(-DIAGNOSTICS_MAX_LENGTH)
+                : text.slice(at + "[portler] error: ".length).slice(0, DIAGNOSTICS_MAX_LENGTH),
           }
         : {}),
     });
@@ -364,14 +365,14 @@ const make = Effect.gen(function* () {
 
   const share = Effect.fn("Portler.share")(function* (dir: string, target: string) {
     yield* invalidate;
-    const all = yield* readProjects;
-    const root = yield* realPath(dir);
     const running =
-      all
-        .find((project) => project.dir === dir || project.checkout?.dir === root)
+      (yield* readProjects)
+        .find((project) => project.dir === dir)
         ?.services.filter((service) => isLive(service) && service.earlierRun !== true) ?? [];
     const next = yield* Effect.fromResult(shareCommand(running, target));
-    const previous = yield* Effect.fromResult(shareCommand(running, running[0]?.share ?? null));
+    const previous = yield* Effect.fromResult(
+      shareCommand(running, running.find((service) => service.share !== null)?.share ?? null),
+    );
     yield* command(dir, ["down"]);
     // Portler checks the network only now, so a stopped Tailscale would leave nothing running.
     yield* command(dir, next).pipe(
@@ -380,12 +381,13 @@ const make = Effect.gen(function* () {
   });
 
   const run: Portler["Service"]["run"] = Effect.fn("Portler.run")(function* (input) {
-    if (busy.has(input.dir)) return yield* new PortlerError({ reason: "busy" });
-    busy.add(input.dir);
+    const dir = yield* realPath(input.dir);
+    if (busy.has(dir)) return yield* new PortlerError({ reason: "busy" });
+    busy.add(dir);
     const work =
       input.action === "share"
-        ? share(input.dir, input.share ?? "none")
-        : command(input.dir, [
+        ? share(dir, input.share ?? "none")
+        : command(dir, [
             input.action,
             ...(input.action === "up" ? ["-d"] : []),
             ...(input.action === "up" && input.share ? ["--share", input.share] : []),
@@ -394,7 +396,7 @@ const make = Effect.gen(function* () {
     const fiber = yield* work.pipe(
       Effect.ensuring(
         Effect.sync(() => {
-          busy.delete(input.dir);
+          busy.delete(dir);
         }).pipe(Effect.andThen(invalidate)),
       ),
       Effect.forkIn(scope),
@@ -423,8 +425,7 @@ const make = Effect.gen(function* () {
   });
   const isBusyIn = Effect.fn("Portler.isBusyIn")(function* (checkout: string) {
     const root = yield* realPath(checkout);
-    for (const dir of busy) if (isInCheckout(root, yield* realPath(dir))) return true;
-    return false;
+    return [...busy].some((dir) => isInCheckout(root, dir));
   });
 
   const runsIn: Portler["Service"]["runsIn"] = Effect.fn("Portler.runsIn")(function* (checkout) {
@@ -447,9 +448,9 @@ const make = Effect.gen(function* () {
             }).pipe(Effect.as([])),
       ),
     );
-    yield* Effect.forEach(projects, ({ dir }) => command(dir, ["down"]), { discard: true }).pipe(
-      Effect.ensuring(invalidate),
-    );
+    yield* Effect.forEach(projects, ({ dir }) => command(dir, ["down"], "3 minutes"), {
+      discard: true,
+    }).pipe(Effect.ensuring(invalidate));
   });
 
   return Portler.of({ changes, run, logs, runsIn, stopIn });

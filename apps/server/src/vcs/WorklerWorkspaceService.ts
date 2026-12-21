@@ -1,7 +1,9 @@
 import * as NodeModule from "node:module";
 import * as NodeWorkerThreads from "node:worker_threads";
 
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -480,6 +482,7 @@ const makeBundledRunner = Effect.gen(function* () {
 export const make = Effect.map(makeBundledRunner, makeFromRunner);
 
 const WORKLER_API_VERSION = 1;
+const UNUSABLE_CLI_TTL = Duration.toMillis("5 minutes");
 const decodeCliVersion = Schema.decodeEffect(
   Schema.fromJsonString(Schema.Struct({ version: Schema.String, api: Schema.Int })),
 );
@@ -547,16 +550,21 @@ const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(functio
   const processes = yield* ProcessRunner.ProcessRunner;
   const environment = yield* HostProcess.Environment;
   const env = { ...environment, WORKLER_NO_UPDATE_CHECK: "1" };
-  let probed: { readonly key: string; readonly usable: boolean } | null = null;
+  let probed: { readonly key: string; readonly usable: boolean; readonly at: number } | null = null;
 
-  /** The installed Workler to run, checked again whenever an update replaced its file. */
+  /**
+   * The installed Workler to run, checked again whenever an update replaced its file. An unusable
+   * one is asked again after a while: the check can hit an update halfway, and the file of a
+   * version manager's shim never changes.
+   */
   const usableCli = Effect.gen(function* () {
     const command = yield* locateCliTool("workler").pipe(Effect.provide(services));
     if (command === null) return null;
     const file = yield* fileSystem.realPath(command);
     const { mtime, size } = yield* fileSystem.stat(file);
     const key = `${file}:${Option.getOrUndefined(mtime)?.getTime()}:${size}`;
-    if (probed?.key !== key) {
+    const now = yield* Clock.currentTimeMillis;
+    if (probed?.key !== key || (!probed.usable && now - probed.at > UNUSABLE_CLI_TTL)) {
       const usable = yield* processes
         .run({ command, args: ["version", "--json"], env, timeout: "10 seconds" })
         .pipe(
@@ -568,7 +576,7 @@ const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(functio
           ),
           Effect.orElseSucceed(() => false),
         );
-      probed = { key, usable };
+      probed = { key, usable, at: now };
     }
     return probed.usable ? command : null;
   }).pipe(Effect.orElseSucceed(() => null));

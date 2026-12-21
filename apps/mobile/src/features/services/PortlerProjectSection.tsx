@@ -86,7 +86,7 @@ export function PortlerProjectSection({
       id: "start",
       title: gt`Start all`,
       image: "play.fill",
-      run: () => void run("up", shared ? { share: "tailscale" } : undefined),
+      run: () => void run("up"),
     });
   }
   if (up.length > 0) {
@@ -219,7 +219,6 @@ function ServiceRow({
           run: () =>
             void run("up", {
               services: [service.name],
-              ...(portlerShare(project) === null ? {} : { share: "tailscale" }),
             }),
         });
       }

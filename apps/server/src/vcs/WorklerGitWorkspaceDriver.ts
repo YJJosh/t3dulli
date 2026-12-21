@@ -843,6 +843,7 @@ export const withWorklerWorkspaceSupport = (input: {
   const stopServices = Effect.fn("WorklerGitWorkspaceDriver.stopServices")(function* ({
     cwd,
     path,
+    force,
   }: VcsRemoveWorktreeInput) {
     const { portler } = input;
     if (portler === undefined) return;
@@ -859,6 +860,16 @@ export const withWorklerWorkspaceSupport = (input: {
       Effect.orElseSucceed((): ReadonlyArray<string> => []),
     );
     if (!checkouts.includes(target)) return;
+    if (force !== true) {
+      const status = yield* input.git
+        .execute({
+          operation: "WorklerGitWorkspaceDriver.stopServices",
+          cwd: target,
+          args: ["status", "--porcelain"],
+        })
+        .pipe(Effect.orElseSucceed(() => null));
+      if (status?.stdout !== "") return;
+    }
     yield* portler.stopIn(target).pipe(
       Effect.mapError(
         (cause) =>

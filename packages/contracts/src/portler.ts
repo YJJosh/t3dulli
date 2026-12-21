@@ -56,19 +56,24 @@ export type PortlerSnapshot = typeof PortlerSnapshot.Type;
 export const PortlerShareTarget = Schema.Literals(["none", "tailscale"]);
 export type PortlerShareTarget = typeof PortlerShareTarget.Type;
 
+/** Never read as an option or as `up`'s docker and k8s modes. */
+const PortlerServiceName = TrimmedNonEmptyString.check(
+  Schema.isPattern(/^(?!-)(?!(?:docker|k8s)$)/),
+);
+
 export const PortlerRunInput = Schema.Struct({
   dir: TrimmedNonEmptyString,
   /** `share` stops what runs and starts it again on the other network, because Portler cannot switch live. */
   action: Schema.Literals(["up", "down", "restart", "share"]),
   /** Empty: every service. `share` always moves all of them. */
-  services: Schema.Array(TrimmedNonEmptyString),
+  services: Schema.Array(PortlerServiceName),
   share: Schema.optionalKey(PortlerShareTarget),
 });
 export type PortlerRunInput = typeof PortlerRunInput.Type;
 
 export const PortlerLogsInput = Schema.Struct({
   dir: TrimmedNonEmptyString,
-  service: TrimmedNonEmptyString,
+  service: PortlerServiceName,
 });
 export type PortlerLogsInput = typeof PortlerLogsInput.Type;
 

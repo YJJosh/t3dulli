@@ -58,7 +58,7 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 T3 Dulli runs the `workler` and `portler` commands installed on each machine ([dev services](./services.md), [workspaces](./source-control.md#worktrees-and-workler-workspaces)). **Update everything** includes them.
 
 - Install or update one in **Settings → Maintenance** (on mobile: the environment's page under **Settings → Environments**).
-- Turn on **Automatically update Workler and Portler** in the same place to install new versions when no agent is working.
+- Turn on **Automatically update Workler and Portler** in **Settings → Maintenance** (web and desktop) to install new versions when no agent is working.
 - A copy that belongs to a project or a source checkout is left alone; update it there.
 
 Without an installed `workler`, or with one that is too old, T3 Dulli uses the copy it ships with.

@@ -82,7 +82,7 @@ export function PortlerProjectMenu({
         {controls.canRun ? (
           <>
             {up.length < project.services.length || project.services.length === 0 ? (
-              <MenuItem onClick={() => void run("up", shared ? { share: "tailscale" } : undefined)}>
+              <MenuItem onClick={() => void run("up")}>
                 <PlayIcon />
                 <T>Start all</T>
               </MenuItem>
@@ -240,7 +240,6 @@ export function PortlerServiceRow({
                     onClick={() =>
                       void run("up", {
                         services: [service.name],
-                        ...(portlerShare(project) === null ? {} : { share: "tailscale" }),
                       })
                     }
                   >
