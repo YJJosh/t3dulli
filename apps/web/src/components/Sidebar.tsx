@@ -1309,7 +1309,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const filterChoices = resolveThreadFilterChoices(
     serverConfigs.size === 0
       ? [DEFAULT_THREAD_MARK_SETTINGS]
-      : [...serverConfigs.values()].map((config) => config.settings),
+      : [...serverConfigs.keys()].map(marksFor),
   );
   // A color or light that is off or gone has no checkbox left, so it must not hide threads.
   const hidesThreadColor = filterChoices.colors.some((mark) => hiddenThreadKinds.includes(mark.id));

@@ -17,7 +17,7 @@ import {
  * The one light a thread row shows. `blocked` always means the agent has stopped until the user
  * acts; a failure has its own light, since nothing waits for an answer.
  */
-export const THREAD_LIGHTS = [
+const THREAD_LIGHTS = [
   "blocked",
   "asking",
   "working",
@@ -28,7 +28,7 @@ export const THREAD_LIGHTS = [
 ] as const;
 export type ThreadLight = (typeof THREAD_LIGHTS)[number];
 
-export const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
+const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
 export type ThreadKind = (typeof THREAD_KINDS)[number];
 
 export const isThreadLight = (value: string): value is ThreadLight =>

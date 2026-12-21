@@ -18,7 +18,7 @@ import { serverEnvironment } from "~/state/server";
 import { DEFAULT_THREAD_MARK_SETTINGS, type ThreadMarkSettings } from "~/threadMarkSettings";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
-export const THREAD_LIGHT_LABELS: Record<ThreadLight, string | Msg> = {
+const THREAD_LIGHT_LABELS: Record<ThreadLight, string | Msg> = {
   working: msg("Working, you can ignore it"),
   asking: msg("Still working, has a question for you"),
   blocked: msg("Stopped until you answer"),
@@ -28,7 +28,7 @@ export const THREAD_LIGHT_LABELS: Record<ThreadLight, string | Msg> = {
   idle: msg("Finished and read"),
 };
 
-export const THREAD_KIND_LABELS: Record<ThreadKind, string | Msg> = {
+const THREAD_KIND_LABELS: Record<ThreadKind, string | Msg> = {
   manager: msg("Manager of other threads"),
   managed: msg("Managed by another thread"),
   own: msg("Your own thread, or one you took over"),
