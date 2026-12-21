@@ -126,6 +126,11 @@ export function managerCanAnswer(
 export type ThreadLightInput = ThreadListRowStatusInput &
   Pick<EnvironmentThreadShell, "hasActionableProposedPlan" | "interactionMode">;
 
+/** A plan stays actionable on the server after the user moves on to another mode. */
+export const planAwaitsUser = (
+  thread: Pick<ThreadLightInput, "hasActionableProposedPlan" | "interactionMode">,
+): boolean => thread.hasActionableProposedPlan && thread.interactionMode === "plan";
+
 export function resolveThreadLight(
   thread: ThreadLightInput,
   options: { readonly managerCanAnswer: boolean },
@@ -157,8 +162,7 @@ export function resolveThreadLight(
     case "limited":
       return "failed";
     case "ready":
-      // A plan stays open on the server after the user moves on to another mode.
-      if (thread.hasActionableProposedPlan && thread.interactionMode === "plan") return "blocked";
+      if (planAwaitsUser(thread)) return "blocked";
       return hasUnseenCompletion(thread) ? "done" : "idle";
   }
 }
@@ -191,9 +195,13 @@ export function resolveThreadGroupColor(
   const [first] = colors;
   if (first && colors.every((color) => color?.id === first.id)) return first;
   const kind = resolveThreadGroupKind(members, managers);
-  const member = members.find((thread) => resolveThreadKind(thread, managers) === kind);
-  if (!member) return null;
-  return colorsFor(member.environmentId).find((color) => color.id === kind) ?? null;
+  // A member's machine can have colors off, or no color for this kind.
+  for (const thread of members) {
+    if (resolveThreadKind(thread, managers) !== kind) continue;
+    const color = colorsFor(thread.environmentId).find((candidate) => candidate.id === kind);
+    if (color) return color;
+  }
+  return null;
 }
 
 /** True for what the user must always see: no light of their own hides it, nor does removing its light. */

@@ -159,7 +159,7 @@ function ThreadMarkList(props: {
     );
     let unique = name;
     for (let copy = 2; taken.has(unique.toLowerCase()); copy++)
-      unique = `${name.slice(0, MAX_THREAD_MARK_NAME - 3)} ${copy}`;
+      unique = `${name.slice(0, MAX_THREAD_MARK_NAME - 3).trimEnd()} ${copy}`;
     return unique;
   };
   const addNew = () => {

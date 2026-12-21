@@ -3962,22 +3962,21 @@ export const layerWithOptions = (
                       instructionCharacters: profileInstructions.length,
                       mcpServers: profileServers.map((server) => server.name),
                     });
+                  const markInstructions = Option.isNone(serverSettings)
+                    ? undefined
+                    : yield* serverSettings.value.getSettings.pipe(
+                        Effect.map(buildThreadMarkInstructions),
+                        Effect.orElseSucceed(() => undefined),
+                      );
+                  const sessionInstructions = [profileInstructions, markInstructions]
+                    .filter(Boolean)
+                    .join("\n\n");
                   const prepared = yield* prepareMcpSession(
                     input.threadId,
                     input.modelSelection.instanceId,
                     profileServers,
                   );
                   const mcpCredentialId = prepared.mcpCredentialId;
-                  const markInstructions =
-                    Option.isNone(serverSettings) || mcpCredentialId === undefined
-                      ? undefined
-                      : yield* serverSettings.value.getSettings.pipe(
-                          Effect.map(buildThreadMarkInstructions),
-                          Effect.orElseSucceed(() => undefined),
-                        );
-                  const sessionInstructions = [profileInstructions, markInstructions]
-                    .filter(Boolean)
-                    .join("\n\n");
                   let reservationDropped = mcpCredentialId === undefined;
                   const dropReservation = Effect.sync(() => {
                     if (!reservationDropped && mcpCredentialId !== undefined) {

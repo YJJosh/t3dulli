@@ -206,7 +206,7 @@ export function applyThreadRoleChange(
     current: OrchestrationV2ThreadMark | undefined,
     id: string | null | undefined,
   ): OrchestrationV2ThreadMark | undefined => {
-    if (id === undefined) return current;
+    if (id === undefined || (by === "agent" && current?.by === "user")) return current;
     return id === null ? undefined : { id, by, at };
   };
   const color = mark(role?.color, change.color);

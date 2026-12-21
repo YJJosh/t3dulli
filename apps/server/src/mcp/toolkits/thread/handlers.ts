@@ -581,9 +581,10 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         });
       const { threads, projection } = yield* readThread(input.threadId);
       const { role } = projection.thread;
-      // One the user has deleted since shows nowhere, so it holds nothing back.
       const isUsers = (mark: OrchestrationV2ThreadMark | undefined) =>
         mark?.by === "user" && threadMarks.existingIds.has(mark.id);
+      const isDeleted = (mark: OrchestrationV2ThreadMark | undefined) =>
+        mark?.by === "user" && !threadMarks.existingIds.has(mark.id);
       const change = {
         ...(color === undefined || isUsers(role?.color) ? {} : { color }),
         ...(light === undefined || isUsers(role?.light) ? {} : { light }),
@@ -593,6 +594,20 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           code: "invalid_request",
           message: "The user chose this by hand. Nothing changed; leave it.",
         });
+      // One the user has deleted since shows nowhere, so it makes way like an empty one.
+      const stale = {
+        ...("color" in change && isDeleted(role?.color) ? { color: null } : {}),
+        ...("light" in change && isDeleted(role?.light) ? { light: null } : {}),
+      };
+      if (Object.keys(stale).length > 0)
+        yield* threads
+          .dispatch({
+            commandId: yield* newCommandId(),
+            threadId: projection.thread.id,
+            type: "thread.role.set",
+            ...stale,
+          })
+          .pipe(Effect.mapError(dispatchFailure));
       const result = yield* threads
         .dispatch({
           commandId: yield* newCommandId(),

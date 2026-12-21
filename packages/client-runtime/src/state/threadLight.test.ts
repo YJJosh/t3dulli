@@ -143,6 +143,10 @@ describe("the user's own colors and lights", () => {
     // Members that share no color give the group the one for its kind.
     const quick = thread({ source: { createdBy: "user", role: { quickQuestion: true } } });
     expect(resolveThreadGroupColor([colored, quick], managers, () => colors)?.id).toBe("own");
+    // A machine with colors off takes nothing from a group that others color.
+    const elsewhere = thread({ environmentId: EnvironmentId.make("colors-off") });
+    const colorsFor = (id: EnvironmentId) => (id === environmentId ? colors : []);
+    expect(resolveThreadGroupColor([elsewhere, thread()], managers, colorsFor)?.id).toBe("own");
     expect(resolveThreadColor(colored, managers, [])).toBeNull();
   });
 });

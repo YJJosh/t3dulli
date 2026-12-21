@@ -116,6 +116,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   lightMustShow,
+  planAwaitsUser,
   isThreadLight,
   resolveShownThreadLight,
   resolveThreadLight,
@@ -845,7 +846,7 @@ export function resolveSidebarThreadStatus(
           className: "text-muted-foreground",
         }
       : resolveThreadStatusPresentation(gt, {
-          status,
+          status: status === "ready" && planAwaitsUser(thread) ? "input" : status,
           goal: thread.goal?.status === "active",
           woke: isWoke,
           unread: isUnread,
