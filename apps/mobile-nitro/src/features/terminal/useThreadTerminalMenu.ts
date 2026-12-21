@@ -64,7 +64,8 @@ export function useThreadTerminalMenu(input: {
   const project = useAtomValue(
     projectAtomOrNone(environmentId, shell?.projectId ?? thread?.projection.thread.projectId),
   );
-  const settings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const settings = config?.settings;
   const { sessions } = useKnownTerminalSessions({ environmentId, threadId });
   const workspaceRoot = project?.workspaceRoot ?? null;
   if (workspaceRoot === null || project === null || (!canRead && !canOperate)) return [];
@@ -160,5 +161,24 @@ export function useThreadTerminalMenu(input: {
       disabled: !canOperate,
       onPress: () => runScript(script),
     })),
+    ...(config?.environment.capabilities.portler === true
+      ? [
+          {
+            id: "services",
+            title: m(msg({ context: "page listing the dev services on every machine" })`Services`),
+            icon: "server.rack",
+            subtitle: m(msg("Start, open or share what Portler runs")),
+            onPress: () =>
+              navigation.push("ThreadServices", {
+                environmentId,
+                cwd:
+                  resolvePreferredThreadWorktreePath({
+                    threadShellWorktreePath: shell?.worktreePath ?? null,
+                    threadDetailWorktreePath: detailWorktreePath ?? null,
+                  }) ?? workspaceRoot,
+              }),
+          },
+        ]
+      : []),
   ];
 }

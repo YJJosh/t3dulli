@@ -13,6 +13,7 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { HomeScreen } from "../home/HomeScreen.tsx";
 import { IssuesScreen } from "../issues/IssuesScreen.tsx";
 import { PullRequestsScreen } from "../pull-requests/PullRequestsScreen.tsx";
+import { ServicesScreen } from "../services/ServicesScreen.tsx";
 import { UsageAccountScreen } from "../usage/UsageAccountScreen.tsx";
 import { UsageScreen } from "../usage/UsageScreen.tsx";
 import {
@@ -85,6 +86,7 @@ const StandardScheduledTasksScreen = standardSettings(ScheduledTasksScreen);
 const StandardHomeWidgetsScreen = standardSettings(HomeWidgetsScreen);
 const StandardScheduledTaskScreen = standardSettings(ScheduledTaskScreen);
 const StandardProjectsScreen = standardSettings(ProjectsScreen);
+const StandardServicesScreen = standardSettings(ServicesScreen);
 const StandardProjectScreen = standardSettings(ProjectScreen);
 const StandardAboutScreen = standardSettings(AboutScreen);
 const StandardClientStorageScreen = standardSettings(ClientStorageScreen);
@@ -254,6 +256,14 @@ export function SettingsTab() {
         component={StandardProjectsScreen}
         getId={() => "Projects"}
         options={{ title: m(msg("Projects")) }}
+      />
+      <SettingsStack.Screen
+        name="Services"
+        component={StandardServicesScreen}
+        getId={() => "Services"}
+        options={{
+          title: m(msg({ context: "page listing the dev services on every machine" })`Services`),
+        }}
       />
       <SettingsStack.Screen
         name="Project"

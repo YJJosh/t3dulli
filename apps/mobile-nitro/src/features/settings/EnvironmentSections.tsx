@@ -54,7 +54,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { ActionRow, ConfirmRow, Note, TextBlock } from "./controls.tsx";
 import { checkEnvironmentUpdate } from "./environmentUpdate.ts";
 
-function failureText(
+export function failureText(
   result: AtomCommandResult<unknown, unknown>,
   resolve: MessageResolver,
 ): string | null {
