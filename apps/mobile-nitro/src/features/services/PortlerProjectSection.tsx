@@ -22,10 +22,10 @@ import type {
   PortlerShareTarget,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useNavigation } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
-import { View } from "nitro-ui-renderer";
+import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { copyText, openUrl } from "../../platform/native.ts";
@@ -34,19 +34,28 @@ import { portlerEnvironment } from "../../state/portler.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
-import { Icon } from "../../ui/Icon.tsx";
-import { type MenuItem, MenuOverlay } from "../../ui/MenuButton.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { rem, useTextRoles } from "../../ui/typography.ts";
 import { alert, confirm } from "../../ui/uikit.ts";
 import { loopbackUrlForDevice } from "../browser/browserTabs.ts";
 import { openLocalPreview } from "../browser/openLocalPreview.ts";
+import { EllipsisMenu, type EllipsisMenuItem } from "../settings/EllipsisMenu.tsx";
 
-interface Action {
-  readonly id: string;
-  readonly title: string;
-  readonly systemImage: string;
-  readonly run: () => void;
-}
+type Action = EllipsisMenuItem & { readonly run: () => void };
+
+const DOT_LAYOUT = { width: 8, height: 8 } as const;
+const ROW_LAYOUT = { flexDirection: "row", alignItems: "center", paddingRight: rem(1) } as const;
+const PRESS_LAYOUT = {
+  flex: 1,
+  flexDirection: "row",
+  alignItems: "center",
+  gap: rem(0.75),
+  minHeight: rem(3.5),
+  paddingLeft: rem(1),
+  paddingTop: rem(0.75),
+  paddingBottom: rem(0.75),
+} as const;
 
 const statusColor = (theme: Theme, status: PortlerServiceStatus) =>
   status === "running"
@@ -58,21 +67,53 @@ const statusColor = (theme: Theme, status: PortlerServiceStatus) =>
         : theme.warning;
 
 function MoreMenu(props: { readonly label: string; readonly actions: ReadonlyArray<Action> }) {
-  const theme = useTheme();
   return (
-    <View layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-      <Icon name="ellipsis" size={18} color={theme.secondary} />
-      <MenuOverlay
-        accessibilityTitle={props.label}
-        items={props.actions.map(({ id, title, systemImage }): MenuItem => ({
-          group: "",
-          id,
-          title,
-          systemImage,
-          on: false,
-        }))}
-        onSelect={(id) => props.actions.find((action) => action.id === id)?.run()}
-      />
+    <EllipsisMenu
+      accessibilityTitle={props.label}
+      items={props.actions.map(({ run: _run, ...item }) => item)}
+      onSelect={(id) => props.actions.find((action) => action.id === id)?.run()}
+    />
+  );
+}
+
+/** The menu sits beside the pressable part: a tap on a menu inside it would also open the service. */
+function ServiceRow(props: {
+  readonly name: string;
+  readonly subtitle: string;
+  readonly dotColor: string;
+  readonly onPress?: () => void;
+  readonly menu: ReactNode;
+}) {
+  const theme = useTheme();
+  const size = useTextRoles();
+  const content = (
+    <>
+      <View layout={DOT_LAYOUT} style={{ background: props.dotColor, cornerRadius: 4 }} />
+      <View layout={{ flex: 1, gap: 4 }}>
+        <Text
+          fontSize={size("body")}
+          color={theme.foreground}
+          numberOfLines={1}
+          iosRenderer="core-text"
+        >
+          {props.name}
+        </Text>
+        <Text fontSize={size("footnote")} color={theme.muted} numberOfLines={2}>
+          {props.subtitle}
+        </Text>
+      </View>
+    </>
+  );
+  return (
+    <View layout={ROW_LAYOUT}>
+      {props.onPress === undefined ? (
+        <View layout={PRESS_LAYOUT}>{content}</View>
+      ) : (
+        <Pressable onPress={props.onPress} layout={PRESS_LAYOUT}>
+          {content}
+        </Pressable>
+      )}
+      {props.menu}
     </View>
   );
 }
@@ -257,15 +298,14 @@ export function PortlerProjectSection(props: {
           .filter(Boolean)
           .join(" · ");
         return (
-          <GroupedRow
+          <ServiceRow
             key={service.name}
-            icon="circle.fill"
-            iconColor={statusColor(theme, service.status)}
-            title={service.name}
+            name={service.name}
             subtitle={subtitle}
+            dotColor={statusColor(theme, service.status)}
             {...(running && url !== null ? { onPress: () => open(url) } : {})}
-            accessory={
-              actions.length === 0 ? undefined : (
+            menu={
+              actions.length === 0 ? null : (
                 <MoreMenu
                   label={m(msg`Actions for ${{ service: service.name }}`)}
                   actions={actions}
