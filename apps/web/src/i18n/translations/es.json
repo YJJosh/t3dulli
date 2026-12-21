@@ -322,6 +322,7 @@
   "c3ebf54d06929c29": [["label"], " desactivado"],
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Incidencias",
+  "2e8be6befabd069d": "Servicios",
   "883cb1fd1467ce6f": "Uso",
   "a4656c0da1840e7b": [
     "Usar ",
@@ -3558,6 +3559,7 @@
   "0a85b907cb9dc873": "Terminado",
   "7648cd8201317d85": "Falló",
   "cfc3f175863ddf0f": "Detenido",
+  "e3b81518c461e175": "Se cerró inesperadamente",
   "914c456caa0095e0": ["Cargando plugins de ", ["provider"]],
   "51922e4821d3a5fd": ["Iniciando servidores MCP de ", ["provider"]],
   "c357fbf49a743a2a": ["Cargando hooks de ", ["provider"]],
@@ -6720,6 +6722,7 @@
   "6e63446be265174c": "Abrir issues",
   "c239ef746faef305": "Usar T3 Code en otra app (MCP)",
   "c4a57796810f295b": "Abrir flujos de trabajo",
+  "13a0aaf14ad4d192": "Abrir servicios",
   "cb786d50180baabf": "Abrir uso",
   "43bf8f748f083289": "Enfocar la siguiente área de trabajo",
   "b67bb846c01caafa": "Enfocar el área de trabajo anterior",
@@ -10885,6 +10888,10 @@
   "562eeedc0de805fe": "No hay otros repositorios",
   "261dc1d79b08bab9": ["No se pudo reenviar el puerto ", ["port"]],
   "b59db11faa0ed7ac": "No se puede abrir la vista previa",
+  "dbc0cee1b26a41bb": "Servicios",
+  "84aaf1dc6505372e": "Servicios en todas las máquinas",
+  "f2d22ea57f82b3e8": "Iniciando con Portler…",
+  "1dd8eff8f774ccd8": "Iniciar con Portler",
   "db2ab9179ba7afa9": "No se pudo detener el servidor",
   "09592a930d28bb13": "Servidores",
   "df16ec348abc57fe": ["Reenviado a :", ["port"]],
@@ -12238,6 +12245,33 @@
   "b4a42c255cfd77b7": "Texto de la alerta",
   "e17631514b1249e7": "Enviar",
   "abf353ad9fc0ef97": "Desconocido",
+  "ecda9bd2e284cb5a": "No se pudieron iniciar los servicios",
+  "6b98035a55c070c3": "No se pudieron detener los servicios",
+  "899f1920d121a0b2": "No se pudieron reiniciar los servicios",
+  "87cbf5488da27730": "No se pudo cambiar el uso compartido",
+  "99ffcd7dace454f7": ["¿Compartir ", ["project"], " en Tailscale?"],
+  "dc697bcfcf03ba16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se reinicia ", ["count"], " servicio en ejecución."],
+        "other": ["Se reinician ", ["count"], " servicios en ejecución."]
+      }
+    ],
+    " Cualquier dispositivo de tu tailnet podrá abrirlos después."
+  ],
+  "249f159d1689733a": ["¿Dejar de compartir ", ["project"], "?"],
+  "7f7b87a21069b381": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se reinicia ", ["count"], " servicio en ejecución."],
+        "other": ["Se reinician ", ["count"], " servicios en ejecución."]
+      }
+    ]
+  ],
   "0765135698602fa1": "Latitud",
   "36a71e4aa21e0b7a": "Longitud",
   "90487122b9954f87": "Ubicación predefinida",
@@ -13401,6 +13435,16 @@
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "No se pudieron comprobar los permisos. Lo volveremos a intentar automáticamente.",
+  "16139f23a113fcb9": ["Enlace de ", ["service"]],
+  "8882c661796ad1e7": [
+    "Registros de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5c76198bebd51efc": "Aún no hay salida",
+  "a2bd57a93b0033d5": "Cargando registros…",
   "7bf72c5da65c0021": "No se pudo actualizar la entrada de voz de la anotación",
   "78c2fb198de6b9b1": "Navegación",
   "7a48cfcf7874524b": "Atrás",
@@ -16334,6 +16378,46 @@
   ],
   "9fcba6ab75be131d": "Quitar",
   "5a7141d30e272792": "Instalar",
+  "a5dbc92132fc15d8": "Crea los checkouts aislados en los que trabajan los hilos.",
+  "9579fc4d50ea96c6": "Ejecuta los servicios de desarrollo de un proyecto y los comparte en Tailscale.",
+  "8e6c8c07eba842cb": ["No se pudo instalar ", ["name"]],
+  "7b45a2e8d7b88565": ["No se pudo actualizar ", ["name"]],
+  "add57aeb2159becc": "No disponible para esta máquina",
+  "a9a80d7e4fb398b9": "No instalado",
+  "cad8e48fc059d650": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ya está disponible. Esta copia pertenece a un proyecto o a un checkout del código fuente, así que actualízala ahí."
+  ],
+  "26e1f38d1aaa6931": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ya está disponible"
+  ],
+  "3bcfea6e8d4c92ef": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Actualizado"
+  ],
+  "6ab05d286639293e": "Instalando…",
+  "b848773fd942cc02": "Instalar",
+  "6b1da89bf7daab6e": "Actualizar",
   "73076e4b1abe7154": "Modelo de OpenRouter",
   "3dd684fce2f7fd48": "Buscar modelos de transcripción",
   "d6a83a50104ff552": "No se pudo guardar este cambio. Comprueba tu conexión y vuelve a intentarlo.",
@@ -17870,6 +17954,32 @@
   "69ec1271f1d3fabd": "Reproducir grabación",
   "ff2669e4562b9ec4": "Posición de reproducción de la grabación",
   "0be6b2546df12f66": "Detener",
+  "7a4e5e17bc86fd03": "Iniciar",
+  "030075b2c925e778": "Ruta de navegación de servicios",
+  "c3a56951a802c981": "Servicios",
+  "bbbb1d67ba13c56f": "Ninguna máquina conectada",
+  "c98078316c70bdcc": "Conecta una máquina para ver los servicios que Portler ejecuta en ella.",
+  "8fbfc877087f27d8": "Buscando servicios…",
+  "3ba6ce17ad31d876": [
+    "Portler no está instalado aquí. Instálalo en ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Ajustes → Mantenimiento"
+    },
+    "."
+  ],
+  "9a830be2a95c8494": "No hay nada en ejecución.",
+  "dd1d5c96eacb31f6": [
+    "Detenidos (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "2becafd2bc857049": [["service"], " solo está disponible en su propia máquina"],
+  "1481e67881a812d8": "Comparte el proyecto en Tailscale para abrirlo desde aquí.",
   "7dbd7e8943e8931f": "Abriendo micrófono…",
   "efa31f38b611e912": "No se pudo reproducir esta grabación. Vuelve a grabar.",
   "5e863511e8af63b1": "iPhone y iPad",
@@ -18741,6 +18851,28 @@
   "579a261154e2db62": "Copiar URL de MCP",
   "4a1e6124e121d54f": "Copiar ID de traza",
   "ffd3cdd328e21c9d": "Copiar",
+  "61675e60dc21af45": [
+    "Abrir ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en otro dispositivo"
+  ],
+  "b2e1674052910ed7": "Escanéalo con un teléfono que haya iniciado sesión en tu tailnet.",
+  "7995ec6d2ce7faaf": "Portler está trabajando",
+  "59cb6a1c8df0abff": ["Acciones de ", ["project"]],
+  "a064264dbfe31aaa": "Compartido",
+  "678f33740c1284cb": ["Acciones de ", ["service"]],
+  "61a51a2156de1172": "Iniciar todo",
+  "b72bdd27ab6a876b": "Reiniciar todo",
+  "22846f707d082550": "Detener todo",
+  "03a408a6754e5ec4": "Compartir en Tailscale",
+  "4287cb19f0263126": "Iniciar y compartir en Tailscale",
+  "c1671ec7918a98d9": "Abrir en tu navegador",
+  "7df16334613a6b5d": "Mostrar código QR",
+  "a2814ff65113a20e": "Mostrar registros",
+  "bd90fd96c98e9c6f": "Reiniciar",
   "8693499e957364d1": "Obtener más túneles",
   "903d91cbbe864b52": "No hay entornos remotos guardados",
   "b7ea7dfbb8ca647c": "Do",
@@ -19326,6 +19458,9 @@
   "300f34b1fe2a3b6a": "Reanuda automáticamente los hilos interrumpidos tras una actualización, un fallo o un reinicio de la máquina en los entornos seleccionados.",
   "e65136ce506339f5": "Todos los entornos conectados seleccionados deben admitir la continuación tras reinicios.",
   "2bcccc63d8bf9734": "Restablecer continuar hilos tras reiniciar al valor predeterminado",
+  "3a440eedf4a8a6e2": "Instala versiones más recientes de Workler y Portler cuando ningún agente está trabajando. «Actualizar todo» las incluye en cualquier caso.",
+  "5641ac59e93b4b14": "Restablecer las actualizaciones automáticas de Workler y Portler",
+  "72cab397213ef36f": "Actualizar Workler y Portler automáticamente",
   "648e1a87627b7bf8": "Evita que el equipo entre en reposo mientras los agentes trabajan y deja que lo haga cuando terminen. Cerrar la tapa de un portátil lo pone en reposo igualmente.",
   "6c79046ad1a11f7d": "Restablecer mantener activo mientras los agentes trabajan al valor predeterminado",
   "a468efeb1dea3419": "Inspecciona los procesos, el uso de recursos y los registros de este entorno.",
@@ -21263,7 +21398,7 @@
   "a21b972592cbd8b3": "tipografía texto escala de grises antialiasing macos fina",
   "11d55d2e33a6a8b3": "líneas largas bloques de código diffs vistas previas de archivos",
   "c545435b9a68df44": "combinar repositorios coincidentes entornos barra lateral",
-  "39194bef4bf64ce3": "ocultar mostrar barra lateral pestañas solicitudes de incorporación incidencias uso",
+  "397fdceff80dfb71": "ocultar mostrar barra lateral pestañas pull requests incidencias servicios uso",
   "097214df6550b5b2": "ordenar proyectos barra lateral manual creados recientes",
   "f1057208d1899124": "posponer valores predefinidos horas más tarde esta noche mañana la próxima semana recordar",
   "79cc709a153be9b7": "uso cuota límite de uso restablecer reactivar recuperar continuar",
@@ -21321,6 +21456,7 @@
   "f4746c09bca05263": "cola redirigir turno en ejecución enviar comportamiento predeterminado cuadro mensaje compositor",
   "638e14382e89a758": "subagente chat lateral hilo vinculado clic panel derecho panel lateral vista principal comando ctrl clic central",
   "dc537c6650e2c7b3": "instalado cli versiones más recientes disponibles codex claude cursor grok fx kiro opencode",
+  "b58a25f691a4c42b": "instalar actualizar versión cli línea de comandos herramientas servicios worktrees espacios de trabajo",
   "e53f6cbec5550e10": "reanudar en ejecución activo interrumpido trabajo reiniciar máquina fallo actualización de escritorio automáticamente",
   "613eaeb9848690c9": "caffeinate reposo evitar mantener activo energía portátil tapa inhibir",
   "97da9f198299a802": "equilibrado rendimiento ahorro de batería avanzado git fetch proveedor estado actualizar host energía monitor inactivo política",
@@ -21842,6 +21978,7 @@
     }
   ],
   "3d9a2f6b9c114039": "Proveedores",
+  "2f3a5c9f321dc3a4": "Proveedores y herramientas",
   "f4baf8deafbb227d": "Omitido",
   "f938bb483eb3d189": "se reinicia el último",
   "c7a96a282279387e": "actualiza T3 Code en ese equipo",
@@ -21909,6 +22046,7 @@
   "ff69810de5340bfb": "hecho",
   "165a1c9ccc2ccb64": "falló",
   "34a97cfcb55a8a1b": ["Esta app: ", ["failure"]],
+  "27844e22e3500043": [["tools"], " actualizado"],
   "ade9e9a774a9731d": [
     [
       "count",
@@ -22108,6 +22246,7 @@
     ]
   ],
   "98fa843b3d894abe": ["Actualizar ", ["items"]],
+  "39fc4e3140119c53": ["Actualizar ", ["tools"]],
   "e419a0d544b3220c": "No se pudo iniciar la actualización",
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["No ha vuelto tras ", ["minutes"], " minutos"],
