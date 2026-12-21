@@ -1486,6 +1486,7 @@ it.effect("offers feedback and thread mark tools as the settings are now, to eve
           description: 'Marks.\nColors:\n- "Bug": It fixes a bug',
         }),
       );
+      expect(yield* listed("cliToken")).toEqual(["t3_feedback"]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

@@ -196,6 +196,10 @@ export function resolveThreadGroupColor(
   return colorsFor(member.environmentId).find((color) => color.id === kind) ?? null;
 }
 
+/** True for what the user must always see: no light of their own hides it, nor does removing its light. */
+export const lightMustShow = (light: ThreadLight): boolean =>
+  light !== "working" && light !== "done" && light !== "idle";
+
 interface ThreadWithLightMark extends Pick<ThreadLightInput, "latestRun"> {
   readonly source?: { readonly role?: OrchestrationV2ThreadRole | undefined } | undefined;
 }
@@ -223,7 +227,7 @@ export function resolveShownThreadLight(
   lights: ReadonlyArray<ThreadMarkSetting>,
 ): ThreadMarkSetting | null {
   const automatic = lights.find((candidate) => candidate.id === light) ?? null;
-  if (light !== "working" && light !== "done" && light !== "idle") return automatic;
+  if (lightMustShow(light)) return automatic;
   const mark = resolveThreadLightMark(thread);
   const chosen = customMark(mark?.id, lights, isThreadLight);
   if (!mark || !chosen) return automatic;

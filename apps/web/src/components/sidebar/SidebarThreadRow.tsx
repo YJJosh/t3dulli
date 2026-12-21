@@ -115,6 +115,7 @@ import {
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
+  lightMustShow,
   isThreadLight,
   resolveShownThreadLight,
   resolveThreadLight,
@@ -1167,7 +1168,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     lightMark !== null && light === "working" && topStatus?.icon === "input";
   const hasOwnLight = lightMark !== null && !isThreadLight(lightMark.id);
   // Without lights, the row names every status in words again.
-  const namesStatus = isWokeStatus || props.lights === null;
+  const namesStatus =
+    isWokeStatus || props.lights === null || (lightMark === null && lightMustShow(light));
   const lightNode =
     pendingSync || isWokeStatus || isParked || lightMark === null ? null : (
       <ThreadLightIndicator

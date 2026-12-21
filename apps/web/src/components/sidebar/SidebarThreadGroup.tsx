@@ -10,6 +10,7 @@ import {
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
+  lightMustShow,
   isThreadLight,
   managerCanAnswer,
   resolveShownThreadLight,
@@ -134,7 +135,7 @@ function resolveHeadingLight(
     const mark = settings.threadLightsEnabled
       ? resolveShownThreadLight(thread, light, settings.threadLights)
       : null;
-    if (settings.threadLightsEnabled && mark === null) continue;
+    if (settings.threadLightsEnabled && mark === null && !lightMustShow(light)) continue;
     const urgentRank = HEADING_LIGHT_ORDER.indexOf(light);
     const quietRank = HEADING_QUIET_ORDER.indexOf(light);
     const isCustom = mark !== null && !isThreadLight(mark.id);

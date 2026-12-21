@@ -280,10 +280,11 @@ function ThreadMarkItem(props: {
           autoFocus={props.justAdded}
           value={name}
           onCommit={(value) => {
+            // A translated built-in name can be longer than one that saves.
             const typed = value.trim();
             // Saved empty, a built-in name keeps following the app's language.
             const kept = builtIn && typed === builtInName ? "" : typed;
-            const next = kept || (builtIn ? "" : props.newName);
+            const next = kept.slice(0, MAX_THREAD_MARK_NAME) || (builtIn ? "" : props.newName);
             onChange({ ...mark, name: next && props.uniqueName(next, mark.id) });
           }}
         />

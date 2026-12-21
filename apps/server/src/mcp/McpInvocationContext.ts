@@ -275,11 +275,11 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   return scope?.threadGroups === true;
 };
 
-/** `McpSchema.EnabledWhen` for the thread mark tool. Discovery only: the handler refuses the call too. */
+/** `McpSchema.EnabledWhen` for the thread mark tool: its rules are for an agent's own thread. */
 export const hiddenWithoutThreadMarks = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.threadMarks !== undefined;
+  return scope?.thread !== undefined && scope.threadMarks !== undefined;
 };
 
 /**
