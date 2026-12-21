@@ -57,7 +57,7 @@ const PACKAGE_MANAGER_ARGS = {
 } as const;
 
 /** The install kind of a tool from before `update --check --json`, from where its real file is. */
-export function installFromRealPath(realPath: string): Install {
+function installFromRealPath(realPath: string): Install {
   const parts = realPath.split(/[\\/]/).map((part) => part.toLowerCase());
   const modules = parts.indexOf("node_modules");
   if (modules < 0) return parts.includes("dist") ? "source" : "binary";
