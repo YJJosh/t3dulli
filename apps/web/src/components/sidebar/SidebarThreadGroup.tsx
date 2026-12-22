@@ -350,8 +350,9 @@ export function SidebarThreadGroup(props: {
   const lightLabel = useThreadLightLabel();
   const headingStatus =
     headingLight && headingLight.mark === null
-      ? resolveSidebarThreadStatus(headingLight.thread, headingLight.lastVisitedAt, null, gt)
-          .topStatus
+      ? resolveSidebarThreadStatus(headingLight.thread, headingLight.lastVisitedAt, null, gt, {
+          managerCanAnswer: managerCanAnswer(headingLight.thread, props.managers),
+        }).topStatus
       : null;
   const groupColor =
     collapsed && !props.tint && !isParked

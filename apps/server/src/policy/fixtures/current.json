@@ -431,8 +431,38 @@
       "value": {},
       "locked": true
     },
+    "threadColors": {
+      "value": [
+        {
+          "id": "bug",
+          "name": "Bug",
+          "color": "red",
+          "description": "The thread fixes a bug"
+        }
+      ],
+      "locked": true
+    },
+    "threadColorsEnabled": {
+      "value": true,
+      "locked": true
+    },
     "threadGroupsEnabled": {
       "value": false,
+      "locked": true
+    },
+    "threadLights": {
+      "value": [
+        {
+          "id": "review",
+          "name": "Ready to review",
+          "color": "orange",
+          "description": "The work is finished"
+        }
+      ],
+      "locked": true
+    },
+    "threadLightsEnabled": {
+      "value": true,
       "locked": true
     },
     "threadTitleInstructions": {

@@ -824,9 +824,15 @@ export function resolveSidebarThreadStatus(
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
+  options: { readonly managerCanAnswer: boolean } = { managerCanAnswer: false },
 ) {
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  const ownStatus = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  // The manager answers this one, so the row must not say that it needs the user.
+  const answeredByManager =
+    ownStatus === "input" &&
+    resolveThreadLight({ ...thread, lastVisitedAt }, options) === "working";
+  const status = answeredByManager ? "working" : ownStatus;
   const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const isWoke =
@@ -1146,6 +1152,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     lastVisitedAt,
     props.wokeAt,
     gt,
+    { managerCanAnswer: props.managerCanAnswer },
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
@@ -1164,9 +1171,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const lightLabel = useThreadLightLabel();
   const lightMark = props.lights ? resolveShownThreadLight(thread, light, props.lights) : null;
   const waitingCount = threadWaitingCount(thread);
-  // The manager answers this one, so the row must not say that it needs the user.
-  const answeredByManager =
-    lightMark !== null && light === "working" && topStatus?.icon === "input";
   const hasOwnLight = lightMark !== null && !isThreadLight(lightMark.id);
   // Without lights, the row names every status in words again.
   const namesStatus =
@@ -1407,7 +1411,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     title: thread.title,
     statusLabel: pendingSync
       ? gt`Pending`
-      : answeredByManager || hasOwnLight
+      : hasOwnLight
         ? lightLabel(lightMark, waitingCount)
         : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
