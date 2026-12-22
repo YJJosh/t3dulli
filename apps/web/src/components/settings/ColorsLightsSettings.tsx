@@ -130,9 +130,9 @@ function ThreadMarksRow(props: {
   const updateSettings = useUpdateScopedSettings();
   const listMixed = useScopedSettingsMixed([props.listKey]);
   const { targets } = useSettingsScope();
+  const listOf = (target: (typeof targets)[number]) => target.settings[props.listKey];
   const differentLists = targets.filter(
-    ({ settings: { [props.listKey]: list } }, index) =>
-      targets.findIndex((other) => Equal.equals(other.settings[props.listKey], list)) === index,
+    (target) => targets.find((other) => Equal.equals(listOf(other), listOf(target))) === target,
   );
   const settingKeys = [props.enabledKey, props.listKey] as const;
   const { writable } = useSettingsControlLock({ serverScoped: true, settingKeys });
@@ -171,7 +171,7 @@ function ThreadMarksRow(props: {
                 key={target.environmentId}
                 variant="outline"
                 size="sm"
-                onClick={() => save(target.settings[props.listKey])}
+                onClick={() => save(listOf(target))}
               >
                 {gt`Use the list from ${{ environment: target.label }}`}
               </Button>
