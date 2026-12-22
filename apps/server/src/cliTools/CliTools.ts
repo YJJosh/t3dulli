@@ -19,7 +19,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
@@ -115,7 +114,6 @@ const make = Effect.gen(function* () {
     readonly checkedAt: number;
   }
   const known = new Map<CliToolId, Known>();
-  const updates = Semaphore.makeUnsafe(1);
 
   const run = (input: ProcessRunner.ProcessRunInput) =>
     runner.run({
@@ -263,7 +261,8 @@ const make = Effect.gen(function* () {
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          `irm ${url}/install.ps1 | iex`,
+          // Older Windows PowerShell offers GitHub only TLS 1.0 by itself.
+          `$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm ${url}/install.ps1 | iex`,
         ],
         env,
         timeout: INSTALL_TIMEOUT,
@@ -354,7 +353,7 @@ const make = Effect.gen(function* () {
     return after;
   });
   const update: CliTools["Service"]["update"] = ({ tool }, canStart = Effect.succeed(true)) =>
-    updates.withPermits(1)(withMachineLock(`cli-tool:${tool}`, updateLocked(tool, canStart)));
+    withMachineLock(`cli-tool:${tool}`, updateLocked(tool, canStart));
 
   return CliTools.of({ list, update });
 });

@@ -549,7 +549,8 @@ const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(functio
   const fileSystem = yield* FileSystem.FileSystem;
   const processes = yield* ProcessRunner.ProcessRunner;
   const environment = yield* HostProcess.Environment;
-  const env = { ...environment, WORKLER_NO_UPDATE_CHECK: "1" };
+  // Read for each call: installing a tool adds its folder to PATH.
+  const cliEnv = () => ({ ...environment, WORKLER_NO_UPDATE_CHECK: "1" });
   let probed: { readonly key: string; readonly usable: boolean; readonly at: number } | null = null;
 
   /**
@@ -566,7 +567,7 @@ const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(functio
     const now = yield* Clock.currentTimeMillis;
     if (probed?.key !== key || (!probed.usable && now - probed.at > UNUSABLE_CLI_TTL)) {
       const usable = yield* processes
-        .run({ command, args: ["version", "--json"], env, timeout: "10 seconds" })
+        .run({ command, args: ["version", "--json"], env: cliEnv(), timeout: "10 seconds" })
         .pipe(
           Effect.flatMap((result) => decodeCliVersion(result.stdout)),
           Effect.map(
@@ -596,7 +597,7 @@ const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(functio
         command,
         args: ["api"],
         stdin: encodeCliRequest({ method, args }),
-        env,
+        env: cliEnv(),
         // Cloning a large group takes minutes. A write is not interruptible, so this bounds reads.
         timeout: "30 minutes",
       })

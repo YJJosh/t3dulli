@@ -86,11 +86,14 @@ const decodePsAll = Schema.decodeEffect(Schema.fromJsonString(PsAll));
 const sameSnapshot = Schema.toEquivalence(PortlerSnapshot);
 
 const isLive = (service: PsService) => service.status === "running" || service.status === "unknown";
-const isActive = (project: PsProject) =>
+const isProvenActive = (project: PsProject) =>
   project.starting === true ||
+  project.services.some((service) => service.starting === true || service.status === "running");
+const isActive = (project: PsProject) =>
+  isProvenActive(project) ||
   // Also when no service says so: Portler could not read what it recorded.
   project.status === "unknown" ||
-  project.services.some((service) => service.starting === true || isLive(service));
+  project.services.some(isLive);
 
 /** Plain `down` leaves what runs in a cluster; `down k8s` stops the rest too. */
 const downArgs = (services: ReadonlyArray<PsService>) =>
@@ -506,7 +509,22 @@ const make = Effect.gen(function* () {
     );
     yield* Effect.forEach(
       projects,
-      ({ dir, services }) => command(dir, downArgs(services), "3 minutes"),
+      (project) => {
+        const { dir } = project;
+        busy.add(dir);
+        return command(dir, downArgs(project.services), "3 minutes").pipe(
+          // With Docker off, say, nothing is known to run, and the folder must stay deletable.
+          Effect.catch((error) =>
+            isProvenActive(project)
+              ? Effect.fail(error)
+              : Effect.logWarning("Could not stop services that Portler cannot look up", {
+                  dir,
+                  cause: error,
+                }),
+          ),
+          Effect.ensuring(Effect.sync(() => busy.delete(dir))),
+        );
+      },
       { discard: true },
     ).pipe(Effect.ensuring(invalidate));
   });

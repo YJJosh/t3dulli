@@ -108,6 +108,12 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
 
       yield* fileSystem.writeFileString(NodePath.join(checkout, "stuck"), "");
       assert.isTrue(Result.isFailure(yield* portler.stopIn(checkout).pipe(Effect.result)));
+
+      // Docker is off: a container's state is unknown, which must not keep the folder forever.
+      list.projects = [project(dirs.own, "unknown")];
+      yield* fileSystem.writeFileString(NodePath.join(root, "list.json"), JSON.stringify(list));
+      yield* portler.stopIn(checkout);
+      assert.isTrue(yield* portler.runsIn(checkout));
     }).pipe(
       Effect.provide(Portler.layer),
       Effect.provideService(HostProcess.Environment, {

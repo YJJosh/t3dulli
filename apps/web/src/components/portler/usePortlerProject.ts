@@ -117,7 +117,9 @@ export function usePortlerProject(environmentId: EnvironmentId, project: Portler
     openExternally: async (service: PortlerService) => {
       const { port, url } = service;
       if (url === null || !canReach({ ...service, url })) return;
-      await openExternally({ port: port ?? (Number(new URL(url).port) || 80), url });
+      const parsed = new URL(url);
+      const urlPort = Number(parsed.port) || (parsed.protocol === "https:" ? 443 : 80);
+      await openExternally({ port: port ?? urlPort, url });
     },
   };
 }
