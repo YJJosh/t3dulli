@@ -15,6 +15,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -98,6 +99,7 @@ export class CliTools extends Context.Service<
 
 const make = Effect.gen(function* () {
   const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const serviceScope = yield* Effect.scope;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const http = yield* HttpClient.HttpClient;
@@ -353,7 +355,11 @@ const make = Effect.gen(function* () {
     return after;
   });
   const update: CliTools["Service"]["update"] = ({ tool }, canStart = Effect.succeed(true)) =>
-    withMachineLock(`cli-tool:${tool}`, updateLocked(tool, canStart));
+    withMachineLock(`cli-tool:${tool}`, updateLocked(tool, canStart)).pipe(
+      // A client that disconnects interrupts its request, which would kill the installer halfway.
+      Effect.forkIn(serviceScope),
+      Effect.flatMap(Fiber.join),
+    );
 
   return CliTools.of({ list, update });
 });
