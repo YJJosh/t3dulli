@@ -6,19 +6,22 @@ import {
   MAX_THREAD_MARKS,
   type ThreadMarkSetting,
 } from "@t3tools/contracts/settings";
+import { Link } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
-import { msg, type Msg, T, useGT, useMessages } from "gt-react";
+import { msg, type Msg, T, useGT, useMessages, Var } from "gt-react";
 import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { cn, randomUUID } from "~/lib/utils";
 import { PROJECT_ICON_COLORS } from "~/projectIconColors";
+import { keepsThreadMarks } from "~/threadMarkSettings";
 import { ThreadLightMark, ThreadMarkSwatch, useThreadMarkName } from "../ThreadLight";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { ScopedSwitch } from "./ScopedSwitch";
+import { SettingsScopeWithout, useSettingsScope } from "./SettingsScopeContext";
 import {
   SettingResetButton,
   SettingsPageContainer,
@@ -50,8 +53,13 @@ const BUILT_IN_RULES: Readonly<Record<string, string | Msg>> = {
 
 export function ColorsLightsSettings() {
   const gt = useGT();
-  return (
-    <SettingsPageContainer>
+  const { connectedEnvironments } = useSettingsScope();
+  const outdated = connectedEnvironments.filter(
+    ({ serverConfig }) => serverConfig !== null && !keepsThreadMarks(serverConfig.environment),
+  );
+  const excluded = new Set(outdated.map(({ environmentId }) => environmentId));
+  const lists = (
+    <>
       <SettingsSection title={gt`Thread colors`} hideTitle>
         <ThreadMarksRow
           settingId="thread-colors"
@@ -78,6 +86,29 @@ export function ColorsLightsSettings() {
           resetLabel={gt`Reset thread lights to default`}
         />
       </SettingsSection>
+    </>
+  );
+  return (
+    <SettingsPageContainer>
+      {outdated.length === 0 ? null : (
+        <SettingsSection title={gt`Update needed`} hideTitle>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              <T>
+                T3 Code is too old for colors and lights on{" "}
+                <Var>{outdated.map(({ label }) => label).join(", ")}</Var>. Changes here are not
+                saved there until you update it.
+              </T>
+            </p>
+            <Button render={<Link to="/settings/connections" />} variant="outline" size="sm">
+              <T>Open Environments</T>
+            </Button>
+          </div>
+        </SettingsSection>
+      )}
+      {outdated.length > 0 && outdated.length === connectedEnvironments.length ? null : (
+        <SettingsScopeWithout excluded={excluded}>{lists}</SettingsScopeWithout>
+      )}
     </SettingsPageContainer>
   );
 }
@@ -98,6 +129,11 @@ function ThreadMarksRow(props: {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const listMixed = useScopedSettingsMixed([props.listKey]);
+  const { targets } = useSettingsScope();
+  const differentLists = targets.filter(
+    ({ settings: { [props.listKey]: list } }, index) =>
+      targets.findIndex((other) => Equal.equals(other.settings[props.listKey], list)) === index,
+  );
   const settingKeys = [props.enabledKey, props.listKey] as const;
   const { writable } = useSettingsControlLock({ serverScoped: true, settingKeys });
   const enabled = settings[props.enabledKey];
@@ -125,9 +161,23 @@ function ThreadMarksRow(props: {
       }
     >
       {!enabled ? null : listMixed ? (
-        <p className="pt-3 pb-2 text-xs text-muted-foreground">
-          {gt`Your environments have different lists. Choose one environment above to edit its list, or reset to use the defaults everywhere.`}
-        </p>
+        <div className="flex flex-col gap-2 pt-3 pb-2">
+          <p className="text-xs text-muted-foreground">
+            {gt`Your environments have different lists. Use one of them everywhere, choose one environment above to edit only its list, or reset to use the defaults everywhere.`}
+          </p>
+          <div inert={!writable} className="flex flex-wrap gap-2">
+            {differentLists.map((target) => (
+              <Button
+                key={target.environmentId}
+                variant="outline"
+                size="sm"
+                onClick={() => save(target.settings[props.listKey])}
+              >
+                {gt`Use the list from ${{ environment: target.label }}`}
+              </Button>
+            ))}
+          </div>
+        </div>
       ) : (
         <div inert={!writable} className={writable ? undefined : "opacity-64"}>
           <ThreadMarkList

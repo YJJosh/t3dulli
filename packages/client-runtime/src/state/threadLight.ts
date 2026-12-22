@@ -1,8 +1,10 @@
 import {
   type EnvironmentId,
+  isThreadKind,
   type OrchestrationV2ThreadMark,
   type OrchestrationV2ThreadRole,
   threadIsManaged,
+  type ThreadKind,
   type ThreadMarkSetting,
 } from "@t3tools/contracts";
 
@@ -29,13 +31,8 @@ const THREAD_LIGHTS = [
 ] as const;
 export type ThreadLight = (typeof THREAD_LIGHTS)[number];
 
-const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
-export type ThreadKind = (typeof THREAD_KINDS)[number];
-
 export const isThreadLight = (value: string): value is ThreadLight =>
   THREAD_LIGHTS.some((light) => light === value);
-export const isThreadKind = (value: string): value is ThreadKind =>
-  THREAD_KINDS.some((kind) => kind === value);
 
 type ManagedThreadInput = Pick<
   EnvironmentThreadShell,
@@ -90,11 +87,22 @@ export function indexThreadManagers(
   return { managing, busy };
 }
 
+/** The kind put on a thread by hand or by an agent, if any. */
+export function chosenThreadKind(source: {
+  readonly role?: OrchestrationV2ThreadRole | undefined;
+}): ThreadKind | null {
+  const color = source.role?.color?.id;
+  if (color !== undefined && isThreadKind(color)) return color;
+  return source.role?.quickQuestion === true ? "quick" : null;
+}
+
+/** What a thread shows as. `threadIsManaged` alone decides who answers its questions. */
 export function resolveThreadKind(
   thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
   managers: ThreadManagers,
 ): ThreadKind {
-  if (thread.source.role?.quickQuestion === true) return "quick";
+  const chosen = chosenThreadKind(thread.source);
+  if (chosen) return chosen;
   if (threadIsManaged(thread.source)) return "managed";
   return managers.managing.has(threadKey(thread)) ? "manager" : "own";
 }

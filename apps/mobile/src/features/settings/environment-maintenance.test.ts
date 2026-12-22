@@ -87,6 +87,19 @@ describe("environment release checks", () => {
     expect(await findEnvironmentUpdate("1.0.0-preview.20260925.1", signal)).toBeNull();
   });
 
+  it("offers a newer Dulli build, which GitHub marks as a prerelease", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.endsWith(".atom")
+          ? feed("v0.1.17-dulli.10", "v0.1.17-dulli.9")
+          : Response.json({ payload: {} }),
+      ),
+    );
+    expect(await findEnvironmentUpdate("0.1.17-dulli.9", signal)).toBe("0.1.17-dulli.10");
+    expect(await findEnvironmentUpdate("0.1.17-dulli.10", signal)).toBeNull();
+  });
+
   it("finds a published preview beyond the ten-entry feed and first API page", async () => {
     const nightlies = Array.from({ length: 10 }, (_, i) => `v1.0.0-nightly.20260930.${i}`);
     vi.stubGlobal(

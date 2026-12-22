@@ -157,9 +157,18 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
+const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
+/** What a thread is for, and the id of the built-in color that shows it. */
+export type ThreadKind = (typeof THREAD_KINDS)[number];
+export const isThreadKind = (value: string): value is ThreadKind =>
+  THREAD_KINDS.some((kind) => kind === value);
+
 const ThreadMarkId = Schema.String.check(Schema.isMaxLength(64));
 
-/** A color or light from the user's own list, by its id in the settings of the thread's machine. */
+/**
+ * A color or light from the list in the settings of the thread's machine, by its id. A built-in
+ * color changes only how the thread looks, never who answers its questions.
+ */
 export const OrchestrationV2ThreadMark = Schema.Struct({
   id: ThreadMarkId,
   /** What the user chose, an agent leaves alone. */
@@ -209,7 +218,12 @@ export function applyThreadRoleChange(
     if (id === undefined || (by === "agent" && current?.by === "user")) return current;
     return id === null ? undefined : { id, by, at };
   };
-  const color = mark(role?.color, change.color);
+  // The user's word on what a thread is for replaces a built-in color put on it before.
+  const setsKind =
+    by === "user" && (change.takenOver !== undefined || change.quickQuestion !== undefined);
+  const currentColor =
+    setsKind && role?.color !== undefined && isThreadKind(role.color.id) ? undefined : role?.color;
+  const color = mark(currentColor, change.color);
   const light = mark(role?.light, change.light);
   const takenOver = change.takenOver ?? role?.takenOver === true;
   const quickQuestion = change.quickQuestion ?? role?.quickQuestion === true;

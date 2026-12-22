@@ -28,24 +28,18 @@ const get = (url: string, accept: string) =>
   );
 
 /**
- * The RN app's release lookup: public release pages first, which avoid the anonymous API quota
- * shared by devices on one network, then the API index when the feed holds no release on the channel.
+ * The RN app's release lookup: the public feed first, which avoids the anonymous API quota shared by
+ * devices on one network, then the API index when the feed holds no release on the channel. GitHub's
+ * `/latest` page skips prereleases, and every Dulli release is one.
  */
 const findEnvironmentUpdate = Effect.fn("NitroSettings.findEnvironmentUpdate")(function* (
   currentVersion: string,
 ) {
-  const stable = cliReleaseChannelOf(currentVersion) === "stable";
-  const first = stable
-    ? [
-        yield* get(`${CLI_RELEASES_PAGE_URL}/latest`, "application/json").pipe(
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(Release)),
-        ),
-      ]
-    : releasesFromFeed(
-        yield* get(`${CLI_RELEASES_PAGE_URL}.atom`, "application/atom+xml").pipe(
-          Effect.flatMap((response) => response.text),
-        ),
-      );
+  const first = releasesFromFeed(
+    yield* get(`${CLI_RELEASES_PAGE_URL}.atom`, "application/atom+xml").pipe(
+      Effect.flatMap((response) => response.text),
+    ),
+  );
   let result = newerRelease(currentVersion, first);
   for (let page = 1; result === undefined; page++) {
     const releases = yield* get(cliReleaseIndexPageUrl(page), "application/vnd.github+json").pipe(

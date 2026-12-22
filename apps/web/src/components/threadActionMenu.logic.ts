@@ -5,16 +5,12 @@ import type {
   ThreadMarkSetting,
   ThreadRoleChange,
 } from "@t3tools/contracts";
-import {
-  isThreadKind,
-  isThreadLight,
-  resolveThreadLightMark,
-} from "@t3tools/client-runtime/state/thread-light";
+import { isThreadLight, resolveThreadLightMark } from "@t3tools/client-runtime/state/thread-light";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
-import type { ThreadMarkSettings } from "../threadMarkSettings";
+import { threadMarkName, type ThreadMarkSettings } from "../threadMarkSettings";
 
 export type ThreadActionMenuId =
   | "find"
@@ -121,7 +117,7 @@ export function buildDraftActionMenuItems(
 }
 
 interface ThreadMarkChoice {
-  /** The user's own entries. T3 decides when the built-in ones apply. */
+  /** T3 decides when the built-in lights apply. "Quick question" has its own menu entry. */
   readonly options: ReadonlyArray<Pick<ThreadMarkSetting, "id" | "name">>;
   readonly chosen: string | null;
 }
@@ -141,7 +137,7 @@ export function resolveThreadMarkChoices(
   return {
     color: choice(
       settings.threadColorsEnabled
-        ? settings.threadColors.filter((mark) => !isThreadKind(mark.id))
+        ? settings.threadColors.filter((mark) => mark.id !== "quick")
         : [],
       thread.source?.role?.color?.id,
     ),
@@ -186,7 +182,7 @@ function buildThreadMarkItems(
               },
               ...marks[kind].options.map((mark, index) => ({
                 id: `${kind}:${mark.id}` as const,
-                label: mark.name || resolve(msg("Untitled")),
+                label: threadMarkName(mark, resolve),
                 checked: marks[kind].chosen === mark.id,
                 ...(index === 0 ? { separatorBefore: true } : {}),
               })),

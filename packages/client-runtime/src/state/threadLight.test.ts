@@ -105,6 +105,16 @@ it("colors a closed group by its manager, else by the user's own threads", () =>
   expect(resolveThreadGroupKind([managed], managers)).toBe("managed");
 });
 
+it("shows a built-in color put on a thread without giving it a manager", () => {
+  const at = "2026-01-01T10:00:00.000Z";
+  const looks = (id: string) => thread({ source: { role: { color: { id, by: "agent", at } } } });
+  const managers = indexThreadManagers([looks("managed")] as never);
+  expect(managers.managing.size).toBe(0);
+  for (const id of ["managed", "quick"])
+    expect(resolveThreadColor(looks(id), managers, DEFAULT_THREAD_COLORS)?.id).toBe(id);
+  expect(managerCanAnswer(looks("managed"), managers)).toBe(false);
+});
+
 describe("the user's own colors and lights", () => {
   const custom = { name: "Review", color: "pink", description: "Ready to review" } as const;
   const lights = [...DEFAULT_THREAD_LIGHTS, { ...custom, id: "custom-light" }];

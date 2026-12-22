@@ -21474,11 +21474,22 @@
   "96874cab2755a7e6": "New light",
   "ea3b806161df5a9b": "Add light",
   "2b7ac08f40d9ae32": "Reset thread lights to default",
-  "0fce064e4320d24a": "Your environments have different lists. Choose one environment above to edit its list, or reset to use the defaults everywhere.",
+  "e30216308218f01e": "Update needed",
+  "9a3fe90e7b7405b3": "Your environments have different lists. Use one of them everywhere, choose one environment above to edit only its list, or reset to use the defaults everywhere.",
+  "00e1b41512ec3e2d": ["Use the list from ", ["environment"]],
   "0fe4183c1a55a46c": ["Color of ", ["name"]],
   "1cc41f17ded822c8": ["Name of ", ["name"]],
   "bb82d61fbe2b391e": ["When to use ", ["name"]],
   "59ab639e45a77715": "When should a thread get this? For example: it fixes a bug",
+  "897e0a016121ee4d": [
+    "T3 Code is too old for colors and lights on",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Changes here are not saved there until you update it."
+  ],
   "d20c4cd1ea746120": "Agents set this when the description fits. You can also set it in a thread's menu.",
   "db4e858c80c4223a": "Without a description, only you set this, in a thread's menu.",
   "98657de393ecb81b": "Filter by light",

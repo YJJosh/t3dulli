@@ -1,39 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  isThreadKind,
-  isThreadLight,
-  type ThreadKind,
-  type ThreadLight,
-} from "@t3tools/client-runtime/state/thread-light";
+import { isThreadLight } from "@t3tools/client-runtime/state/thread-light";
 import {
   type EnvironmentId,
   type ProjectIconColor,
   type ThreadMarkSetting,
 } from "@t3tools/contracts";
-import { msg, part, plural, type Msg, useGT, useMessages } from "gt-react";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 import { serverEnvironment } from "~/state/server";
-import { DEFAULT_THREAD_MARK_SETTINGS, type ThreadMarkSettings } from "~/threadMarkSettings";
+import {
+  DEFAULT_THREAD_MARK_SETTINGS,
+  threadMarkName,
+  type ThreadMarkSettings,
+} from "~/threadMarkSettings";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-
-const THREAD_LIGHT_LABELS: Record<ThreadLight, string | Msg> = {
-  working: msg("Working, you can ignore it"),
-  asking: msg("Still working, has a question for you"),
-  blocked: msg("Stopped until you answer"),
-  done: msg("Finished, not read yet"),
-  failed: msg({ context: "thread status" })`Failed`,
-  offline: msg({ context: "thread status" })`Offline`,
-  idle: msg("Finished and read"),
-};
-
-const THREAD_KIND_LABELS: Record<ThreadKind, string | Msg> = {
-  manager: msg("Manager of other threads"),
-  managed: msg("Managed by another thread"),
-  own: msg("Your own thread, or one you took over"),
-  quick: msg("Quick question"),
-};
 
 export function useThreadMarkSettings(environmentId: EnvironmentId): ThreadMarkSettings {
   return (
@@ -81,15 +63,9 @@ const DARK_MARK_COLORS: ReadonlySet<ProjectIconColor> = new Set([
   "rose",
 ]);
 
-/** The name the user gave a color or light, else the built-in one. */
 export function useThreadMarkName() {
   const m = useMessages();
-  return (mark: ThreadMarkSetting): string => {
-    if (mark.name) return mark.name;
-    if (isThreadKind(mark.id)) return m(THREAD_KIND_LABELS[mark.id]);
-    if (isThreadLight(mark.id)) return m(THREAD_LIGHT_LABELS[mark.id]);
-    return m(msg("Untitled"));
-  };
+  return (mark: ThreadMarkSetting): string => threadMarkName(mark, m);
 }
 
 /** A filled shape in the mark's color. */

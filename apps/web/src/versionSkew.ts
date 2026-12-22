@@ -47,6 +47,9 @@ function versionCore(version: string): string {
   return version.replace(/[-+].*$/, "");
 }
 
+/** Builds that release several times on one core version, so their build number counts too. */
+const NUMBERED_BUILDS: ReadonlySet<string | undefined> = new Set(["nightly", "dulli"]);
+
 export function resolveVersionMismatch(
   serverVersion: string | null | undefined,
   clientVersion: string = APP_VERSION,
@@ -60,14 +63,15 @@ export function resolveVersionMismatch(
 
   const clientCore = versionCore(normalizedClientVersion);
   const serverCore = versionCore(normalizedServerVersion);
-  const compareNightlyBuilds =
-    parseSemver(normalizedClientVersion)?.prerelease[0] === "nightly" &&
-    parseSemver(normalizedServerVersion)?.prerelease[0] === "nightly";
+  const clientBuild = parseSemver(normalizedClientVersion)?.prerelease[0];
+  const compareBuilds =
+    NUMBERED_BUILDS.has(clientBuild) &&
+    parseSemver(normalizedServerVersion)?.prerelease[0] === clientBuild;
   const serverIsBehind =
     parseSemver(clientCore) && parseSemver(serverCore)
       ? compareSemverVersions(
-          compareNightlyBuilds ? normalizedServerVersion : serverCore,
-          compareNightlyBuilds ? normalizedClientVersion : clientCore,
+          compareBuilds ? normalizedServerVersion : serverCore,
+          compareBuilds ? normalizedClientVersion : clientCore,
         ) < 0
       : normalizedServerVersion !== normalizedClientVersion;
   if (!serverIsBehind) {

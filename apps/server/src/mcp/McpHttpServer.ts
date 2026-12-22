@@ -19,6 +19,7 @@ import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
@@ -49,7 +50,7 @@ import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { resolveAgentThreadMarks } from "../orchestration-v2/threadMarks.ts";
+import { resolveAgentThreadMarks, threadMarkRules } from "../orchestration-v2/threadMarks.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -98,7 +99,11 @@ import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import * as AttachmentHandlers from "./toolkits/attachment/handlers.ts";
-import { THREAD_MARK_TOOL_NAME, ThreadToolkit } from "./toolkits/thread/tools.ts";
+import {
+  THREAD_MARK_ON_REQUEST_DESCRIPTION,
+  THREAD_MARK_TOOL_NAME,
+  ThreadToolkit,
+} from "./toolkits/thread/tools.ts";
 import { WorkflowToolkit } from "./toolkits/workflow/tools.ts";
 import * as WorkflowHandlers from "./toolkits/workflow/handlers.ts";
 import * as ThreadHandlers from "./toolkits/thread/handlers.ts";
@@ -1525,6 +1530,51 @@ const withClientInput = Effect.fn("McpHttpServer.withClientInput")(function* <A,
   return yield* registration.pipe(Effect.provideService(McpServer.McpServer, askingServer));
 });
 
+/**
+ * Registers the thread mark tool with a description that carries the user's rules. The MCP server
+ * encodes each tool object once, so a change to the rules registers a new one.
+ */
+const addThreadMarkTool = Effect.fn("McpHttpServer.addThreadMarkTool")(function* (
+  tool: McpSchema.Tool,
+  scope: Scope.Scope,
+  add: (tool: McpSchema.Tool) => Effect.Effect<void>,
+) {
+  const { description = "", _meta } = tool;
+  const register = Effect.suspend(() =>
+    add(
+      Object.defineProperties(new McpSchema.Tool(tool), {
+        description: {
+          enumerable: true,
+          get: () => {
+            const rules = McpInvocationContext.currentThreadMarkRules();
+            if (rules === null) return THREAD_MARK_ON_REQUEST_DESCRIPTION;
+            return rules === undefined ? description : `${description}\n${rules}`;
+          },
+        },
+        // Without rules an agent needs the tool only when asked, so it is not loaded up front.
+        _meta: {
+          enumerable: true,
+          get: () => (McpInvocationContext.currentThreadMarkRules() === null ? {} : _meta),
+        },
+      }),
+    ),
+  );
+  yield* register;
+  const settings = Option.getOrUndefined(
+    yield* Effect.serviceOption(ServerSettings.ServerSettingsService),
+  );
+  if (settings === undefined) return;
+  yield* settings.streamChanges.pipe(
+    Stream.map((changed) => {
+      const marks = resolveAgentThreadMarks(changed);
+      return marks && threadMarkRules(marks);
+    }),
+    Stream.changes,
+    Stream.runForEach(() => register),
+    Effect.forkIn(scope),
+  );
+});
+
 /** `McpServer.registerToolkit` advertises the full codec schema; agents get the compact one. */
 const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(function* <
   Tools extends Record<string, Tool.Any>,
@@ -1533,6 +1583,7 @@ const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(f
   R,
 >(toolkit: Toolkit.Toolkit<Tools>, registration: Effect.Effect<A, E, R>) {
   const server = yield* McpServer.McpServer;
+  const scope = yield* Effect.scope;
   const tools: Record<string, Tool.Any> = toolkit.tools;
   const advertisingServer = McpServer.McpServer.of({
     ...server,
@@ -1543,15 +1594,9 @@ const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(f
         ...options.tool,
         inputSchema: advertisedJsonSchema(tool),
       });
-      if (advertised.name === THREAD_MARK_TOOL_NAME) {
-        const description = advertised.description ?? "";
-        // Read on each list or search request, like `McpSchema.EnabledWhen`.
-        Object.defineProperty(advertised, "description", {
-          enumerable: true,
-          get: () => McpInvocationContext.withThreadMarkRules(description),
-        });
-      }
-      return server.addTool({ ...options, tool: advertised });
+      return advertised.name === THREAD_MARK_TOOL_NAME
+        ? addThreadMarkTool(advertised, scope, (tool) => server.addTool({ ...options, tool }))
+        : server.addTool({ ...options, tool: advertised });
     }),
   });
   return yield* registration.pipe(Effect.provideService(McpServer.McpServer, advertisingServer));

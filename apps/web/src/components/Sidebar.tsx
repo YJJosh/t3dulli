@@ -289,6 +289,7 @@ import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { resolveThreadFilterChoices, SidebarThreadFilters } from "./sidebar/SidebarThreadFilters";
 import { DEFAULT_THREAD_MARK_SETTINGS } from "../threadMarkSettings";
 import {
+  chosenThreadKind,
   indexThreadManagers,
   managerCanAnswer,
   resolveShownThreadLight,
@@ -3560,7 +3561,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
             isPoppedOut: wasPoppedOut,
             managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
-            quickQuestion: thread.source.role?.quickQuestion === true,
+            quickQuestion: chosenThreadKind(thread.source) === "quick",
             marks: resolveThreadMarkChoices(marksFor(thread.environmentId), thread),
             ...(threadKey === routeThreadKey
               ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
@@ -3677,7 +3678,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "quick-question":
             void attemptSetRole(threadRef, {
-              quickQuestion: thread.source.role?.quickQuestion !== true,
+              quickQuestion: chosenThreadKind(thread.source) !== "quick",
             });
             return;
           case "rename":

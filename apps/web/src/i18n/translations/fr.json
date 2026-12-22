@@ -21858,11 +21858,22 @@
   "96874cab2755a7e6": "Nouveau voyant",
   "ea3b806161df5a9b": "Ajouter un voyant",
   "2b7ac08f40d9ae32": "Réinitialiser les voyants des fils",
-  "0fce064e4320d24a": "Vos environnements ont des listes différentes. Choisissez un environnement ci-dessus pour modifier sa liste, ou réinitialisez pour utiliser les valeurs par défaut partout.",
+  "e30216308218f01e": "Mise à jour nécessaire",
+  "9a3fe90e7b7405b3": "Vos environnements ont des listes différentes. Utilisez l’une d’elles partout, choisissez un environnement ci-dessus pour modifier uniquement sa liste, ou réinitialisez pour utiliser les valeurs par défaut partout.",
+  "00e1b41512ec3e2d": ["Utiliser la liste de ", ["environment"]],
   "0fe4183c1a55a46c": ["Couleur de ", ["name"]],
   "1cc41f17ded822c8": ["Nom de ", ["name"]],
   "bb82d61fbe2b391e": ["Quand utiliser ", ["name"]],
   "59ab639e45a77715": "Quand un fil doit-il recevoir ceci ? Par exemple : il corrige un bug",
+  "897e0a016121ee4d": [
+    "T3 Code est trop ancien pour les couleurs et les voyants sur",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Les modifications faites ici n’y seront pas enregistrées tant que vous ne l’aurez pas mis à jour."
+  ],
   "d20c4cd1ea746120": "Les agents l'appliquent quand la description correspond. Vous pouvez aussi l'appliquer dans le menu d'un fil.",
   "db4e858c80c4223a": "Sans description, vous seul l'appliquez, dans le menu d'un fil.",
   "98657de393ecb81b": "Filtrer par voyant",

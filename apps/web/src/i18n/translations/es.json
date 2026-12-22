@@ -21737,11 +21737,22 @@
   "96874cab2755a7e6": "Nueva luz",
   "ea3b806161df5a9b": "Añadir luz",
   "2b7ac08f40d9ae32": "Restablecer las luces de los hilos",
-  "0fce064e4320d24a": "Tus entornos tienen listas distintas. Elige un entorno arriba para editar su lista, o restablécelas para usar los valores predeterminados en todos.",
+  "e30216308218f01e": "Actualización necesaria",
+  "9a3fe90e7b7405b3": "Tus entornos tienen listas distintas. Usa una de ellas en todos, elige un entorno arriba para editar solo su lista, o restablécelas para usar los valores predeterminados en todos.",
+  "00e1b41512ec3e2d": ["Usar la lista de ", ["environment"]],
   "0fe4183c1a55a46c": ["Color de ", ["name"]],
   "1cc41f17ded822c8": ["Nombre de ", ["name"]],
   "bb82d61fbe2b391e": ["Cuándo usar ", ["name"]],
   "59ab639e45a77715": "¿Cuándo debe recibir esto un hilo? Por ejemplo: corrige un error",
+  "897e0a016121ee4d": [
+    "T3 Code es demasiado antiguo para los colores y las luces en",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Los cambios que hagas aquí no se guardarán allí hasta que lo actualices."
+  ],
   "d20c4cd1ea746120": "Los agentes lo ponen cuando la descripción encaja. También puedes ponerlo en el menú de un hilo.",
   "db4e858c80c4223a": "Sin descripción, solo tú lo pones, en el menú de un hilo.",
   "98657de393ecb81b": "Filtrar por luz",

@@ -521,8 +521,9 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         const role = projections.getThreadShell(threadId).pipe(Effect.map((shell) => shell?.role));
         const mark = (args: Record<string, unknown>) => call(agent, "t3_thread_mark", args);
 
-        // Built-in entries, ones without a rule, and lights that are off are not an agent's to set.
-        for (const args of [{ color: "manager" }, { color: "Private" }, { light: "Review" }])
+        // Lights that show real state, entries without a rule, and lights that are off are not an
+        // agent's to set.
+        for (const args of [{ light: "working" }, { color: "Private" }, { light: "Review" }])
           assert.equal(failureCode(yield* mark(args)), "invalid_request");
         assert.isUndefined((yield* role)?.color);
 
@@ -568,6 +569,22 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         // An agent on a linked machine can mark a thread here too.
         const { threadMarks } = agent;
         yield* call({ ...trusted, threadMarks }, "t3_thread_mark", { threadId, color: null });
+        assert.isUndefined((yield* role)?.color);
+
+        // A built-in color is only a look: the thread gets no manager.
+        yield* call({ ...trusted, threadMarks }, "t3_thread_mark", { threadId, color: "Managed" });
+        assert.include((yield* role)?.color, { id: "managed", by: "agent" });
+        assert.isUndefined((yield* role)?.managedBy);
+
+        // What the user then says the thread is for replaces it, and an agent leaves that alone.
+        yield* orchestrator.dispatch({
+          type: "thread.role.set",
+          commandId: CommandId.make("marks:quick"),
+          threadId,
+          quickQuestion: true,
+        });
+        assert.isUndefined((yield* role)?.color);
+        assert.equal(failureCode(yield* mark({ color: "own" })), "invalid_request");
         assert.isUndefined((yield* role)?.color);
       }),
   );
