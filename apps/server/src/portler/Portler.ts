@@ -511,6 +511,7 @@ const make = Effect.gen(function* () {
       projects,
       (project) => {
         const { dir } = project;
+        if (busy.has(dir)) return Effect.fail(new PortlerError({ reason: "busy" }));
         busy.add(dir);
         return command(dir, downArgs(project.services), "3 minutes").pipe(
           // With Docker off, say, nothing is known to run, and the folder must stay deletable.
