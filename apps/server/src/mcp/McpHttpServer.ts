@@ -1564,15 +1564,15 @@ const addThreadMarkTool = Effect.fn("McpHttpServer.addThreadMarkTool")(function*
       ),
     );
   const changes = yield* settings.subscribeChanges.pipe(Scope.provide(scope));
-  yield* register(
-    yield* settings.getSettings.pipe(
-      Effect.map(rulesOf),
-      Effect.orElseSucceed(() => null),
-    ),
+  const initial = yield* settings.getSettings.pipe(
+    Effect.map(rulesOf),
+    Effect.orElseSucceed(() => null),
   );
-  yield* changes.pipe(
-    Stream.map(rulesOf),
+  yield* register(initial);
+  yield* Stream.succeed(initial).pipe(
+    Stream.concat(changes.pipe(Stream.map(rulesOf))),
     Stream.changes,
+    Stream.drop(1),
     Stream.runForEach(register),
     Effect.forkIn(scope),
   );

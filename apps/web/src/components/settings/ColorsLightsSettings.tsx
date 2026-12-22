@@ -17,6 +17,7 @@ import { PROJECT_ICON_COLORS } from "~/projectIconColors";
 import { keepsThreadMarks } from "~/threadMarkSettings";
 import { ThreadLightMark, ThreadMarkSwatch, useThreadMarkName } from "../ThreadLight";
 import { Button } from "../ui/button";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { DraftInput } from "../ui/draft-input";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -96,8 +97,14 @@ export function ColorsLightsSettings() {
             <p className="min-w-0 flex-1 text-sm text-muted-foreground">
               <T>
                 T3 Code is too old for colors and lights on{" "}
-                <Var>{outdated.map(({ label }) => label).join(", ")}</Var>. Changes here are not
-                saved there until you update it.
+                <Var>
+                  {outdated
+                    .map((environment) =>
+                      settingsScopeEnvironmentLabel(environment, connectedEnvironments),
+                    )
+                    .join(", ")}
+                </Var>
+                . Changes here are not saved there until you update it.
               </T>
             </p>
             <Button render={<Link to="/settings/connections" />} variant="outline" size="sm">
@@ -129,8 +136,16 @@ function ThreadMarksRow(props: {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const listMixed = useScopedSettingsMixed([props.listKey]);
-  const { targets } = useSettingsScope();
+  const { targets, connectedEnvironments } = useSettingsScope();
   const listOf = (target: (typeof targets)[number]) => target.settings[props.listKey];
+  const labelOf = (target: (typeof targets)[number]) => {
+    const environment = connectedEnvironments.find(
+      ({ environmentId }) => environmentId === target.environmentId,
+    );
+    return environment
+      ? settingsScopeEnvironmentLabel(environment, connectedEnvironments)
+      : target.label;
+  };
   const differentLists = targets.filter(
     (target) => targets.find((other) => Equal.equals(listOf(other), listOf(target))) === target,
   );
@@ -173,7 +188,7 @@ function ThreadMarksRow(props: {
                 size="sm"
                 onClick={() => save(listOf(target))}
               >
-                {gt`Use the list from ${{ environment: target.label }}`}
+                {gt`Use the list from ${{ environment: labelOf(target) }}`}
               </Button>
             ))}
           </div>
