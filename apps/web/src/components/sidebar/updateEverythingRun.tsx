@@ -6,7 +6,7 @@ import {
   nudgeReconnectDuringUpdateRestart,
   serverUpdateStateAtom,
 } from "@t3tools/client-runtime/state/server";
-import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
+import { CliToolId, EnvironmentId, type ServerConfig } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -223,6 +223,7 @@ const SavedResult = Schema.Struct({
   localVersion: Schema.NullOr(Schema.String),
   updatedServers: Schema.Number,
   updatedProviders: Schema.Number,
+  updatedCliTools: Schema.optionalKey(Schema.Array(CliToolId)),
   failures: Schema.Array(Schema.String),
   handedOff: Schema.optional(Schema.Array(HandedOffServer)),
   // Restored track switches retry through their planner, not the capsule.
@@ -259,6 +260,9 @@ export function saveUpdateEverythingResult(result: UpdateEverythingResult): void
         localVersion: result.localVersion,
         updatedServers: result.updatedServers,
         updatedProviders: result.updatedProviders,
+        ...(result.updatedCliTools === undefined
+          ? {}
+          : { updatedCliTools: result.updatedCliTools }),
         failures: result.failures,
         handedOff,
         ...(run?.trackSwitch ? { trackSwitch: true } : {}),

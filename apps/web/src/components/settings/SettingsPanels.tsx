@@ -45,6 +45,7 @@ import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
+import { CliToolsSettingsRows } from "./CliToolsSettings";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
   canCheckForUpdate,
@@ -626,6 +627,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate
       ? [gt`Continue threads after restarts`]
       : []),
+    ...(settings.autoUpdateCliTools !== DEFAULT_UNIFIED_SETTINGS.autoUpdateCliTools
+      ? [gt`Automatically update Workler and Portler`]
+      : []),
     ...(isBackgroundActivityDirty ? [gt`Background activity`] : []),
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
       ? [gt`Keep awake while agents work`]
@@ -767,6 +771,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
+      autoUpdateCliTools: DEFAULT_UNIFIED_SETTINGS.autoUpdateCliTools,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
@@ -2678,6 +2683,41 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
+        <SettingsRow
+          serverScoped
+          settingKeys={["autoUpdateCliTools"]}
+          {...setting("cli-tools-auto-update")}
+          description={gt`Install newer Workler and Portler versions when no agent is working. Needs provider update checks. Update everything includes them either way.`}
+          resetAction={
+            settings.autoUpdateCliTools !== DEFAULT_UNIFIED_SETTINGS.autoUpdateCliTools ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset automatic Workler and Portler updates to default`}
+                onClick={() =>
+                  updateSettings({
+                    autoUpdateCliTools: DEFAULT_UNIFIED_SETTINGS.autoUpdateCliTools,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["autoUpdateCliTools"]}
+              checked={settings.autoUpdateCliTools}
+              disabled={
+                !hasServerTargets ||
+                !connectedEnvironments.every(
+                  (entry) => entry.serverConfig?.environment.capabilities.portler === true,
+                )
+              }
+              onCheckedChange={(checked) =>
+                updateSettings({ autoUpdateCliTools: Boolean(checked) })
+              }
+              aria-label={gt`Automatically update Workler and Portler`}
+            />
+          }
+        />
+        <CliToolsSettingsRows environments={connectedEnvironments} />
       </SettingsSection>
 
       <SettingsSection id="background" title={gt`Background activity`}>

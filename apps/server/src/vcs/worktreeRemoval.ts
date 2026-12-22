@@ -107,6 +107,7 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
   readonly worktreePath: string;
   readonly force: boolean;
   readonly allowUntracked?: boolean;
+  readonly beforeDelete?: Effect.Effect<void, GitCommandError> | undefined;
   readonly execute: GitVcsDriver.GitVcsDriver["Service"]["execute"];
   readonly run: (args: ReadonlyArray<string>, cwd: string) => Effect.Effect<A, E, R>;
 }) {
@@ -291,6 +292,8 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
         `'${worktreePath}' contains modified or untracked files, use --force to delete it`,
       );
   }
+
+  if (input.beforeDelete !== undefined) yield* input.beforeDelete;
 
   const failedToDelete = (cause: unknown) => refuse(`failed to delete '${worktreePath}'`, cause);
   const folderFailure = yield* removeFolder(worktreePath).pipe(

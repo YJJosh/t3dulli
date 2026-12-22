@@ -390,6 +390,13 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsScheduledTasks"),
       },
       {
+        key: "services",
+        kind: "action",
+        title: gt({ context: "page listing the dev services on every machine" })`Services`,
+        searchTerms: ["portler", "dev server", "localhost", "tailscale", "share"],
+        run: () => openSettings(navigation, "SettingsServices"),
+      },
+      {
         key: "usage",
         kind: "action",
         title: gt({ context: "command, opens usage settings" })`Usage`,

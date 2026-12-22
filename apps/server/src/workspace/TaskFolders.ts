@@ -48,12 +48,14 @@ import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as Portler from "../portler/Portler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { chooseIsolatedCheckoutKind } from "../vcs/isolatedCheckoutKind.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import {
   keepWorklerCloneRefs,
+  stopCloneServices,
   mapWorklerError,
   prepareWorklerClone,
   sanitizeWorklerWorkspaceName,
@@ -709,6 +711,7 @@ const make = Effect.gen(function* () {
   // Fork: new checkouts follow the "New isolated checkouts" setting and record what they became,
   // so removal and restore follow the record, not the setting as it is now.
   const workler = yield* Effect.serviceOption(WorklerWorkspaceService.WorklerWorkspaceService);
+  const portler = yield* Effect.serviceOption(Portler.Portler);
   const worklerFor = (cwd: string) =>
     Effect.fromOption(workler).pipe(
       Effect.mapError(
@@ -864,6 +867,11 @@ const make = Effect.gen(function* () {
       yield* keepWorklerCloneRefs(gitDriver, {
         source: checkout.repositoryPath,
         clone: checkout.worktreePath,
+      });
+    if (Option.isSome(portler) && (yield* exists(checkout.worktreePath)))
+      yield* stopCloneServices(gitDriver, portler.value, {
+        clone: checkout.worktreePath,
+        force: force || discard,
       });
     yield* service
       .removeWorkspace({
@@ -1293,6 +1301,20 @@ const make = Effect.gen(function* () {
     const removed: string[] = [];
     const kept: Array<{ path: string; reason: string }> = [];
     let remaining = taskFolder.repositories;
+    // A removed checkout stops its own services; this is for what else deletes folders here.
+    const stopServices = (folder: string) =>
+      Option.isNone(portler)
+        ? Effect.void
+        : portler.value.stopIn(folder).pipe(
+            Effect.mapError(
+              (cause) =>
+                new TaskFolderError({
+                  operation: "remove",
+                  detail: `Could not stop what Portler runs in this folder: ${cause.message}`,
+                  cause,
+                }),
+            ),
+          );
     const inspect = Effect.fnUntraced(function* (
       checkout: TaskFolderCheckout,
       phase: "teardown" | "remove",
@@ -1340,6 +1362,7 @@ const make = Effect.gen(function* () {
         return true;
       });
       if (yield* allGo) {
+        yield* stopServices(taskFolder.root);
         yield* runLayoutCommand(
           "remove",
           layout.command,
@@ -1444,13 +1467,12 @@ const make = Effect.gen(function* () {
       }
     } else if (!projectHoldsKept) {
       // A folder that stays keeps its links: restoring relinks only a folder that is gone.
-      projectGone = yield* holdsOnlyLinks(projectPath).pipe(
-        Effect.flatMap((onlyLinks) =>
-          onlyLinks ? removeLinks(projectPath) : Effect.succeed(false),
-        ),
-        Effect.orElseSucceed(() => false),
-      );
-      if (!projectGone && input.force && input.inspect === undefined) {
+      const onlyLinks = yield* holdsOnlyLinks(projectPath).pipe(Effect.orElseSucceed(() => false));
+      const forced = input.force && input.inspect === undefined;
+      if (onlyLinks || forced) yield* stopServices(projectPath);
+      if (onlyLinks)
+        projectGone = yield* removeLinks(projectPath).pipe(Effect.orElseSucceed(() => false));
+      if (!projectGone && forced) {
         // Forced: what is left are files the thread wrote beside the links.
         projectGone = yield* fileSystem.remove(projectPath, { recursive: true, force: true }).pipe(
           Effect.as(true),

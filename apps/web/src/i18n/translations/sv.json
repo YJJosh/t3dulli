@@ -320,6 +320,7 @@
   "c3ebf54d06929c29": [["label"], " av"],
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Ärenden",
+  "2e8be6befabd069d": "Tjänster",
   "883cb1fd1467ce6f": "Användning",
   "a4656c0da1840e7b": [
     ["names"],
@@ -3533,6 +3534,7 @@
   "0a85b907cb9dc873": "Klar",
   "7648cd8201317d85": "Misslyckades",
   "cfc3f175863ddf0f": "Stoppad",
+  "e3b81518c461e175": "Kraschade",
   "914c456caa0095e0": ["Läser in plugins för ", ["provider"]],
   "51922e4821d3a5fd": ["Startar MCP-servrar för ", ["provider"]],
   "c357fbf49a743a2a": ["Läser in hooks för ", ["provider"]],
@@ -6664,6 +6666,7 @@
   "6e63446be265174c": "Öppna ärenden",
   "c239ef746faef305": "Använd T3 Code i en annan app (MCP)",
   "c4a57796810f295b": "Öppna arbetsflöden",
+  "13a0aaf14ad4d192": "Öppna tjänster",
   "cb786d50180baabf": "Öppna användning",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
   "b67bb846c01caafa": "Fokusera föregående område i arbetsytan",
@@ -10864,6 +10867,10 @@
   "562eeedc0de805fe": "Inga andra repon",
   "261dc1d79b08bab9": ["Kunde inte vidarebefordra port ", ["port"]],
   "b59db11faa0ed7ac": "Det gick inte att öppna förhandsvisningen",
+  "dbc0cee1b26a41bb": "Tjänster",
+  "84aaf1dc6505372e": "Tjänster på alla datorer",
+  "f2d22ea57f82b3e8": "Startar med Portler…",
+  "1dd8eff8f774ccd8": "Starta med Portler",
   "db2ab9179ba7afa9": "Kunde inte stoppa servern",
   "09592a930d28bb13": "Servrar",
   "df16ec348abc57fe": ["Vidarebefordrad till :", ["port"]],
@@ -12195,6 +12202,33 @@
   "b4a42c255cfd77b7": "Aviseringstext",
   "e17631514b1249e7": "Skicka",
   "abf353ad9fc0ef97": "Okänd",
+  "ecda9bd2e284cb5a": "Det gick inte att starta tjänsterna",
+  "6b98035a55c070c3": "Det gick inte att stoppa tjänsterna",
+  "899f1920d121a0b2": "Det gick inte att starta om tjänsterna",
+  "87cbf5488da27730": "Det gick inte att ändra delningen",
+  "99ffcd7dace454f7": ["Dela ", ["project"], " på Tailscale?"],
+  "dc697bcfcf03ba16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tjänst som körs startas om."],
+        "other": [["count"], " tjänster som körs startas om."]
+      }
+    ],
+    " Sedan kan alla enheter i ditt tailnet öppna dem."
+  ],
+  "249f159d1689733a": ["Sluta dela ", ["project"], "?"],
+  "7f7b87a21069b381": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tjänst som körs startas om."],
+        "other": [["count"], " tjänster som körs startas om."]
+      }
+    ]
+  ],
   "0765135698602fa1": "Latitud",
   "36a71e4aa21e0b7a": "Longitud",
   "90487122b9954f87": "Platsförval",
@@ -13348,6 +13382,16 @@
   "7f5a37821edc1814": "Tillåten",
   "86a2917f997a6e61": "Tillåt",
   "7293917d0331ceb3": "Kunde inte kontrollera behörigheter. Vi försöker igen automatiskt.",
+  "16139f23a113fcb9": ["Länk till ", ["service"]],
+  "8882c661796ad1e7": [
+    "Loggar för ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5c76198bebd51efc": "Ingen utdata än",
+  "a2bd57a93b0033d5": "Läser in loggar…",
   "7bf72c5da65c0021": "Kunde inte uppdatera röstinmatning för anteckningar",
   "78c2fb198de6b9b1": "Navigering",
   "7a48cfcf7874524b": "Bakåt",
@@ -16266,6 +16310,46 @@
   ],
   "9fcba6ab75be131d": "Ta bort",
   "5a7141d30e272792": "Installera",
+  "a5dbc92132fc15d8": "Skapar de isolerade utcheckningar som trådar arbetar i.",
+  "9579fc4d50ea96c6": "Kör ett projekts utvecklingstjänster och delar dem på Tailscale.",
+  "8e6c8c07eba842cb": ["Det gick inte att installera ", ["name"]],
+  "7b45a2e8d7b88565": ["Det gick inte att uppdatera ", ["name"]],
+  "add57aeb2159becc": "Inte tillgängligt för den här datorn",
+  "a9a80d7e4fb398b9": "Inte installerat",
+  "cad8e48fc059d650": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " finns ute. Den här kopian hör till ett projekt eller en källkodsutcheckning, så uppdatera den där."
+  ],
+  "26e1f38d1aaa6931": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " finns ute"
+  ],
+  "3bcfea6e8d4c92ef": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Aktuell"
+  ],
+  "6ab05d286639293e": "Installerar…",
+  "b848773fd942cc02": "Installera",
+  "6b1da89bf7daab6e": "Uppdatera",
   "73076e4b1abe7154": "OpenRouter-modell",
   "3dd684fce2f7fd48": "Sök transkriberingsmodeller",
   "d6a83a50104ff552": "Kunde inte spara ändringen. Kontrollera anslutningen och försök igen.",
@@ -17791,6 +17875,32 @@
   "69ec1271f1d3fabd": "Spela upp inspelningen",
   "ff2669e4562b9ec4": "Uppspelningsposition för inspelningen",
   "0be6b2546df12f66": "Stoppa",
+  "7a4e5e17bc86fd03": "Starta",
+  "030075b2c925e778": "Sökväg för tjänster",
+  "c3a56951a802c981": "Tjänster",
+  "bbbb1d67ba13c56f": "Ingen dator ansluten",
+  "c98078316c70bdcc": "Anslut en dator för att se tjänsterna som Portler kör på den.",
+  "8fbfc877087f27d8": "Letar efter tjänster…",
+  "3ba6ce17ad31d876": [
+    "Portler är inte installerat här. Installera det i ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar → Underhåll"
+    },
+    "."
+  ],
+  "9a830be2a95c8494": "Inget körs just nu.",
+  "dd1d5c96eacb31f6": [
+    "Stoppade (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "2becafd2bc857049": [["service"], " nås bara på sin egen dator"],
+  "1481e67881a812d8": "Dela projektet på Tailscale för att öppna det härifrån.",
   "7dbd7e8943e8931f": "Öppnar mikrofonen…",
   "efa31f38b611e912": "Kunde inte spela upp inspelningen. Försök spela in igen.",
   "5e863511e8af63b1": "iPhone och iPad",
@@ -18653,6 +18763,28 @@
   "579a261154e2db62": "Kopiera MCP-URL",
   "4a1e6124e121d54f": "Kopiera spårnings-ID",
   "ffd3cdd328e21c9d": "Kopiera",
+  "61675e60dc21af45": [
+    "Öppna ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " på en annan enhet"
+  ],
+  "b2e1674052910ed7": "Skanna med en telefon som är inloggad i ditt tailnet.",
+  "7995ec6d2ce7faaf": "Portler arbetar",
+  "59cb6a1c8df0abff": ["Åtgärder för ", ["project"]],
+  "a064264dbfe31aaa": "Delad",
+  "678f33740c1284cb": ["Åtgärder för ", ["service"]],
+  "61a51a2156de1172": "Starta alla",
+  "b72bdd27ab6a876b": "Starta om alla",
+  "22846f707d082550": "Stoppa alla",
+  "03a408a6754e5ec4": "Dela på Tailscale",
+  "4287cb19f0263126": "Starta och dela på Tailscale",
+  "c1671ec7918a98d9": "Öppna i din webbläsare",
+  "7df16334613a6b5d": "Visa QR-kod",
+  "a2814ff65113a20e": "Visa loggar",
+  "bd90fd96c98e9c6f": "Starta om",
   "8693499e957364d1": "Skaffa fler tunnlar",
   "903d91cbbe864b52": "Inga sparade fjärrmiljöer",
   "b7ea7dfbb8ca647c": "Sö",
@@ -19238,6 +19370,9 @@
   "300f34b1fe2a3b6a": "Återuppta avbrutna trådar automatiskt efter en uppdatering, krasch eller omstart av datorn i de valda miljöerna.",
   "e65136ce506339f5": "Alla valda anslutna miljöer måste stödja fortsättning efter omstart.",
   "2bcccc63d8bf9734": "Återställ fortsätt trådar efter omstarter till standard",
+  "185bc9c543e11e5a": "Installera nyare versioner av Workler och Portler när ingen agent arbetar. Kräver kontroll av leverantörsuppdateringar. ”Uppdatera allt” inkluderar dem oavsett.",
+  "5641ac59e93b4b14": "Återställ automatiska uppdateringar av Workler och Portler till standard",
+  "72cab397213ef36f": "Uppdatera Workler och Portler automatiskt",
   "648e1a87627b7bf8": "Hindra datorn från att gå i viloläge medan agenter arbetar, och låt den vila när de är klara. Att stänga locket på en bärbar dator försätter den ändå i viloläge.",
   "6c79046ad1a11f7d": "Återställ håll vaken medan agenter arbetar till standard",
   "a468efeb1dea3419": "Granska processer, resursanvändning och loggar i den här miljön.",
@@ -21186,7 +21321,7 @@
   "a21b972592cbd8b3": "typografi text gråskala kantutjämning macos tunn",
   "11d55d2e33a6a8b3": "långa rader kodblock diffar filförhandsvisningar radbrytning",
   "c545435b9a68df44": "kombinera matchande repon miljöer sidofält",
-  "39194bef4bf64ce3": "dölj visa sidofält flikar pull requests ärenden användning",
+  "397fdceff80dfb71": "dölj visa sidofält flikar pull requests ärenden tjänster användning",
   "097214df6550b5b2": "sortera projekt sidofält manuellt skapade senaste",
   "f1057208d1899124": "snooza förval tider senare i kväll i morgon nästa vecka påminn snooze",
   "79cc709a153be9b7": "användning kvot hastighetsbegränsning återställning vakna återhämta fortsätt",
@@ -21244,6 +21379,7 @@
   "f4746c09bca05263": "kö styr om pågående omgång skicka standardbeteende inmatningsfält",
   "638e14382e89a758": "subagent sidochatt länkad tråd klick högerpanel sidopanel huvudvy kommando ctrl mittenklick",
   "dc537c6650e2c7b3": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode",
+  "b58a25f691a4c42b": "installera uppdatera version cli kommandorad verktyg tjänster worktrees arbetsytor",
   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
   "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
   "97da9f198299a802": "balanserad prestanda batterisparläge avancerat git fetch leverantör hälsa uppdatera värd ström övervakning inaktiv policy",
@@ -21787,6 +21923,7 @@
     }
   ],
   "3d9a2f6b9c114039": "Leverantörer",
+  "2f3a5c9f321dc3a4": "Leverantörer och verktyg",
   "f4baf8deafbb227d": "Överhoppad",
   "f938bb483eb3d189": "startar om sist",
   "c7a96a282279387e": "uppdatera T3 Code på den datorn",
@@ -21855,6 +21992,7 @@
   "ff69810de5340bfb": "klar",
   "165a1c9ccc2ccb64": "misslyckades",
   "34a97cfcb55a8a1b": ["Den här appen: ", ["failure"]],
+  "27844e22e3500043": ["Uppdaterade ", ["tools"]],
   "ade9e9a774a9731d": [
     [
       "count",
@@ -22056,6 +22194,7 @@
     ]
   ],
   "98fa843b3d894abe": ["Uppdatera ", ["items"]],
+  "39fc4e3140119c53": ["Uppdatera ", ["tools"]],
   "e419a0d544b3220c": "Kunde inte starta uppdateringen",
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Inte tillbaka efter ", ["minutes"], " minuter"],

@@ -302,6 +302,7 @@
   "c3ebf54d06929c29": [["label"], " Off"],
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Issues",
+  "2e8be6befabd069d": "Services",
   "883cb1fd1467ce6f": "Usage",
   "a4656c0da1840e7b": [
     "Using ",
@@ -3477,6 +3478,7 @@
   "0a85b907cb9dc873": "Done",
   "7648cd8201317d85": "Failed",
   "cfc3f175863ddf0f": "Stopped",
+  "e3b81518c461e175": "Crashed",
   "914c456caa0095e0": ["Loading ", ["provider"], " plugins"],
   "51922e4821d3a5fd": ["Starting ", ["provider"], " MCP servers"],
   "c357fbf49a743a2a": ["Loading ", ["provider"], " hooks"],
@@ -6591,6 +6593,7 @@
   "6e63446be265174c": "Open issues",
   "c239ef746faef305": "Use T3 Code in another app (MCP)",
   "c4a57796810f295b": "Open workflows",
+  "13a0aaf14ad4d192": "Open services",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
@@ -10738,6 +10741,10 @@
   "562eeedc0de805fe": "No other repositories",
   "261dc1d79b08bab9": ["Could not forward port ", ["port"]],
   "b59db11faa0ed7ac": "Unable to open preview",
+  "dbc0cee1b26a41bb": "Services",
+  "84aaf1dc6505372e": "Services on all machines",
+  "f2d22ea57f82b3e8": "Starting with Portler…",
+  "1dd8eff8f774ccd8": "Start with Portler",
   "db2ab9179ba7afa9": "Could not stop server",
   "09592a930d28bb13": "Servers",
   "df16ec348abc57fe": ["Forwarded to :", ["port"]],
@@ -12056,6 +12063,33 @@
   "b4a42c255cfd77b7": "Alert text",
   "e17631514b1249e7": "Send",
   "abf353ad9fc0ef97": "Unknown",
+  "ecda9bd2e284cb5a": "Could not start the services",
+  "6b98035a55c070c3": "Could not stop the services",
+  "899f1920d121a0b2": "Could not restart the services",
+  "87cbf5488da27730": "Could not change sharing",
+  "99ffcd7dace454f7": ["Share ", ["project"], " on Tailscale?"],
+  "dc697bcfcf03ba16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running service restarts."],
+        "other": [["count"], " running services restart."]
+      }
+    ],
+    " Every device in your tailnet can then open them."
+  ],
+  "249f159d1689733a": ["Stop sharing ", ["project"], "?"],
+  "7f7b87a21069b381": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running service restarts."],
+        "other": [["count"], " running services restart."]
+      }
+    ]
+  ],
   "0765135698602fa1": "Latitude",
   "36a71e4aa21e0b7a": "Longitude",
   "90487122b9954f87": "Location preset",
@@ -13197,6 +13231,16 @@
   "7f5a37821edc1814": "Allowed",
   "86a2917f997a6e61": "Allow",
   "7293917d0331ceb3": "Could not check permissions. We'll try again automatically.",
+  "16139f23a113fcb9": [["service"], " link"],
+  "8882c661796ad1e7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " logs"
+  ],
+  "5c76198bebd51efc": "No output yet",
+  "a2bd57a93b0033d5": "Loading logs…",
   "7bf72c5da65c0021": "Could not update annotation voice input",
   "78c2fb198de6b9b1": "Navigation",
   "7a48cfcf7874524b": "Back",
@@ -16151,6 +16195,46 @@
   ],
   "9fcba6ab75be131d": "Remove",
   "5a7141d30e272792": "Install",
+  "a5dbc92132fc15d8": "Creates the isolated checkouts that threads work in.",
+  "9579fc4d50ea96c6": "Runs a project's dev services and shares them on Tailscale.",
+  "8e6c8c07eba842cb": ["Could not install ", ["name"]],
+  "7b45a2e8d7b88565": ["Could not update ", ["name"]],
+  "add57aeb2159becc": "Not available for this machine",
+  "a9a80d7e4fb398b9": "Not installed",
+  "cad8e48fc059d650": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " is out. This copy belongs to a project or a source checkout, so update it there."
+  ],
+  "26e1f38d1aaa6931": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " is out"
+  ],
+  "3bcfea6e8d4c92ef": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Up to date"
+  ],
+  "6ab05d286639293e": "Installing…",
+  "b848773fd942cc02": "Install",
+  "6b1da89bf7daab6e": "Update",
   "73076e4b1abe7154": "OpenRouter model",
   "3dd684fce2f7fd48": "Search transcription models",
   "d6a83a50104ff552": "Couldn’t save this change. Check your connection and try again.",
@@ -17680,6 +17764,33 @@
   "69ec1271f1d3fabd": "Play recording",
   "ff2669e4562b9ec4": "Recording playback position",
   "0be6b2546df12f66": "Stop",
+  "7a4e5e17bc86fd03": "Start",
+  "030075b2c925e778": "Services breadcrumb",
+  "c3a56951a802c981": "Services",
+  "bbbb1d67ba13c56f": "No machine connected",
+  "c98078316c70bdcc": "Connect a machine to see the services that Portler runs on it.",
+  "8fbfc877087f27d8": "Looking for services…",
+  "3ba6ce17ad31d876": [
+    "Portler is not installed here. Install it in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Maintenance"
+    },
+    "."
+  ],
+  "9a830be2a95c8494": "Nothing runs right now.",
+  "dd1d5c96eacb31f6": [
+    "Stopped (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "2becafd2bc857049": [["service"], " only runs on its own machine"],
+  "1481e67881a812d8": "Share the project on Tailscale to open it from here.",
   "7dbd7e8943e8931f": "Opening microphone…",
   "efa31f38b611e912": "Could not play this recording. Try recording again.",
   "5e863511e8af63b1": "iPhone and iPad",
@@ -18539,6 +18650,28 @@
   "579a261154e2db62": "Copy MCP URL",
   "4a1e6124e121d54f": "Copy trace ID",
   "ffd3cdd328e21c9d": "Copy",
+  "61675e60dc21af45": [
+    "Open ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " on another device"
+  ],
+  "b2e1674052910ed7": "Scan with a phone that is signed in to your tailnet.",
+  "7995ec6d2ce7faaf": "Portler is working",
+  "59cb6a1c8df0abff": ["Actions for ", ["project"]],
+  "a064264dbfe31aaa": "Shared",
+  "678f33740c1284cb": ["Actions for ", ["service"]],
+  "61a51a2156de1172": "Start all",
+  "b72bdd27ab6a876b": "Restart all",
+  "22846f707d082550": "Stop all",
+  "03a408a6754e5ec4": "Share on Tailscale",
+  "4287cb19f0263126": "Start and share on Tailscale",
+  "c1671ec7918a98d9": "Open in your browser",
+  "7df16334613a6b5d": "Show QR code",
+  "a2814ff65113a20e": "Show logs",
+  "bd90fd96c98e9c6f": "Restart",
   "8693499e957364d1": "Get more tunnels",
   "903d91cbbe864b52": "No saved remote environments",
   "b7ea7dfbb8ca647c": "Su",
@@ -19124,6 +19257,9 @@
   "300f34b1fe2a3b6a": "Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.",
   "e65136ce506339f5": "All selected connected environments must support restart continuation.",
   "2bcccc63d8bf9734": "Reset continue threads after restarts to default",
+  "185bc9c543e11e5a": "Install newer Workler and Portler versions when no agent is working. Needs provider update checks. Update everything includes them either way.",
+  "5641ac59e93b4b14": "Reset automatic Workler and Portler updates to default",
+  "72cab397213ef36f": "Automatically update Workler and Portler",
   "648e1a87627b7bf8": "Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.",
   "6c79046ad1a11f7d": "Reset keep awake while agents work to default",
   "a468efeb1dea3419": "Inspect processes, resource use, and logs on this environment.",
@@ -21036,7 +21172,7 @@
   "a21b972592cbd8b3": "typography text grayscale anti aliasing macos thin",
   "11d55d2e33a6a8b3": "long lines code blocks diffs file previews",
   "c545435b9a68df44": "combine matching repositories environments sidebar",
-  "39194bef4bf64ce3": "hide show sidebar tabs pull requests issues usage",
+  "397fdceff80dfb71": "hide show sidebar tabs pull requests issues services usage",
   "097214df6550b5b2": "sort projects sidebar manual created recent",
   "f1057208d1899124": "snooze presets times later tonight tomorrow next week remind",
   "79cc709a153be9b7": "usage quota rate limit reset wake recover continue",
@@ -21094,6 +21230,7 @@
   "f4746c09bca05263": "queue steer running turn send default behavior composer",
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
   "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
+  "b58a25f691a4c42b": "install update version cli command line tools dev services worktrees workspaces",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
   "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
@@ -21634,6 +21771,7 @@
     }
   ],
   "3d9a2f6b9c114039": "Providers",
+  "2f3a5c9f321dc3a4": "Providers and tools",
   "f4baf8deafbb227d": "Skipped",
   "f938bb483eb3d189": "restarts last",
   "c7a96a282279387e": "update T3 Code on that machine",
@@ -21698,6 +21836,7 @@
   "ff69810de5340bfb": "done",
   "165a1c9ccc2ccb64": "failed",
   "34a97cfcb55a8a1b": ["This app: ", ["failure"]],
+  "27844e22e3500043": ["Updated ", ["tools"]],
   "ade9e9a774a9731d": [
     [
       "count",
@@ -21899,6 +22038,7 @@
     ]
   ],
   "98fa843b3d894abe": ["Update ", ["items"]],
+  "39fc4e3140119c53": ["Update ", ["tools"]],
   "e419a0d544b3220c": "Could not start the update",
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Not back after ", ["minutes"], " minutes"],

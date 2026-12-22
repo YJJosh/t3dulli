@@ -580,7 +580,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",
-    searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
+    searchTerms: [msg("hide show sidebar tabs pull requests issues services usage")],
   },
   {
     id: "project-order",
@@ -1045,6 +1045,15 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     searchTerms: [
       msg("installed cli versions newer available codex claude cursor grok fx kiro opencode"),
+    ],
+    scope: "environment-defaults",
+  },
+  {
+    id: "cli-tools-auto-update",
+    title: msg("Automatically update Workler and Portler"),
+    to: "/settings/maintenance",
+    searchTerms: [
+      msg("install update version cli command line tools dev services worktrees workspaces"),
     ],
     scope: "environment-defaults",
   },

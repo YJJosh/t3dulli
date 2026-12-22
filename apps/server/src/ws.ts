@@ -242,6 +242,8 @@ import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as CliTools from "./cliTools/CliTools.ts";
+import * as Portler from "./portler/Portler.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
@@ -3467,6 +3469,8 @@ const layerWsRpc = (
         const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
         const previewManager = yield* PreviewManager.PreviewManager;
         const portDiscovery = yield* PortScanner.PortDiscovery;
+        const portler = yield* Portler.Portler;
+        const cliTools = yield* CliTools.CliTools;
         const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
         const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
         const acpRegistryCatalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
@@ -5047,6 +5051,12 @@ const layerWsRpc = (
           [WS_METHODS.deviceAction]: (input) => deviceService.action(input),
           [WS_METHODS.subscribeDeviceState]: (_input) => DeviceService.stateStream(deviceService),
           [WS_METHODS.previewStopLocalServer]: (input) => portDiscovery.stopServer(input),
+          [WS_METHODS.portlerRun]: (input) => portler.run(input),
+          [WS_METHODS.subscribePortlerLogs]: (input) => portler.logs(input),
+          [WS_METHODS.subscribePortler]: (input) => portler.changes(input),
+          [WS_METHODS.cliToolsList]: (input) =>
+            cliTools.list(input).pipe(Effect.map((tools) => ({ tools }))),
+          [WS_METHODS.cliToolsUpdate]: (input) => cliTools.update(input),
           [WS_METHODS.subscribeDiscoveredLocalServers]: (input) =>
             Stream.callback<DiscoveredLocalServerList>((queue) =>
               Effect.gen(function* () {

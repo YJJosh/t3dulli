@@ -208,6 +208,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`clone into host folders`,
     "ghq",
   ],
+  SettingsServices: [
+    "portler",
+    "tailscale",
+    msg({ context: "settings search keyword" })`dev server`,
+    msg({ context: "settings search keyword" })`localhost`,
+    msg({ context: "settings search keyword" })`preview`,
+    msg({ context: "settings search keyword" })`share`,
+  ],
   SettingsWorktrees: [
     msg({ context: "settings search keyword" })`worktree`,
     msg({ context: "settings search keyword" })`branch naming`,

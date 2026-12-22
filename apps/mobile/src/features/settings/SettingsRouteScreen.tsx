@@ -301,6 +301,11 @@ function useSettingsIndexSections(): SettingsListSection[] {
           gt`Source control & issues`,
         ),
         serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
+        page(
+          "SettingsServices",
+          "server.rack",
+          gt({ context: "page listing the dev services on every machine" })`Services`,
+        ),
       ],
     },
     {

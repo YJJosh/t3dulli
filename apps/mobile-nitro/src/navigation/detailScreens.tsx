@@ -41,6 +41,8 @@ import { GitBranchesScreen } from "../features/thread/git/GitBranchesScreen.tsx"
 import { GitCommitScreen } from "../features/thread/git/GitCommitScreen.tsx";
 import { GitConfirmScreen } from "../features/thread/git/GitConfirmScreen.tsx";
 import { GitOverviewScreen } from "../features/thread/git/GitOverviewScreen.tsx";
+import { ServiceLogsScreen } from "../features/services/ServiceLogsScreen.tsx";
+import { ThreadServicesScreen } from "../features/services/ServicesScreen.tsx";
 import { HtmlRenderScreen } from "../features/thread/HtmlRender.tsx";
 import { LinkedThreadScreen } from "../features/thread/LinkedThreadScreen.tsx";
 import { McpAppScreen } from "../features/thread/McpApp.tsx";
@@ -212,6 +214,18 @@ export function detailScreens(m: MessageResolver) {
         name="ThreadLocalPreview"
         component={LocalPreviewScreen}
         options={{ title: m(msg({ context: "screen title" })`Browser`), headerShown: false }}
+      />
+      <DetailStack.Screen
+        name="ThreadServices"
+        component={ThreadServicesScreen}
+        options={{
+          title: m(msg({ context: "page listing the dev services on every machine" })`Services`),
+        }}
+      />
+      <DetailStack.Screen
+        name="ServiceLogs"
+        component={ServiceLogsScreen}
+        options={({ route }) => ({ title: m(msg`${{ service: route.params.service }} logs`) })}
       />
       <DetailStack.Screen
         name="ThreadReviewComment"

@@ -115,6 +115,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "Projects":
     case "Project":
       return "projects";
+    case "Services":
+      return "services";
     case "Labs":
       return "labs";
     case "About":
@@ -464,6 +466,20 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`start from remote`,
           ],
           open: serverPage("worktrees"),
+        },
+        {
+          id: "services",
+          icon: "server.rack",
+          title: m(msg({ context: "page listing the dev services on every machine" })`Services`),
+          terms: [
+            "portler",
+            "tailscale",
+            msg({ context: "settings search keyword" })`dev server`,
+            msg({ context: "settings search keyword" })`localhost`,
+            msg({ context: "settings search keyword" })`preview`,
+            msg({ context: "settings search keyword" })`share`,
+          ],
+          open: openPage("Services"),
         },
       ],
     },

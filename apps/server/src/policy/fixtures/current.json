@@ -21,6 +21,10 @@
       "value": false,
       "locked": true
     },
+    "autoUpdateCliTools": {
+      "value": false,
+      "locked": true
+    },
     "autoUpdateProviders": {
       "value": false,
       "locked": true

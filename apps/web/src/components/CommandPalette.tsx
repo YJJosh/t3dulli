@@ -86,6 +86,7 @@ import {
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
+  ServerIcon,
   SettingsIcon,
   MonitorIcon,
   PinIcon,
@@ -623,6 +624,9 @@ function OpenCommandPaletteDialog(props: {
       )
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
+  const portlerReachable = environments.some(
+    (environment) => environment.serverConfig?.environment.capabilities.portler === true,
+  );
   const activeThreadServerConfig = useServerConfigs().get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
@@ -2184,6 +2188,28 @@ function OpenCommandPaletteDialog(props: {
       icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/workflows" });
+      },
+    });
+  }
+
+  if (portlerReachable) {
+    actionItems.push({
+      kind: "action",
+      value: "action:services",
+      searchTerms: [
+        "services",
+        "portler",
+        "servers",
+        "dev server",
+        "tailscale",
+        "share",
+        "preview",
+        "ports",
+      ],
+      title: gt`Open services`,
+      icon: <ServerIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/services" });
       },
     });
   }

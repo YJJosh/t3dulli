@@ -10,6 +10,7 @@ import {
 import { useRef, useState } from "react";
 import { useMessages, T, useGT } from "gt-react";
 
+import { cliToolsEnvironment } from "~/state/cliTools";
 import { useEnvironments, useProviderUpdateCandidates } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentsWithScope } from "~/state/session";
@@ -37,6 +38,7 @@ export function useCheckProviderUpdates() {
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
+  const checkCliTools = useAtomCommand(cliToolsEnvironment.check, { reportFailure: false });
   const inFlight = useRef<Promise<void> | null>(null);
   const setCheckFailed = useAtomSet(providerUpdateCheckFailedAtom);
 
@@ -48,8 +50,13 @@ export function useCheckProviderUpdates() {
             environment.connection.phase === "connected" &&
             manageableIds.has(environment.environmentId),
         )
-        .map(async ({ environmentId, label }) => {
-          const result = await refreshProviders({ environmentId, input: { refreshModels: true } });
+        .map(async ({ environmentId, label, serverConfig }) => {
+          const [result] = await Promise.all([
+            refreshProviders({ environmentId, input: { refreshModels: true } }),
+            serverConfig?.environment.capabilities.portler === true
+              ? checkCliTools({ environmentId, input: { refresh: true } })
+              : undefined,
+          ]);
           if (result._tag !== "Failure") return [];
           if (isAtomCommandInterrupted(result)) return null;
           const error = squashAtomCommandFailure(result);

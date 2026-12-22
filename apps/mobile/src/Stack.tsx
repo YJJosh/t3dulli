@@ -160,6 +160,11 @@ import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
 import { SettingsNotificationsRouteScreen } from "./features/settings/SettingsNotificationsRouteScreen";
 import { SettingsRouteScreen } from "./features/settings/SettingsRouteScreen";
+import {
+  ServicesRouteScreen,
+  ThreadServicesRouteScreen,
+} from "./features/services/ServicesRouteScreen";
+import { ServiceLogsRouteScreen } from "./features/services/ServiceLogsRouteScreen";
 import { SettingsLabsRouteScreen } from "./features/settings/ThreadSettingsSections";
 import { SettingsEnvironmentFilterProvider } from "./features/settings/settings-environment-filter";
 import { openSettings, settingsOpenIn } from "./features/settings/settings-navigation";
@@ -193,6 +198,13 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsIssueTracker: msg("Issue tracker"),
   SettingsEnvironmentAgentBehavior: msg("Threads"),
   SettingsWorktrees: msg("Worktrees"),
+  SettingsServices: msg({
+    context: "page listing the dev services on every machine",
+  })`Services`,
+  ThreadServices: msg({
+    context: "page listing the dev services on every machine",
+  })`Services`,
+  ServiceLogs: msg("Logs"),
   SettingsLabs: msg("Labs"),
   SettingsProfiles: msg("Profiles"),
   SettingsProviderAccounts: msg("Providers"),
@@ -297,6 +309,11 @@ const SETTINGS_SCREENS = {
   SettingsEnvironmentAgentBehavior: createNativeStackScreen({
     screen: SettingsThreadsRouteScreen,
     linking: "settings/agent-behavior",
+    options: settingsPage(),
+  }),
+  SettingsServices: createNativeStackScreen({
+    screen: ServicesRouteScreen,
+    linking: "settings/services",
     options: settingsPage(),
   }),
   SettingsWorktrees: createNativeStackScreen({
@@ -793,6 +810,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: LocalPreviewRouteScreen,
       linking: "environments/:environmentId/local-preview",
       options: immersiveRoute({ fullWidth: true }),
+    }),
+    ThreadServices: createNativeStackScreen({
+      screen: ThreadServicesRouteScreen,
+      options: settingsPage(),
+    }),
+    ServiceLogs: createNativeStackScreen({
+      screen: ServiceLogsRouteScreen,
+      options: settingsPage(),
     }),
     ThreadReview: createNativeStackScreen({
       screen: ReviewSheet,

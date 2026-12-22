@@ -73,6 +73,7 @@ export type ThreadGitControlsProps = ThreadGitMenuProps & {
   readonly onOpenTerminal: (terminalId?: string | null) => void;
   readonly onOpenNewTerminal: () => void;
   readonly onRunProjectScript: (script: ProjectScript) => Promise<void>;
+  readonly onOpenServices?: () => void;
 };
 
 function useThreadGitControlModel(props: ThreadGitMenuProps) {

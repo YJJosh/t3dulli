@@ -1272,6 +1272,16 @@ function ThreadRouteContent(
     onOpenTerminal: handleOpenTerminal,
     onOpenNewTerminal: handleOpenNewTerminal,
     onRunProjectScript: handleRunProjectScript,
+    onOpenServices:
+      selectedThread !== null &&
+      selectedThreadCwd !== null &&
+      routeEnvironmentRuntime?.serverConfig?.environment.capabilities.portler === true
+        ? () =>
+            navigation.navigate("ThreadServices", {
+              environmentId: selectedThread.environmentId,
+              cwd: selectedThreadCwd,
+            })
+        : undefined,
     onPull: gitActions.onPullSelectedThreadBranch,
     onRunAction: gitActions.onRunSelectedThreadGitAction,
   };

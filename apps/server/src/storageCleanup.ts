@@ -76,6 +76,7 @@ import {
 } from "./vcs/worktreeRemoval.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { keepWorklerCloneRefs, mapWorklerError } from "./vcs/WorklerGitWorkspaceDriver.ts";
+import * as Portler from "./portler/Portler.ts";
 import * as WorklerWorkspaceService from "./vcs/WorklerWorkspaceService.ts";
 import { withWorkspaceLease } from "./workspace/workspaceLease.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -371,6 +372,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const taskFolders = yield* TaskFolders.TaskFolders;
   const workler = yield* Effect.serviceOption(WorklerWorkspaceService.WorklerWorkspaceService);
+  const portler = yield* Effect.serviceOption(Portler.Portler);
   const orphanSizes = new Map<string, number | null>();
 
   const isWindows = yield* HostProcess.isWindows;
@@ -2064,6 +2066,8 @@ const make = Effect.gen(function* () {
           const latestElsewhere = yield* threadsElsewhereInFolder(bindingKeys);
           if (latestElsewhere > 0) return `shared by ${members.length + latestElsewhere} threads`;
           if (yield* hasTerminal(guardedPaths)) return waitForStop("open terminal");
+          if (Option.isSome(portler) && (yield* portler.value.runsIn(guardedPath)))
+            return waitForStop("Portler services are running");
           const latestThreadIds = fresh
             ? latest.map((binding) => binding.threadId)
             : group.map((member) => member.id);
