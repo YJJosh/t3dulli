@@ -11,7 +11,6 @@ import {
   type VcsListRefsInput,
   type VcsListRefsResult,
   type VcsRef,
-  type VcsRemoveWorktreeInput,
 } from "@t3tools/contracts";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import { parseRemoteNames, parseRemoteRefWithRemoteNames } from "../git/remoteRefs.ts";
@@ -22,6 +21,8 @@ import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
 import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
 import { chooseIsolatedCheckoutKind } from "./isolatedCheckoutKind.ts";
 import { removeEmptyDirectory } from "./removeEmptyDirectory.ts";
+
+type WorktreeRemoval = Parameters<GitVcsDriver.GitVcsDriver["Service"]["removeWorktree"]>[0];
 
 const CHECKPOINT_REFSPECS = [
   "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
@@ -844,7 +845,8 @@ export const withWorklerWorkspaceSupport = (input: {
     cwd,
     path,
     force,
-  }: VcsRemoveWorktreeInput) {
+    allowUntracked,
+  }: WorktreeRemoval) {
     const { portler } = input;
     if (portler === undefined) return;
     const real = (dir: string) =>
@@ -865,7 +867,7 @@ export const withWorklerWorkspaceSupport = (input: {
         .execute({
           operation: "WorklerGitWorkspaceDriver.stopServices",
           cwd: target,
-          args: ["status", "--porcelain"],
+          args: ["status", "--porcelain", ...(allowUntracked ? ["--untracked-files=no"] : [])],
         })
         .pipe(Effect.orElseSucceed(() => null));
       if (status?.stdout !== "") return;
@@ -885,7 +887,7 @@ export const withWorklerWorkspaceSupport = (input: {
   });
 
   const removeWorktree = Effect.fn("WorklerGitWorkspaceDriver.removeWorktree")(function* (
-    removeInput: VcsRemoveWorktreeInput,
+    removeInput: WorktreeRemoval,
   ): Effect.fn.Return<void, GitCommandError> {
     yield* stopServices(removeInput);
     const gitRemoval = yield* input.git.removeWorktree(removeInput).pipe(Effect.result);
