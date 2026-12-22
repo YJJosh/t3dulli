@@ -10,7 +10,6 @@ import {
   type RunId,
   OrchestratorMcpFailure,
   type OrchestrationV2Command,
-  isThreadKind,
 } from "@t3tools/contracts";
 import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
@@ -206,9 +205,10 @@ const threadMarkId = Effect.fn("mcp.threadMarkId")(function* (
 ) {
   if (name === undefined || name === null) return name;
   const wanted = name.replaceAll(/\s+/g, " ").trim().toLowerCase();
-  const mark = marks.find((candidate) =>
-    [candidate.name, ...(candidate.aliases ?? [])].some((known) => known.toLowerCase() === wanted),
-  );
+  const isWanted = (known: string) => known.toLowerCase() === wanted;
+  const mark =
+    marks.find((candidate) => isWanted(candidate.name)) ??
+    marks.find((candidate) => candidate.aliases?.some(isWanted));
   if (mark) return mark.id;
   const names = marks.map((candidate) => `"${candidate.name}"`).join(", ");
   return yield* new OrchestratorMcpFailure({
@@ -592,10 +592,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         mark?.by === "user" && threadMarks.existingIds.has(mark.id);
       const isDeleted = (mark: OrchestrationV2ThreadMark | undefined) =>
         mark?.by === "user" && !threadMarks.existingIds.has(mark.id);
-      // The menu's "Quick question" and "Take over" are choices about the built-in color too.
+      // The menu's "Quick question" and "Take over" are choices about the color too.
       const contradictsUser =
         typeof color === "string" &&
-        isThreadKind(color) &&
         (role?.quickQuestion === true || (role?.takenOver === true && color === "managed"));
       const change = {
         ...(color === undefined || isUsers(role?.color) || contradictsUser ? {} : { color }),

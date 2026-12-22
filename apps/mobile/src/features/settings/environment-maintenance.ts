@@ -10,6 +10,7 @@ import {
   cliReleaseChannelOf,
   cliReleaseIndexPageUrl,
   newestCliReleaseVersion,
+  releasesArePrereleases,
 } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import { getMessages, msg } from "gt-react-native";
@@ -51,6 +52,7 @@ const Release = Schema.Struct({
   tag_name: Schema.String,
   draft: Schema.optionalKey(Schema.Boolean),
 });
+const decodeRelease = Schema.decodeUnknownSync(Release);
 const decodeReleases = Schema.decodeUnknownSync(Schema.Array(Release));
 
 async function fetchReleases(url: string, accept: string, signal: AbortSignal) {
@@ -67,17 +69,21 @@ async function fetchReleases(url: string, accept: string, signal: AbortSignal) {
 
 export async function findEnvironmentUpdate(currentVersion: string, signal: AbortSignal) {
   const channel = cliReleaseChannelOf(currentVersion);
-  // The public feed avoids the anonymous API quota shared by devices on the same network. GitHub's
-  // `/latest` page skips prereleases, and every Dulli release is one.
+  const prereleases = releasesArePrereleases(currentVersion);
+  // Public release pages avoid the anonymous API quota shared by devices on the same network.
   const response = await fetchReleases(
-    `${CLI_RELEASES_PAGE_URL}.atom`,
-    "application/atom+xml",
+    prereleases ? `${CLI_RELEASES_PAGE_URL}.atom` : `${CLI_RELEASES_PAGE_URL}/latest`,
+    prereleases ? "application/atom+xml" : "application/json",
     signal,
   );
-  const releases = Array.from(
-    (await response.text()).matchAll(/<id>tag:github\.com,2008:Repository\/\d+\/([^<]+)<\/id>/g),
-    ([, tag_name = ""]) => ({ tag_name }),
-  );
+  const releases = prereleases
+    ? Array.from(
+        (await response.text()).matchAll(
+          /<id>tag:github\.com,2008:Repository\/\d+\/([^<]+)<\/id>/g,
+        ),
+        ([, tag_name = ""]) => ({ tag_name }),
+      )
+    : [decodeRelease(await response.json())];
   let version = newestCliReleaseVersion(releases, channel);
 
   // The feed only includes ten releases, so later nightlies can displace a published preview.

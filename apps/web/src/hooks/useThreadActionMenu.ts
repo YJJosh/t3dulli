@@ -53,7 +53,7 @@ import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orc
 import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
-  readThreadMarkSettings,
+  readEnvironmentServerConfig,
   readEnvironmentSupportsAutoSettleOptOut,
   readProjects,
   readThreadShell,
@@ -175,7 +175,10 @@ export function useThreadActionMenu(input: {
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
         managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
         quickQuestion: chosenThreadKind(thread.source) === "quick",
-        marks: resolveThreadMarkChoices(readThreadMarkSettings(threadRef.environmentId), thread),
+        marks: resolveThreadMarkChoices(
+          readEnvironmentServerConfig(threadRef.environmentId),
+          thread,
+        ),
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,

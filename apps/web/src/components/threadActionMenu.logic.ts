@@ -1,5 +1,6 @@
 import type {
   ContextMenuItem,
+  ExecutionEnvironmentDescriptor,
   KeybindingCommand,
   ThreadGroup,
   ThreadMarkSetting,
@@ -10,7 +11,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
-import { threadMarkName, type ThreadMarkSettings } from "../threadMarkSettings";
+import { keepsThreadMarks, threadMarkName, type ThreadMarkSettings } from "../threadMarkSettings";
 
 export type ThreadActionMenuId =
   | "find"
@@ -126,23 +127,30 @@ export interface ThreadMarkChoices {
   readonly light: ThreadMarkChoice;
 }
 
+/** Offers nothing where the thread's machine is too old to keep a choice, or has not loaded. */
 export function resolveThreadMarkChoices(
-  settings: ThreadMarkSettings,
+  config:
+    | {
+        readonly environment: ExecutionEnvironmentDescriptor;
+        readonly settings: ThreadMarkSettings;
+      }
+    | undefined,
   thread: Parameters<typeof resolveThreadLightMark>[0],
 ): ThreadMarkChoices {
   const choice = (options: ReadonlyArray<ThreadMarkSetting>, id: string | undefined) => ({
     options,
     chosen: options.some((mark) => mark.id === id) ? (id ?? null) : null,
   });
+  const settings = config && keepsThreadMarks(config.environment) ? config.settings : undefined;
   return {
     color: choice(
-      settings.threadColorsEnabled
+      settings?.threadColorsEnabled
         ? settings.threadColors.filter((mark) => mark.id !== "quick")
         : [],
       thread.source?.role?.color?.id,
     ),
     light: choice(
-      settings.threadLightsEnabled
+      settings?.threadLightsEnabled
         ? settings.threadLights.filter((mark) => !isThreadLight(mark.id))
         : [],
       resolveThreadLightMark(thread)?.id,

@@ -93,11 +93,13 @@ describe("environment release checks", () => {
       vi.fn(async (url: string) =>
         url.endsWith(".atom")
           ? feed("v0.1.17-dulli.10", "v0.1.17-dulli.9")
-          : Response.json({ payload: {} }),
+          : Response.json({ tag_name: "v0.1.16" }),
       ),
     );
     expect(await findEnvironmentUpdate("0.1.17-dulli.9", signal)).toBe("0.1.17-dulli.10");
     expect(await findEnvironmentUpdate("0.1.17-dulli.10", signal)).toBeNull();
+    // A stable host stays on stable releases.
+    expect(await findEnvironmentUpdate("0.1.15", signal)).toBe("0.1.16");
   });
 
   it("finds a published preview beyond the ten-entry feed and first API page", async () => {

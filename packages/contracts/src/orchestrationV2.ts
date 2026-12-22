@@ -205,6 +205,19 @@ export interface ThreadRoleChange {
   readonly markedBy?: "agent" | undefined;
 }
 
+/**
+ * Whether what the user now says a thread is for replaces the color put on it before. 0.1.17-dulli.2
+ * keeps that color, so clients clear it in the same command.
+ */
+export const replacesThreadColor = (
+  role: OrchestrationV2ThreadRole | undefined,
+  change: Pick<ThreadRoleChange, "takenOver" | "quickQuestion">,
+): boolean =>
+  role?.color !== undefined &&
+  (change.quickQuestion === true ||
+    ((change.takenOver !== undefined || change.quickQuestion !== undefined) &&
+      isThreadKind(role.color.id)));
+
 export function applyThreadRoleChange(
   role: OrchestrationV2ThreadRole | undefined,
   change: ThreadRoleChange,
@@ -218,12 +231,10 @@ export function applyThreadRoleChange(
     if (id === undefined || (by === "agent" && current?.by === "user")) return current;
     return id === null ? undefined : { id, by, at };
   };
-  // The user's word on what a thread is for replaces a built-in color put on it before.
-  const setsKind =
-    by === "user" && (change.takenOver !== undefined || change.quickQuestion !== undefined);
-  const currentColor =
-    setsKind && role?.color !== undefined && isThreadKind(role.color.id) ? undefined : role?.color;
-  const color = mark(currentColor, change.color);
+  const currentColor = by === "user" && replacesThreadColor(role, change) ? undefined : role?.color;
+  // "Quick question" is a color the user chose by hand, so no agent puts another over it.
+  const keepsQuick = by === "agent" && role?.quickQuestion === true && change.color !== null;
+  const color = keepsQuick ? currentColor : mark(currentColor, change.color);
   const light = mark(role?.light, change.light);
   const takenOver = change.takenOver ?? role?.takenOver === true;
   const quickQuestion = change.quickQuestion ?? role?.quickQuestion === true;

@@ -584,7 +584,8 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           quickQuestion: true,
         });
         assert.isUndefined((yield* role)?.color);
-        assert.equal(failureCode(yield* mark({ color: "own" })), "invalid_request");
+        for (const color of ["own", "Bug"])
+          assert.equal(failureCode(yield* mark({ color })), "invalid_request");
         assert.isUndefined((yield* role)?.color);
       }),
   );

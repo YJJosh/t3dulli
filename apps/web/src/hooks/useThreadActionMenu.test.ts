@@ -8,7 +8,6 @@ import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ThreadActionMenuId } from "../components/threadActionMenu.logic";
-import { DEFAULT_THREAD_MARK_SETTINGS } from "../threadMarkSettings";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -69,7 +68,7 @@ vi.mock("../state/session", () => ({
 }));
 vi.mock("../state/entities", () => ({
   readEnvironmentServerConfigLoaded: () => true,
-  readThreadMarkSettings: () => DEFAULT_THREAD_MARK_SETTINGS,
+  readEnvironmentServerConfig: () => undefined,
   readEnvironmentSupportsAutoSettleOptOut: () => true,
   readThreadShell: () => ({
     id: "thread",

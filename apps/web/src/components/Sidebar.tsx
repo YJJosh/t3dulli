@@ -3562,7 +3562,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             isPoppedOut: wasPoppedOut,
             managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
             quickQuestion: chosenThreadKind(thread.source) === "quick",
-            marks: resolveThreadMarkChoices(marksFor(thread.environmentId), thread),
+            marks: resolveThreadMarkChoices(serverConfigs.get(thread.environmentId), thread),
             ...(threadKey === routeThreadKey
               ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
               : {}),

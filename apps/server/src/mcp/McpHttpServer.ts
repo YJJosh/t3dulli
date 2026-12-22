@@ -50,7 +50,11 @@ import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { resolveAgentThreadMarks, threadMarkRules } from "../orchestration-v2/threadMarks.ts";
+import {
+  hasThreadMarkRules,
+  resolveAgentThreadMarks,
+  threadMarkRules,
+} from "../orchestration-v2/threadMarks.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -1532,45 +1536,43 @@ const withClientInput = Effect.fn("McpHttpServer.withClientInput")(function* <A,
 
 /**
  * Registers the thread mark tool with a description that carries the user's rules. The MCP server
- * encodes each tool object once, so a change to the rules registers a new one.
+ * encodes each tool object once, so a change to the rules registers a new one, and its text comes
+ * from the settings: a request may still hold older rules when it is the first to encode it. A
+ * resumed Claude session keeps its first instructions, so this is how changed rules reach it.
  */
 const addThreadMarkTool = Effect.fn("McpHttpServer.addThreadMarkTool")(function* (
   tool: McpSchema.Tool,
   scope: Scope.Scope,
   add: (tool: McpSchema.Tool) => Effect.Effect<void>,
 ) {
-  const { description = "", _meta } = tool;
-  const register = Effect.suspend(() =>
-    add(
-      Object.defineProperties(new McpSchema.Tool(tool), {
-        description: {
-          enumerable: true,
-          get: () => {
-            const rules = McpInvocationContext.currentThreadMarkRules();
-            if (rules === null) return THREAD_MARK_ON_REQUEST_DESCRIPTION;
-            return rules === undefined ? description : `${description}\n${rules}`;
-          },
-        },
-        // Without rules an agent needs the tool only when asked, so it is not loaded up front.
-        _meta: {
-          enumerable: true,
-          get: () => (McpInvocationContext.currentThreadMarkRules() === null ? {} : _meta),
-        },
-      }),
-    ),
-  );
-  yield* register;
   const settings = Option.getOrUndefined(
     yield* Effect.serviceOption(ServerSettings.ServerSettingsService),
   );
-  if (settings === undefined) return;
+  if (settings === undefined) return yield* add(tool);
+  const { _meta, ...withoutMeta } = tool;
+  const rulesOf = (current: Parameters<typeof resolveAgentThreadMarks>[0]) => {
+    const marks = resolveAgentThreadMarks(current);
+    return marks && hasThreadMarkRules(marks) ? threadMarkRules(marks) : null;
+  };
+  const register = (rules: string | null) =>
+    add(
+      new McpSchema.Tool(
+        rules === null
+          ? // Without rules an agent needs the tool only when asked, so it is not loaded up front.
+            { ...withoutMeta, description: THREAD_MARK_ON_REQUEST_DESCRIPTION }
+          : { ...tool, description: `${tool.description}\n${rules}` },
+      ),
+    );
+  yield* register(
+    yield* settings.getSettings.pipe(
+      Effect.map(rulesOf),
+      Effect.orElseSucceed(() => null),
+    ),
+  );
   yield* settings.streamChanges.pipe(
-    Stream.map((changed) => {
-      const marks = resolveAgentThreadMarks(changed);
-      return marks && threadMarkRules(marks);
-    }),
+    Stream.map(rulesOf),
     Stream.changes,
-    Stream.runForEach(() => register),
+    Stream.runForEach(register),
     Effect.forkIn(scope),
   );
 });

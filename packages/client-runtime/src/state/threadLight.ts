@@ -101,8 +101,14 @@ export function resolveThreadKind(
   thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
   managers: ThreadManagers,
 ): ThreadKind {
-  const chosen = chosenThreadKind(thread.source);
-  if (chosen) return chosen;
+  return chosenThreadKind(thread.source) ?? automaticThreadKind(thread, managers);
+}
+
+function automaticThreadKind(
+  thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
+  managers: ThreadManagers,
+): ThreadKind {
+  if (thread.source.role?.quickQuestion === true) return "quick";
   if (threadIsManaged(thread.source)) return "managed";
   return managers.managing.has(threadKey(thread)) ? "manager" : "own";
 }
@@ -179,16 +185,14 @@ export function resolveThreadLight(
 export const threadWaitingCount = (thread: Pick<ThreadListRowStatusInput, "source">): number =>
   thread.source?.pendingRuntimeRequest?.waitingCount ?? 1;
 
-/** The user's color for a thread: the one put on it, else the one for its kind. */
+/** The user's color for a thread: the one put on it while it is in the list, else the automatic one. */
 export function resolveThreadColor(
   thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
   managers: ThreadManagers,
   colors: ReadonlyArray<ThreadMarkSetting>,
 ): ThreadMarkSetting | null {
-  const chosen = customMark(thread.source.role?.color?.id, colors, isThreadKind);
-  if (chosen) return chosen;
-  const kind = resolveThreadKind(thread, managers);
-  return colors.find((color) => color.id === kind) ?? null;
+  const byId = (id: string | undefined) => colors.find((color) => color.id === id);
+  return byId(thread.source.role?.color?.id) ?? byId(automaticThreadKind(thread, managers)) ?? null;
 }
 
 /** A collapsed group shows a color its threads share, else the one for the group's kind. */

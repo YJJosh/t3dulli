@@ -19,6 +19,7 @@ import {
   EnvironmentId,
   type ScopedThreadRef,
   ThreadId,
+  replacesThreadColor,
   sessionGrantsScope,
   type ThreadRoleChange,
 } from "@t3tools/contracts";
@@ -1268,7 +1269,13 @@ export function useThreadActions() {
     setThreadRole: (target: ScopedThreadRef, change: ThreadRoleChange) =>
       setThreadRoleMutation({
         environmentId: target.environmentId,
-        input: { threadId: target.threadId, ...change },
+        input: {
+          threadId: target.threadId,
+          ...change,
+          ...(replacesThreadColor(readThreadShell(target)?.source.role, change)
+            ? { color: null }
+            : {}),
+        },
       }),
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({
