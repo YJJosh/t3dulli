@@ -206,24 +206,31 @@ export interface ThreadRoleChange {
 }
 
 /**
- * Whether what the user now says a thread is for replaces the color put on it before. 0.1.17-dulli.2
- * keeps that color, so clients clear it in the same command.
+ * A user's change with what it undoes: the last choice of what a thread shows as wins, so a color
+ * ends "Quick question" and the reverse. 0.1.17-dulli.2 does not do this, so clients send it too.
  */
-export const replacesThreadColor = (
+export function withReplacedChoice<Change extends ThreadRoleChange>(
   role: OrchestrationV2ThreadRole | undefined,
-  change: Pick<ThreadRoleChange, "takenOver" | "quickQuestion">,
-): boolean =>
-  role?.color !== undefined &&
-  (change.quickQuestion === true ||
-    ((change.takenOver !== undefined || change.quickQuestion !== undefined) &&
-      isThreadKind(role.color.id)));
+  change: Change,
+): Change {
+  if (change.color !== undefined)
+    return role?.quickQuestion === true && change.quickQuestion === undefined
+      ? { ...change, quickQuestion: false }
+      : change;
+  const setsKind = change.takenOver !== undefined || change.quickQuestion !== undefined;
+  const replacesColor =
+    role?.color !== undefined &&
+    (change.quickQuestion === true || (setsKind && isThreadKind(role.color.id)));
+  return replacesColor ? { ...change, color: null } : change;
+}
 
 export function applyThreadRoleChange(
   role: OrchestrationV2ThreadRole | undefined,
-  change: ThreadRoleChange,
+  requested: ThreadRoleChange,
   at: string,
 ): OrchestrationV2ThreadRole {
-  const by = change.markedBy ?? "user";
+  const by = requested.markedBy ?? "user";
+  const change = by === "user" ? withReplacedChoice(role, requested) : requested;
   const mark = (
     current: OrchestrationV2ThreadMark | undefined,
     id: string | null | undefined,
@@ -231,10 +238,9 @@ export function applyThreadRoleChange(
     if (id === undefined || (by === "agent" && current?.by === "user")) return current;
     return id === null ? undefined : { id, by, at };
   };
-  const currentColor = by === "user" && replacesThreadColor(role, change) ? undefined : role?.color;
   // "Quick question" is a color the user chose by hand, so no agent puts another over it.
   const keepsQuick = by === "agent" && role?.quickQuestion === true && change.color !== null;
-  const color = keepsQuick ? currentColor : mark(currentColor, change.color);
+  const color = keepsQuick ? role.color : mark(role?.color, change.color);
   const light = mark(role?.light, change.light);
   const takenOver = change.takenOver ?? role?.takenOver === true;
   const quickQuestion = change.quickQuestion ?? role?.quickQuestion === true;

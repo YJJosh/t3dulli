@@ -165,7 +165,7 @@ function ThreadMarksRow(props: {
           <p className="text-xs text-muted-foreground">
             {gt`Your environments have different lists. Use one of them everywhere, choose one environment above to edit only its list, or reset to use the defaults everywhere.`}
           </p>
-          <div inert={!writable} className="flex flex-wrap gap-2">
+          <div inert={!writable} className={cn("flex flex-wrap gap-2", !writable && "opacity-64")}>
             {differentLists.map((target) => (
               <Button
                 key={target.environmentId}

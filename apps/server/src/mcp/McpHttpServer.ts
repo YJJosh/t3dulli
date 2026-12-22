@@ -19,7 +19,7 @@ import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
+import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
@@ -1563,13 +1563,14 @@ const addThreadMarkTool = Effect.fn("McpHttpServer.addThreadMarkTool")(function*
           : { ...tool, description: `${tool.description}\n${rules}` },
       ),
     );
+  const changes = yield* settings.subscribeChanges.pipe(Scope.provide(scope));
   yield* register(
     yield* settings.getSettings.pipe(
       Effect.map(rulesOf),
       Effect.orElseSucceed(() => null),
     ),
   );
-  yield* settings.streamChanges.pipe(
+  yield* changes.pipe(
     Stream.map(rulesOf),
     Stream.changes,
     Stream.runForEach(register),

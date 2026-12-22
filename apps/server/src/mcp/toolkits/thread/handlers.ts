@@ -594,8 +594,8 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         mark?.by === "user" && !threadMarks.existingIds.has(mark.id);
       // The menu's "Quick question" and "Take over" are choices about the color too.
       const contradictsUser =
-        typeof color === "string" &&
-        (role?.quickQuestion === true || (role?.takenOver === true && color === "managed"));
+        (role?.takenOver === true && color === "managed") ||
+        (role?.quickQuestion === true && !(color === null && role.color?.by === "agent"));
       const change = {
         ...(color === undefined || isUsers(role?.color) || contradictsUser ? {} : { color }),
         ...(light === undefined || isUsers(role?.light) ? {} : { light }),

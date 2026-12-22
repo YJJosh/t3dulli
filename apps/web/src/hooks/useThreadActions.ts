@@ -19,9 +19,9 @@ import {
   EnvironmentId,
   type ScopedThreadRef,
   ThreadId,
-  replacesThreadColor,
   sessionGrantsScope,
   type ThreadRoleChange,
+  withReplacedChoice,
 } from "@t3tools/contracts";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
@@ -1271,10 +1271,7 @@ export function useThreadActions() {
         environmentId: target.environmentId,
         input: {
           threadId: target.threadId,
-          ...change,
-          ...(replacesThreadColor(readThreadShell(target)?.source.role, change)
-            ? { color: null }
-            : {}),
+          ...withReplacedChoice(readThreadShell(target)?.source.role, change),
         },
       }),
     turnThreadIntoProject: (target: ScopedThreadRef) =>

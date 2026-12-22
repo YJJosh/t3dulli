@@ -584,9 +584,19 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           quickQuestion: true,
         });
         assert.isUndefined((yield* role)?.color);
-        for (const color of ["own", "Bug"])
+        for (const color of ["own", "Bug", null])
           assert.equal(failureCode(yield* mark({ color })), "invalid_request");
         assert.isUndefined((yield* role)?.color);
+        assert.isTrue((yield* role)?.quickQuestion);
+
+        // "Automatic" in the menu ends a quick question too.
+        yield* orchestrator.dispatch({
+          type: "thread.role.set",
+          commandId: CommandId.make("marks:automatic"),
+          threadId,
+          color: null,
+        });
+        assert.isUndefined((yield* role)?.quickQuestion);
       }),
   );
 
