@@ -23,6 +23,7 @@ import {
   SettingResetButton,
   SettingsPageContainer,
   SettingsRow,
+  useSettingsControlLock,
   SettingsSection,
 } from "./settingsLayout";
 import { type SettingsSearchItemId, useSearchableSetting } from "./settingsSearch";
@@ -97,6 +98,8 @@ function ThreadMarksRow(props: {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const listMixed = useScopedSettingsMixed([props.listKey]);
+  const settingKeys = [props.enabledKey, props.listKey] as const;
+  const { writable } = useSettingsControlLock({ serverScoped: true, settingKeys });
   const enabled = settings[props.enabledKey];
   const marks = settings[props.listKey];
   const save = (next: ReadonlyArray<ThreadMarkSetting>) =>
@@ -104,7 +107,7 @@ function ThreadMarksRow(props: {
   return (
     <SettingsRow
       serverScoped
-      settingKeys={[props.enabledKey, props.listKey]}
+      settingKeys={settingKeys}
       {...searchableSetting(props.settingId)}
       description={props.description}
       resetAction={
@@ -126,14 +129,16 @@ function ThreadMarksRow(props: {
           {gt`Your environments have different lists. Choose one environment above to edit its list, or reset to use the defaults everywhere.`}
         </p>
       ) : (
-        <ThreadMarkList
-          shape={props.shape}
-          marks={marks}
-          defaults={props.defaults}
-          newName={props.newName}
-          addLabel={props.addLabel}
-          onChange={save}
-        />
+        <div inert={!writable} className={writable ? undefined : "opacity-64"}>
+          <ThreadMarkList
+            shape={props.shape}
+            marks={marks}
+            defaults={props.defaults}
+            newName={props.newName}
+            addLabel={props.addLabel}
+            onChange={save}
+          />
+        </div>
       )}
     </SettingsRow>
   );
