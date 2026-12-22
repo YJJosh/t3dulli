@@ -46,7 +46,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { ProjectScript, type ProjectMutation } from "./project.ts";
+import { ProjectIconColor, ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
 import {
@@ -156,6 +156,39 @@ export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePresetSetting> = [
 ];
 /** A wake so far out it never comes; the thread stays snoozed until woken by hand. */
 export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
+
+export const MAX_THREAD_MARKS = 24;
+export const MAX_THREAD_MARK_NAME = 40;
+export const MAX_THREAD_MARK_DESCRIPTION = 300;
+/**
+ * One entry of the user's thread colors or lights. The id of a built-in entry is its kind or light
+ * and T3 decides when it applies; an empty name reads as the built-in one. Agents set any other
+ * entry by its description, and leave one without a description to the user.
+ */
+export const ThreadMarkSetting = Schema.Struct({
+  id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  name: Schema.String.check(Schema.isMaxLength(MAX_THREAD_MARK_NAME)),
+  color: ProjectIconColor,
+  description: Schema.String.check(Schema.isMaxLength(MAX_THREAD_MARK_DESCRIPTION)),
+});
+export type ThreadMarkSetting = typeof ThreadMarkSetting.Type;
+export const ThreadMarkSettings = Schema.Array(ThreadMarkSetting).check(
+  Schema.isMaxLength(MAX_THREAD_MARKS),
+);
+export const DEFAULT_THREAD_COLORS: ReadonlyArray<ThreadMarkSetting> = [
+  { id: "manager", name: "", color: "blue", description: "" },
+  { id: "managed", name: "", color: "teal", description: "" },
+  { id: "own", name: "", color: "purple", description: "" },
+  { id: "quick", name: "", color: "gray", description: "" },
+];
+export const DEFAULT_THREAD_LIGHTS: ReadonlyArray<ThreadMarkSetting> = [
+  { id: "blocked", name: "", color: "red", description: "" },
+  { id: "asking", name: "", color: "yellow", description: "" },
+  { id: "working", name: "", color: "green", description: "" },
+  { id: "done", name: "", color: "blue", description: "" },
+  { id: "failed", name: "", color: "gray", description: "" },
+  { id: "offline", name: "", color: "gray", description: "" },
+];
 
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
@@ -1611,6 +1644,14 @@ export const ServerSettings = Schema.Struct({
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
+  threadColorsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  threadColors: ThreadMarkSettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_THREAD_COLORS)),
+  ),
+  threadLightsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  threadLights: ThreadMarkSettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_THREAD_LIGHTS)),
+  ),
   /** Clients hide threads with these tags while `hideTaggedThreads` is on. Bad entries drop alone, so a hand edit cannot reset settings. */
   hiddenThreadTags: Schema.Array(Schema.Unknown).pipe(
     Schema.decodeTo(
@@ -2435,6 +2476,10 @@ export const ServerSettingsPatch = Schema.Struct({
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
+  threadColorsEnabled: Schema.optionalKey(Schema.Boolean),
+  threadColors: Schema.optionalKey(ThreadMarkSettings),
+  threadLightsEnabled: Schema.optionalKey(Schema.Boolean),
+  threadLights: Schema.optionalKey(ThreadMarkSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
   guestSharingEnabled: Schema.optionalKey(Schema.Boolean),

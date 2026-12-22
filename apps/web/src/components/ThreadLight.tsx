@@ -1,11 +1,24 @@
-import type { ThreadKind, ThreadLight } from "@t3tools/client-runtime/state/thread-light";
-import { msg, part, plural, type Msg, useGT } from "gt-react";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  isThreadKind,
+  isThreadLight,
+  type ThreadKind,
+  type ThreadLight,
+} from "@t3tools/client-runtime/state/thread-light";
+import {
+  type EnvironmentId,
+  type ProjectIconColor,
+  type ThreadMarkSetting,
+} from "@t3tools/contracts";
+import { msg, part, plural, type Msg, useGT, useMessages } from "gt-react";
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
+import { serverEnvironment } from "~/state/server";
+import { DEFAULT_THREAD_MARK_SETTINGS, type ThreadMarkSettings } from "~/threadMarkSettings";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
-export const THREAD_LIGHT_LABELS: Record<ThreadLight, string | Msg> = {
+const THREAD_LIGHT_LABELS: Record<ThreadLight, string | Msg> = {
   working: msg("Working, you can ignore it"),
   asking: msg("Still working, has a question for you"),
   blocked: msg("Stopped until you answer"),
@@ -15,60 +28,106 @@ export const THREAD_LIGHT_LABELS: Record<ThreadLight, string | Msg> = {
   idle: msg("Finished and read"),
 };
 
-export const THREAD_KIND_LABELS: Record<ThreadKind, string | Msg> = {
+const THREAD_KIND_LABELS: Record<ThreadKind, string | Msg> = {
   manager: msg("Manager of other threads"),
   managed: msg("Managed by another thread"),
   own: msg("Your own thread, or one you took over"),
   quick: msg("Quick question"),
 };
 
-export const THREAD_LIGHT_DOT_CLASSES: Record<ThreadLight, string> = {
-  working: "bg-green-500",
-  asking: "bg-yellow-400",
-  blocked: "bg-red-500",
-  done: "bg-blue-500",
-  failed: "bg-muted-foreground",
-  offline: "border border-muted-foreground/70 bg-sidebar",
-  idle: "bg-muted-foreground/35",
+export function useThreadMarkSettings(environmentId: EnvironmentId): ThreadMarkSettings {
+  return (
+    useAtomValue(serverEnvironment.settingsValueAtom(environmentId)) ?? DEFAULT_THREAD_MARK_SETTINGS
+  );
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const firstLetter = (name: string) => {
+  const [first] = graphemes.segment(name.trim());
+  return first?.segment.toLocaleUpperCase();
 };
 
-export const THREAD_KIND_SWATCH_CLASSES: Record<ThreadKind, string> = {
-  manager: "bg-blue-500",
-  managed: "bg-teal-400",
-  own: "bg-purple-500",
-  quick: "bg-zinc-400",
+/** Sets `--mark`, which every part of a thread's color or light draws with. */
+const MARK_COLOR_CLASSES: Record<ProjectIconColor, string> = {
+  gray: "[--mark:var(--color-zinc-400)]",
+  red: "[--mark:var(--color-red-500)]",
+  orange: "[--mark:var(--color-orange-500)]",
+  amber: "[--mark:var(--color-amber-500)]",
+  yellow: "[--mark:var(--color-yellow-400)]",
+  lime: "[--mark:var(--color-lime-500)]",
+  green: "[--mark:var(--color-green-500)]",
+  emerald: "[--mark:var(--color-emerald-500)]",
+  teal: "[--mark:var(--color-teal-400)]",
+  cyan: "[--mark:var(--color-cyan-500)]",
+  sky: "[--mark:var(--color-sky-500)]",
+  blue: "[--mark:var(--color-blue-500)]",
+  indigo: "[--mark:var(--color-indigo-500)]",
+  violet: "[--mark:var(--color-violet-500)]",
+  purple: "[--mark:var(--color-purple-500)]",
+  fuchsia: "[--mark:var(--color-fuchsia-500)]",
+  pink: "[--mark:var(--color-pink-500)]",
+  rose: "[--mark:var(--color-rose-500)]",
 };
 
-const THREAD_KIND_ACTIVE_TINT_CLASSES: Record<ThreadKind, string> = {
-  manager: "border-blue-500 bg-blue-500/28",
-  managed: "border-teal-400 bg-teal-400/28",
-  own: "border-purple-500 bg-purple-500/28",
-  quick: "border-zinc-400 bg-zinc-400/28",
-};
+// White reads better than black on these.
+const DARK_MARK_COLORS: ReadonlySet<ProjectIconColor> = new Set([
+  "red",
+  "blue",
+  "indigo",
+  "violet",
+  "purple",
+  "fuchsia",
+  "pink",
+  "rose",
+]);
 
-const THREAD_KIND_TINT_CLASSES: Record<ThreadKind, string> = {
-  manager: "border-blue-500 bg-blue-500/12",
-  managed: "border-teal-400 bg-teal-400/12",
-  own: "border-purple-500 bg-purple-500/12",
-  quick: "border-zinc-400 bg-zinc-400/12",
-};
+/** The name the user gave a color or light, else the built-in one. */
+export function useThreadMarkName() {
+  const m = useMessages();
+  return (mark: ThreadMarkSetting): string => {
+    if (mark.name) return mark.name;
+    if (isThreadKind(mark.id)) return m(THREAD_KIND_LABELS[mark.id]);
+    if (isThreadLight(mark.id)) return m(THREAD_LIGHT_LABELS[mark.id]);
+    return m(msg("Untitled"));
+  };
+}
 
-/** The kind's color behind a row, with a strip at its start. The row isolates its stacking. */
-export function ThreadKindTint({
-  kind,
+/** A filled shape in the mark's color. */
+export function ThreadMarkSwatch(props: {
+  readonly color: ProjectIconColor;
+  readonly shape: "ball" | "square";
+  readonly className?: string | undefined;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "shrink-0 bg-(--mark)",
+        props.shape === "ball" ? "rounded-full" : "rounded-xs",
+        MARK_COLOR_CLASSES[props.color],
+        props.className ?? "size-3.5",
+      )}
+    />
+  );
+}
+
+/** The thread's color behind a row, with a strip at its start. The row isolates its stacking. */
+export function ThreadColorTint({
+  mark,
   active = false,
 }: {
-  readonly kind: ThreadKind;
+  readonly mark: ThreadMarkSetting;
   /** The open thread, which stands out by a stronger tint of the same color. */
   readonly active?: boolean;
 }) {
   return (
     <span
       aria-hidden
-      data-thread-kind={kind}
+      data-thread-color={mark.id}
       className={cn(
-        "pointer-events-none absolute inset-0 -z-10 rounded-md border-s-3",
-        (active ? THREAD_KIND_ACTIVE_TINT_CLASSES : THREAD_KIND_TINT_CLASSES)[kind],
+        "pointer-events-none absolute inset-0 -z-10 rounded-md border-s-3 border-(--mark)",
+        MARK_COLOR_CLASSES[mark.color],
+        active ? "bg-(--mark)/28" : "bg-(--mark)/12",
       )}
     />
   );
@@ -76,79 +135,81 @@ export function ThreadKindTint({
 
 /** The light alone. Each one differs in shape or sign too, so it reads without color. */
 export function ThreadLightMark({
-  light,
+  mark,
   count = 1,
 }: {
-  readonly light: ThreadLight;
+  readonly mark: ThreadMarkSetting;
   readonly count?: number;
 }) {
-  if (light === "idle") return <span aria-hidden className="size-4.5 shrink-0" />;
-  if (light === "done") {
-    return <CheckIcon aria-hidden strokeWidth={3} className="size-4 shrink-0 text-info" />;
+  const colorClass = MARK_COLOR_CLASSES[mark.color];
+  if (mark.id === "done") {
+    return (
+      <CheckIcon
+        aria-hidden
+        strokeWidth={3}
+        className={cn("size-4 shrink-0 text-(--mark)", colorClass)}
+      />
+    );
   }
-  if (light === "failed") {
-    return <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />;
+  if (mark.id === "failed") {
+    return (
+      <TriangleAlertIcon aria-hidden className={cn("size-4 shrink-0 text-(--mark)", colorClass)} />
+    );
   }
+  const sign =
+    mark.id === "blocked"
+      ? "!"
+      : mark.id === "asking"
+        ? count > 9
+          ? "9+"
+          : count
+        : isThreadLight(mark.id)
+          ? null
+          : firstLetter(mark.name);
   return (
     <span
       aria-hidden
       className={cn(
         "inline-grid size-4.5 shrink-0 place-items-center rounded-full text-2xs leading-none font-bold tabular-nums",
-        light === "blocked" ? "text-white" : "text-black",
-        light === "offline"
-          ? "border-2 border-muted-foreground/60"
-          : THREAD_LIGHT_DOT_CLASSES[light],
+        colorClass,
+        DARK_MARK_COLORS.has(mark.color) ? "text-white" : "text-black",
+        mark.id === "offline" ? "border-2 border-(--mark)" : "bg-(--mark)",
       )}
     >
-      {light === "blocked" ? "!" : light === "asking" ? (count > 9 ? "9+" : count) : null}
+      {sign}
     </span>
   );
 }
 
 export function useThreadLightLabel() {
   const gt = useGT();
-  return (light: ThreadLight, count: number): string => {
-    switch (light) {
-      case "working":
-        return gt`Working, you can ignore it`;
-      case "asking":
-        return gt`${plural(
+  const markName = useThreadMarkName();
+  return (mark: ThreadMarkSetting, count: number): string =>
+    mark.id === "asking" && !mark.name
+      ? gt`${plural(
           { count },
           {
             one: part`Still working, ${{ count }} thing needs you`,
             other: part`Still working, ${{ count }} things need you`,
           },
-        )}`;
-      case "blocked":
-        return gt`Stopped until you answer`;
-      case "done":
-        return gt`Finished, not read yet`;
-      case "failed":
-        return gt({ context: "thread status" })`Failed`;
-      case "offline":
-        return gt({ context: "thread status" })`Offline`;
-      case "idle":
-        return gt`Finished and read`;
-    }
-  };
+        )}`
+      : markName(mark);
 }
 
 export function ThreadLightIndicator(props: {
-  readonly light: ThreadLight;
+  readonly mark: ThreadMarkSetting;
   readonly count: number;
   /** What the row knows beyond the light, such as "Approval". */
   readonly detail: string | null;
 }) {
-  const label = useThreadLightLabel()(props.light, props.count);
-  if (props.light === "idle") return null;
-  const mark = <ThreadLightMark light={props.light} count={props.count} />;
+  const label = useThreadLightLabel()(props.mark, props.count);
   return (
     <SharedTooltipTrigger
       side="right"
-      render={<span data-thread-light={props.light} className="inline-flex shrink-0" />}
+      render={<span data-thread-light={props.mark.id} className="inline-flex shrink-0" />}
       label={props.detail === null ? label : `${props.detail} · ${label}`}
     >
-      {mark}
+      <ThreadLightMark mark={props.mark} count={props.count} />
     </SharedTooltipTrigger>
   );
 }

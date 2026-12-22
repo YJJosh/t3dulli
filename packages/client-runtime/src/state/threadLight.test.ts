@@ -1,9 +1,17 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  DEFAULT_THREAD_COLORS,
+  DEFAULT_THREAD_LIGHTS,
+  EnvironmentId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   indexThreadManagers,
   managerCanAnswer,
+  resolveShownThreadLight,
+  resolveThreadColor,
+  resolveThreadGroupColor,
   resolveThreadGroupKind,
   resolveThreadKind,
   resolveThreadLight,
@@ -95,6 +103,52 @@ it("colors a closed group by its manager, else by the user's own threads", () =>
   expect(resolveThreadGroupKind([managed, own, manager], managers)).toBe("manager");
   expect(resolveThreadGroupKind([managed, own], managers)).toBe("own");
   expect(resolveThreadGroupKind([managed], managers)).toBe("managed");
+});
+
+describe("the user's own colors and lights", () => {
+  const custom = { name: "Review", color: "pink", description: "Ready to review" } as const;
+  const lights = [...DEFAULT_THREAD_LIGHTS, { ...custom, id: "custom-light" }];
+  const marked = (by: "user" | "agent", at: string, id = "custom-light") => ({
+    ...thread(),
+    latestRun: { startedAt: "2026-01-01T10:00:00.000Z" } as ThreadLightInput["latestRun"],
+    source: { role: { light: { id, by, at } } },
+  });
+  const during = "2026-01-01T10:05:00.000Z";
+  const before = "2026-01-01T09:00:00.000Z";
+  const shown = (
+    ...[mark, light]: [ReturnType<typeof marked>, Parameters<typeof resolveShownThreadLight>[1]]
+  ) => resolveShownThreadLight(mark, light, lights)?.id;
+
+  it("never let a light hide that a thread needs the user or has failed", () => {
+    for (const light of ["blocked", "asking", "failed", "offline"] as const)
+      expect(shown(marked("user", during), light)).toBe(light);
+    expect(shown(marked("agent", during), "working")).toBe("custom-light");
+    expect(shown(marked("user", before), "working")).toBe("working");
+  });
+
+  it("end an agent's light with the next run, but keep the user's", () => {
+    expect(shown(marked("agent", during), "done")).toBe("custom-light");
+    expect(shown(marked("agent", before), "done")).toBe("done");
+    expect(shown(marked("user", before), "idle")).toBe("custom-light");
+  });
+
+  it("fall back to the automatic ones once removed from the settings", () => {
+    expect(shown(marked("user", during, "gone"), "done")).toBe("done");
+    const managers = indexThreadManagers([]);
+    const at = during;
+    const colored = thread({ source: { role: { color: { id: "custom-color", by: "user", at } } } });
+    const colors = [...DEFAULT_THREAD_COLORS, { ...custom, id: "custom-color" }];
+    expect(resolveThreadColor(colored, managers, colors)?.id).toBe("custom-color");
+    expect(resolveThreadColor(colored, managers, DEFAULT_THREAD_COLORS)?.id).toBe("own");
+    // Members that share no color give the group the one for its kind.
+    const quick = thread({ source: { createdBy: "user", role: { quickQuestion: true } } });
+    expect(resolveThreadGroupColor([colored, quick], managers, () => colors)?.id).toBe("own");
+    // A machine with colors off takes nothing from a group that others color.
+    const elsewhere = thread({ environmentId: EnvironmentId.make("colors-off") });
+    const colorsFor = (id: EnvironmentId) => (id === environmentId ? colors : []);
+    expect(resolveThreadGroupColor([elsewhere, thread()], managers, colorsFor)?.id).toBe("own");
+    expect(resolveThreadColor(colored, managers, [])).toBeNull();
+  });
 });
 
 it("keeps a thread moved from a linked machine the user's own", () => {

@@ -715,6 +715,8 @@ export const setThreadRole = Effect.fn("EnvironmentCommands.setThreadRole")(func
     threadId: input.threadId,
     ...(input.takenOver === undefined ? {} : { takenOver: input.takenOver }),
     ...(input.quickQuestion === undefined ? {} : { quickQuestion: input.quickQuestion }),
+    ...(input.color === undefined ? {} : { color: input.color }),
+    ...(input.light === undefined ? {} : { light: input.light }),
   });
 });
 

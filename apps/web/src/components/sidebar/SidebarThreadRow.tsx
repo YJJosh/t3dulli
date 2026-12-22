@@ -39,6 +39,7 @@ import {
   type EnvironmentMachineKind,
   type ProjectIconColor,
   type ScopedThreadRef,
+  type ThreadMarkSetting,
 } from "@t3tools/contracts";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -114,11 +115,14 @@ import {
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
+  lightMustShow,
+  planAwaitsUser,
+  isThreadLight,
+  resolveShownThreadLight,
   resolveThreadLight,
-  type ThreadKind,
   threadWaitingCount,
 } from "@t3tools/client-runtime/state/thread-light";
-import { ThreadKindTint, ThreadLightIndicator, useThreadLightLabel } from "../ThreadLight";
+import { ThreadColorTint, ThreadLightIndicator, useThreadLightLabel } from "../ThreadLight";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
@@ -726,7 +730,7 @@ const TOP_STATUS_ICONS = {
   woke: AlarmClockFilledIcon,
 } as const;
 
-function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS }) {
+export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
   // Icons center on the line box; Inter's caps sit half a pixel above its middle.
   return <Icon aria-hidden className="size-3.5 shrink-0 -translate-y-[0.5px]" />;
@@ -820,9 +824,15 @@ export function resolveSidebarThreadStatus(
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
+  options: { readonly managerCanAnswer: boolean } = { managerCanAnswer: false },
 ) {
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  const ownStatus = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  // The manager answers this one, so the row must not say that it needs the user.
+  const answeredByManager =
+    ownStatus === "input" &&
+    resolveThreadLight({ ...thread, lastVisitedAt }, options) === "working";
+  const status = answeredByManager ? "working" : ownStatus;
   const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const isWoke =
@@ -842,7 +852,7 @@ export function resolveSidebarThreadStatus(
           className: "text-muted-foreground",
         }
       : resolveThreadStatusPresentation(gt, {
-          status,
+          status: status === "ready" && planAwaitsUser(thread) ? "input" : status,
           goal: thread.goal?.status === "active",
           woke: isWoke,
           unread: isUnread,
@@ -901,8 +911,10 @@ type SidebarThreadRowProps = {
   activeGroup?: boolean | undefined;
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
-  /** What the thread is for, drawn as the row's color. */
-  kind: ThreadKind;
+  /** The thread's color, or null while colors are off or it has none. */
+  color: ThreadMarkSetting | null;
+  /** The lights of the thread's machine. Null while lights are off, and the row names its status. */
+  lights: ReadonlyArray<ThreadMarkSetting> | null;
   /** The thread's manager is at work, so it answers what the thread asks. */
   managerCanAnswer: boolean;
   layout: SidebarRowLayout;
@@ -1140,6 +1152,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     lastVisitedAt,
     props.wokeAt,
     gt,
+    { managerCanAnswer: props.managerCanAnswer },
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
@@ -1156,13 +1169,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Threads the user set aside stay plain, in a group or not.
   const isParked = props.section === "snoozed" || props.section === "settled";
   const lightLabel = useThreadLightLabel();
+  const lightMark = props.lights ? resolveShownThreadLight(thread, light, props.lights) : null;
   const waitingCount = threadWaitingCount(thread);
-  // The manager answers this one, so the row must not say that it needs the user.
-  const answeredByManager = light === "working" && topStatus?.icon === "input";
+  const hasOwnLight = lightMark !== null && !isThreadLight(lightMark.id);
+  // Without lights, the row names every status in words again.
+  const namesStatus =
+    isWokeStatus || props.lights === null || (lightMark === null && lightMustShow(light));
   const lightNode =
-    pendingSync || isWokeStatus || isParked || light === "idle" ? null : (
+    pendingSync || isWokeStatus || isParked || lightMark === null ? null : (
       <ThreadLightIndicator
-        light={light}
+        mark={lightMark}
         count={waitingCount}
         detail={
           light === "blocked" || light === "asking" || status === "limited"
@@ -1395,8 +1411,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     title: thread.title,
     statusLabel: pendingSync
       ? gt`Pending`
-      : answeredByManager
-        ? lightLabel(light, waitingCount)
+      : hasOwnLight
+        ? lightLabel(lightMark, waitingCount)
         : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
@@ -1677,14 +1693,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {runningSubagents}
       </SharedTooltipTrigger>
     ) : null;
-  const kindTint =
-    variant === "slim" || isParked ? null : (
-      <ThreadKindTint kind={props.kind} active={props.isActive} />
+  const colorTint =
+    variant === "slim" || isParked || props.color === null ? null : (
+      <ThreadColorTint mark={props.color} active={props.isActive} />
     );
   // These take the time's place, wherever the layout puts the time. The light says the rest.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
-  ) : isWokeStatus && topStatus ? (
+  ) : namesStatus && topStatus ? (
     <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
   ) : null;
   const startedAt = statusStartedAt(status, thread);
@@ -2037,7 +2053,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             />
           }
         >
-          {kindTint}
+          {colorTint}
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
             {inFolder ? null : (
@@ -2121,7 +2137,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                           ))}
                       {lightNode}
                     </span>
-                  ) : isWokeStatus && topStatus ? (
+                  ) : (isWokeStatus || (inFolder && namesStatus)) && topStatus ? (
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 text-xs font-medium",
@@ -2273,7 +2289,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
-        {kindTint}
+        {colorTint}
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div

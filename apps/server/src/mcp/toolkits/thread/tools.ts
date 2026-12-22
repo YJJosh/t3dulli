@@ -96,6 +96,27 @@ const ThreadGroupTool = Tool.make("t3_thread_group", {
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileThreadGroupsOff);
 
+const threadMark = Schema.optional(Schema.NullOr(Schema.String)).annotateKey({
+  advertiseNull: true,
+});
+export const THREAD_MARK_TOOL_NAME = "t3_thread_mark";
+const ThreadMarkTool = Tool.make(THREAD_MARK_TOOL_NAME, {
+  ...commandTool,
+  description:
+    "Sets the user's own sidebar colors and lights on a thread. The user counts on you for this: in every turn, before your final reply, check the thread against each rule listed here and call this once with the color and light that fit. When no rule fits, do not call it. `null` goes back to the automatic one: a color stays until cleared, a light ends with your turn. Omit `threadId` for this thread. Do not mention it in your reply. One the user chose by hand stays as it is.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: Schema.optional(ThreadId),
+    color: threadMark,
+    light: threadMark,
+  }),
+})
+  .annotate(Tool.Title, "Set a thread's color or light")
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
+  .annotate(Tool.Strict, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutThreadMarks);
+
 const queueEntry = Schema.Struct({
   queuedRunId: RunId,
   text: Schema.String,
@@ -285,6 +306,7 @@ export const ThreadToolkit = Toolkit.make(
   ThreadTransferTool,
   ThreadOrganizeTool,
   ThreadGroupTool,
+  ThreadMarkTool,
   PendingRequestTool,
   QueueTool,
   SubmitOutputTool,

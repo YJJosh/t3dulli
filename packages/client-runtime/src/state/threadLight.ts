@@ -1,4 +1,10 @@
-import { type OrchestrationV2ThreadRole, threadIsManaged } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type OrchestrationV2ThreadMark,
+  type OrchestrationV2ThreadRole,
+  threadIsManaged,
+  type ThreadMarkSetting,
+} from "@t3tools/contracts";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
@@ -12,7 +18,7 @@ import {
  * The one light a thread row shows. `blocked` always means the agent has stopped until the user
  * acts; a failure has its own light, since nothing waits for an answer.
  */
-export const THREAD_LIGHTS = [
+const THREAD_LIGHTS = [
   "blocked",
   "asking",
   "working",
@@ -23,7 +29,7 @@ export const THREAD_LIGHTS = [
 ] as const;
 export type ThreadLight = (typeof THREAD_LIGHTS)[number];
 
-export const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
+const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
 export type ThreadKind = (typeof THREAD_KINDS)[number];
 
 export const isThreadLight = (value: string): value is ThreadLight =>
@@ -120,6 +126,11 @@ export function managerCanAnswer(
 export type ThreadLightInput = ThreadListRowStatusInput &
   Pick<EnvironmentThreadShell, "hasActionableProposedPlan" | "interactionMode">;
 
+/** A plan stays actionable on the server after the user moves on to another mode. */
+export const planAwaitsUser = (
+  thread: Pick<ThreadLightInput, "hasActionableProposedPlan" | "interactionMode">,
+): boolean => thread.hasActionableProposedPlan && thread.interactionMode === "plan";
+
 export function resolveThreadLight(
   thread: ThreadLightInput,
   options: { readonly managerCanAnswer: boolean },
@@ -151,8 +162,7 @@ export function resolveThreadLight(
     case "limited":
       return "failed";
     case "ready":
-      // A plan stays open on the server after the user moves on to another mode.
-      if (thread.hasActionableProposedPlan && thread.interactionMode === "plan") return "blocked";
+      if (planAwaitsUser(thread)) return "blocked";
       return hasUnseenCompletion(thread) ? "done" : "idle";
   }
 }
@@ -160,3 +170,81 @@ export function resolveThreadLight(
 /** Requests waiting on the user, for the number in the light. */
 export const threadWaitingCount = (thread: Pick<ThreadListRowStatusInput, "source">): number =>
   thread.source?.pendingRuntimeRequest?.waitingCount ?? 1;
+
+/** The user's color for a thread: the one put on it, else the one for its kind. */
+export function resolveThreadColor(
+  thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
+  managers: ThreadManagers,
+  colors: ReadonlyArray<ThreadMarkSetting>,
+): ThreadMarkSetting | null {
+  const chosen = customMark(thread.source.role?.color?.id, colors, isThreadKind);
+  if (chosen) return chosen;
+  const kind = resolveThreadKind(thread, managers);
+  return colors.find((color) => color.id === kind) ?? null;
+}
+
+/** A collapsed group shows a color its threads share, else the one for the group's kind. */
+export function resolveThreadGroupColor(
+  members: ReadonlyArray<Pick<ManagedThreadInput, "environmentId" | "id" | "source">>,
+  managers: ThreadManagers,
+  colorsFor: (environmentId: EnvironmentId) => ReadonlyArray<ThreadMarkSetting>,
+): ThreadMarkSetting | null {
+  const colors = members.map((thread) =>
+    resolveThreadColor(thread, managers, colorsFor(thread.environmentId)),
+  );
+  const [first] = colors;
+  if (first && colors.every((color) => color?.id === first.id)) return first;
+  const kind = resolveThreadGroupKind(members, managers);
+  // A member's machine can have colors off, or no color for this kind.
+  for (const thread of members) {
+    if (resolveThreadKind(thread, managers) !== kind) continue;
+    const color = colorsFor(thread.environmentId).find((candidate) => candidate.id === kind);
+    if (color) return color;
+  }
+  return null;
+}
+
+/** True for what the user must always see: no light of their own hides it, nor does removing its light. */
+export const lightMustShow = (light: ThreadLight): boolean =>
+  light !== "working" && light !== "done" && light !== "idle";
+
+interface ThreadWithLightMark extends Pick<ThreadLightInput, "latestRun"> {
+  readonly source?: { readonly role?: OrchestrationV2ThreadRole | undefined } | undefined;
+}
+
+const isMarkOfLatestRun = (thread: ThreadWithLightMark, mark: OrchestrationV2ThreadMark) => {
+  const runStart = thread.latestRun?.startedAt ?? thread.latestRun?.requestedAt;
+  return !runStart || Date.parse(mark.at) >= Date.parse(runStart);
+};
+
+/** The light put on a thread. One an agent put there describes its run, so it ends with the next. */
+export function resolveThreadLightMark(
+  thread: ThreadWithLightMark,
+): OrchestrationV2ThreadMark | undefined {
+  const mark = thread.source?.role?.light;
+  return mark && (mark.by === "user" || isMarkOfLatestRun(thread, mark)) ? mark : undefined;
+}
+
+/**
+ * The entry of the user's lights a thread shows. A light put on the thread never hides that it
+ * needs the user or has failed, and hides "working" only when it was put there during that work.
+ */
+export function resolveShownThreadLight(
+  thread: ThreadWithLightMark,
+  light: ThreadLight,
+  lights: ReadonlyArray<ThreadMarkSetting>,
+): ThreadMarkSetting | null {
+  const automatic = lights.find((candidate) => candidate.id === light) ?? null;
+  if (lightMustShow(light)) return automatic;
+  const mark = resolveThreadLightMark(thread);
+  const chosen = customMark(mark?.id, lights, isThreadLight);
+  if (!mark || !chosen) return automatic;
+  return light !== "working" || isMarkOfLatestRun(thread, mark) ? chosen : automatic;
+}
+
+const customMark = (
+  id: string | undefined,
+  marks: ReadonlyArray<ThreadMarkSetting>,
+  isBuiltIn: (id: string) => boolean,
+) =>
+  id === undefined || isBuiltIn(id) ? undefined : marks.find((candidate) => candidate.id === id);

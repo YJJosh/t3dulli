@@ -20,6 +20,7 @@ import {
   type ThreadGroup,
   TurnItemId,
   withMessageSenderNote,
+  DEFAULT_THREAD_COLORS,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeSubagentChildThread } from "@t3tools/provider-core/server/subagentProjection";
@@ -49,6 +50,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ThreadForkService from "../orchestration-v2/ThreadForkService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import { resolveAgentThreadMarks } from "../orchestration-v2/threadMarks.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
@@ -460,6 +462,114 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       const read = yield* call(laptop, "t3_thread_read", { threadId: users });
       assert.equal(read.isError, false);
     }),
+  );
+
+  it.effect(
+    "an agent sets the user's own colors and lights, but never over the user's choice",
+    () =>
+      Effect.gen(function* () {
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = ThreadId.make("thread:marks");
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create:marks"),
+          threadId,
+          projectId,
+          title: "Fix the importer",
+          modelSelection: { instanceId, model: "gpt-5" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+        // An agent acts only from a thread with an active run.
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("start:marks"),
+          threadId,
+          messageId: MessageId.make("message:marks"),
+          text: "Fix it.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        const settings = {
+          threadColorsEnabled: true,
+          threadColors: [
+            ...DEFAULT_THREAD_COLORS,
+            { id: "bug", name: "Bug", color: "red", description: "The thread fixes a bug" },
+            { id: "mine", name: "Private", color: "pink", description: "" },
+          ],
+          threadLightsEnabled: false,
+          threadLights: [
+            { id: "review", name: "Review", color: "pink", description: "Ready to review" },
+          ],
+        } as const;
+        const agent: McpInvocationContext.McpInvocationScope = {
+          environmentId: EnvironmentId.make("environment:box"),
+          requestNamespace: "session:marks",
+          thread: { threadId, providerSessionId: "session", providerInstanceId: instanceId },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 0,
+          threadMarks: resolveAgentThreadMarks(settings),
+        };
+        const role = projections.getThreadShell(threadId).pipe(Effect.map((shell) => shell?.role));
+        const mark = (args: Record<string, unknown>) => call(agent, "t3_thread_mark", args);
+
+        // Built-in entries, ones without a rule, and lights that are off are not an agent's to set.
+        for (const args of [{ color: "manager" }, { color: "Private" }, { light: "Review" }])
+          assert.equal(failureCode(yield* mark(args)), "invalid_request");
+        assert.isUndefined((yield* role)?.color);
+
+        assert.equal((yield* mark({ color: "bug" })).isError, false);
+        assert.include((yield* role)?.color, { id: "bug", by: "agent" });
+        yield* mark({ color: null });
+        assert.isUndefined((yield* role)?.color);
+
+        yield* orchestrator.dispatch({
+          type: "thread.role.set",
+          commandId: CommandId.make("marks:by-user"),
+          threadId,
+          color: "mine",
+        });
+        assert.equal(failureCode(yield* mark({ color: "Bug" })), "invalid_request");
+        assert.include((yield* role)?.color, { id: "mine", by: "user" });
+
+        // With no rule left, a session that still knows the tool cannot clear the user's color.
+        const { threadMarks: _rules, ...withoutRules } = agent;
+        const refused = yield* Effect.flip(call(withoutRules, "t3_thread_mark", { color: null }));
+        assert.include(refused.message, "not found");
+        assert.include((yield* role)?.color, { id: "mine", by: "user" });
+
+        // The user's color stays, and the light named with it still lands.
+        const withLights = resolveAgentThreadMarks({ ...settings, threadLightsEnabled: true });
+        yield* call({ ...agent, threadMarks: withLights }, "t3_thread_mark", {
+          color: "Bug",
+          light: "review",
+        });
+        assert.include((yield* role)?.color, { id: "mine", by: "user" });
+        assert.include((yield* role)?.light, { id: "review", by: "agent" });
+
+        // A color the user has deleted since shows nowhere, so an agent may replace it.
+        yield* orchestrator.dispatch({
+          type: "thread.role.set",
+          commandId: CommandId.make("marks:deleted"),
+          threadId,
+          color: "deleted",
+        });
+        yield* mark({ color: "Bug" });
+        assert.include((yield* role)?.color, { id: "bug", by: "agent" });
+
+        // An agent on a linked machine can mark a thread here too.
+        const { threadMarks } = agent;
+        yield* call({ ...trusted, threadMarks }, "t3_thread_mark", { threadId, color: null });
+        assert.isUndefined((yield* role)?.color);
+      }),
   );
 
   it.effect("thread groups reach agents only while the Labs setting is on", () =>

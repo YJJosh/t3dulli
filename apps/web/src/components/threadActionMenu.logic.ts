@@ -1,8 +1,20 @@
-import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
+import type {
+  ContextMenuItem,
+  KeybindingCommand,
+  ThreadGroup,
+  ThreadMarkSetting,
+  ThreadRoleChange,
+} from "@t3tools/contracts";
+import {
+  isThreadKind,
+  isThreadLight,
+  resolveThreadLightMark,
+} from "@t3tools/client-runtime/state/thread-light";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
+import type { ThreadMarkSettings } from "../threadMarkSettings";
 
 export type ThreadActionMenuId =
   | "find"
@@ -17,6 +29,7 @@ export type ThreadActionMenuId =
   | "take-over"
   | "give-back"
   | "quick-question"
+  | ThreadMarkMenuId
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
@@ -39,6 +52,9 @@ export type ThreadActionMenuId =
   | "copy-thread-id"
   | "archive"
   | "delete";
+
+/** `color:<id>` puts that color on the thread, `color:` goes back to the automatic one. */
+type ThreadMarkMenuId = "color" | `color:${string}` | "light" | `light:${string}`;
 
 /** `group` opens the dialog. `group:<id>` joins that group. `groups` is the submenu itself. */
 export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
@@ -104,6 +120,85 @@ export function buildDraftActionMenuItems(
   ];
 }
 
+interface ThreadMarkChoice {
+  /** The user's own entries. T3 decides when the built-in ones apply. */
+  readonly options: ReadonlyArray<Pick<ThreadMarkSetting, "id" | "name">>;
+  readonly chosen: string | null;
+}
+export interface ThreadMarkChoices {
+  readonly color: ThreadMarkChoice;
+  readonly light: ThreadMarkChoice;
+}
+
+export function resolveThreadMarkChoices(
+  settings: ThreadMarkSettings,
+  thread: Parameters<typeof resolveThreadLightMark>[0],
+): ThreadMarkChoices {
+  const choice = (options: ReadonlyArray<ThreadMarkSetting>, id: string | undefined) => ({
+    options,
+    chosen: options.some((mark) => mark.id === id) ? (id ?? null) : null,
+  });
+  return {
+    color: choice(
+      settings.threadColorsEnabled
+        ? settings.threadColors.filter((mark) => !isThreadKind(mark.id))
+        : [],
+      thread.source?.role?.color?.id,
+    ),
+    light: choice(
+      settings.threadLightsEnabled
+        ? settings.threadLights.filter((mark) => !isThreadLight(mark.id))
+        : [],
+      resolveThreadLightMark(thread)?.id,
+    ),
+  };
+}
+
+/** What a color or light menu entry changes, or null for any other entry. */
+export function threadMarkChange(action: string): ThreadRoleChange | null {
+  const match = /^(color|light):(.*)$/.exec(action);
+  if (!match) return null;
+  const id = match[2] || null;
+  return match[1] === "color" ? { color: id } : { light: id };
+}
+
+function buildThreadMarkItems(
+  marks: ThreadMarkChoices,
+  resolve: MessageResolver,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
+  const submenu = (
+    kind: "color" | "light",
+    label: string,
+    icon: string,
+  ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> =>
+    marks[kind].options.length === 0
+      ? []
+      : [
+          {
+            id: kind,
+            label,
+            icon,
+            children: [
+              {
+                id: `${kind}:` as const,
+                label: resolve(msg({ context: "T3 picks the thread's color or light" })`Automatic`),
+                checked: marks[kind].chosen === null,
+              },
+              ...marks[kind].options.map((mark, index) => ({
+                id: `${kind}:${mark.id}` as const,
+                label: mark.name || resolve(msg("Untitled")),
+                checked: marks[kind].chosen === mark.id,
+                ...(index === 0 ? { separatorBefore: true } : {}),
+              })),
+            ],
+          },
+        ];
+  return [
+    ...submenu("color", resolve(msg({ context: "submenu, the thread's color" })`Color`), "square"),
+    ...submenu("light", resolve(msg({ context: "submenu, the thread's light" })`Light`), "circle"),
+  ];
+}
+
 export interface ThreadActionMenuState {
   readonly canOperate: boolean;
   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
@@ -124,6 +219,7 @@ export interface ThreadActionMenuState {
   /** Whether the thread's manager answers for it. Null for a thread without a manager. */
   readonly managed: boolean | null;
   readonly quickQuestion: boolean;
+  readonly marks: ThreadMarkChoices;
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
   readonly isRegeneratingTitle: boolean;
@@ -450,6 +546,7 @@ export function buildSidebarThreadMenuItems(
     ...buildThreadRoleItems(state, resolve).map(({ icon: _icon, checked, ...item }) =>
       checked ? { ...item, checked } : item,
     ),
+    ...buildThreadMarkItems(state.marks, resolve).map(({ icon: _icon, ...item }) => item),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.grouped !== undefined
@@ -639,6 +736,7 @@ export function buildThreadActionMenuItems(
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
     ...buildThreadRoleItems(state, resolve),
+    ...buildThreadMarkItems(state.marks, resolve),
     {
       id: "rename",
       label: resolve(msg("Rename thread")),

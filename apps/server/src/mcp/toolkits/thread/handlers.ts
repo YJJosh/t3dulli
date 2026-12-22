@@ -5,6 +5,7 @@ import {
   type ProviderUserInputAnswers,
   type RuntimeRequestId,
   ThreadId,
+  type OrchestrationV2ThreadMark,
   type OrchestrationV2ThreadProjection,
   type RunId,
   OrchestratorMcpFailure,
@@ -33,6 +34,7 @@ import type * as ThreadManagement from "../../../orchestration-v2/ThreadManageme
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
+import type { AgentThreadMark } from "../../../orchestration-v2/threadMarks.ts";
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
 import { ThreadToolkit } from "./tools.ts";
@@ -194,6 +196,23 @@ const threadGroupsOn = McpInvocationContext.McpInvocationContext.pipe(
         ),
   ),
 );
+
+/** The id of the mark an agent named, or what it may choose from. */
+const threadMarkId = Effect.fn("mcp.threadMarkId")(function* (
+  kind: "color" | "light",
+  marks: ReadonlyArray<AgentThreadMark>,
+  name: string | null | undefined,
+) {
+  if (name === undefined || name === null) return name;
+  const wanted = name.replaceAll(/\s+/g, " ").trim().toLowerCase();
+  const mark = marks.find((candidate) => candidate.name.toLowerCase() === wanted);
+  if (mark) return mark.id;
+  const names = marks.map((candidate) => `"${candidate.name}"`).join(", ");
+  return yield* new OrchestratorMcpFailure({
+    code: "invalid_request",
+    message: `There is no ${kind} "${name}" for agents to set on this machine. ${names ? `Use one of: ${names}.` : `The user has none.`}`,
+  });
+});
 
 export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   run_scheduled_task_now: McpToolAccess.writesEnvironment((input) =>
@@ -542,6 +561,62 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           command = { ...common, type: `thread.${input.action}` };
       }
       const result = yield* threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
+      return { sequence: result.sequence };
+    }),
+  ),
+  t3_thread_mark: writesThread((input) =>
+    Effect.gen(function* () {
+      const { threadMarks } = yield* McpInvocationContext.McpInvocationContext;
+      if (threadMarks === undefined)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "The user has no colors or lights for agents to set on this machine.",
+        });
+      const color = yield* threadMarkId("color", threadMarks.colors, input.color);
+      const light = yield* threadMarkId("light", threadMarks.lights, input.light);
+      if (color === undefined && light === undefined)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Give `color` or `light`.",
+        });
+      const { threads, projection } = yield* readThread(input.threadId);
+      const { role } = projection.thread;
+      const isUsers = (mark: OrchestrationV2ThreadMark | undefined) =>
+        mark?.by === "user" && threadMarks.existingIds.has(mark.id);
+      const isDeleted = (mark: OrchestrationV2ThreadMark | undefined) =>
+        mark?.by === "user" && !threadMarks.existingIds.has(mark.id);
+      const change = {
+        ...(color === undefined || isUsers(role?.color) ? {} : { color }),
+        ...(light === undefined || isUsers(role?.light) ? {} : { light }),
+      };
+      if (Object.keys(change).length === 0)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "The user chose this by hand. Nothing changed; leave it.",
+        });
+      // One the user has deleted since shows nowhere, so it makes way like an empty one.
+      const stale = {
+        ...("color" in change && isDeleted(role?.color) ? { color: null } : {}),
+        ...("light" in change && isDeleted(role?.light) ? { light: null } : {}),
+      };
+      if (Object.keys(stale).length > 0)
+        yield* threads
+          .dispatch({
+            commandId: yield* newCommandId(),
+            threadId: projection.thread.id,
+            type: "thread.role.set",
+            ...stale,
+          })
+          .pipe(Effect.mapError(dispatchFailure));
+      const result = yield* threads
+        .dispatch({
+          commandId: yield* newCommandId(),
+          threadId: projection.thread.id,
+          type: "thread.role.set",
+          ...change,
+          markedBy: "agent",
+        })
+        .pipe(Effect.mapError(dispatchFailure));
       return { sequence: result.sequence };
     }),
   ),

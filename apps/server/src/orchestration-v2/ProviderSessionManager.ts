@@ -103,6 +103,7 @@ import {
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import { buildThreadMarkInstructions } from "./threadMarks.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
 
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
@@ -3961,6 +3962,15 @@ export const layerWithOptions = (
                       instructionCharacters: profileInstructions.length,
                       mcpServers: profileServers.map((server) => server.name),
                     });
+                  const markInstructions = Option.isNone(serverSettings)
+                    ? undefined
+                    : yield* serverSettings.value.getSettings.pipe(
+                        Effect.map(buildThreadMarkInstructions),
+                        Effect.orElseSucceed(() => undefined),
+                      );
+                  const sessionInstructions = [profileInstructions, markInstructions]
+                    .filter(Boolean)
+                    .join("\n\n");
                   const prepared = yield* prepareMcpSession(
                     input.threadId,
                     input.modelSelection.instanceId,
@@ -4009,7 +4019,9 @@ export const layerWithOptions = (
                         runtimePolicy: input.runtimePolicy,
                         promptSuggestions: promptSuggestionsEnabled,
                         backgroundCompaction: backgroundCompactionEnabled,
-                        ...(profileInstructions === undefined ? {} : { profileInstructions }),
+                        ...(sessionInstructions === ""
+                          ? {}
+                          : { profileInstructions: sessionInstructions }),
                         ...(providerSettings === undefined ? {} : { providerSettings }),
                         ...(profileSkillDirectories?.length ? { profileSkillDirectories } : {}),
                         ...(input.resumeFromSession === undefined

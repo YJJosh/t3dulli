@@ -107,6 +107,7 @@ import {
 } from "../ui/dialog";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { useScopedSettings } from "./useScopedSettings";
 
 function saveLayout(layout: SidebarRowLayout) {
   updateClientSettings({
@@ -697,6 +698,7 @@ function PreviewWidthHandle(props: {
 function PreviewSidebar(props: { layout: SidebarRowLayout }) {
   const gt = useGT();
   const m = useMessages();
+  const marks = useScopedSettings();
   const environmentId = usePrimaryEnvironmentId();
   const multiplePullRequestsSupported = useSupportsMultiplePullRequests(environmentId);
   const environments = useEnvironmentIdentities();
@@ -787,7 +789,12 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 preview
                 thread={sample.thread}
                 variant="card"
-                kind="own"
+                color={
+                  marks.threadColorsEnabled
+                    ? (marks.threadColors.find((color) => color.id === "own") ?? null)
+                    : null
+                }
+                lights={marks.threadLightsEnabled ? marks.threadLights : null}
                 managerCanAnswer={false}
                 layout={layout}
                 variantAction="settle"

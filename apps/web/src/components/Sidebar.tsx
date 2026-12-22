@@ -208,6 +208,8 @@ import {
   canMarkLatestRunUnread,
   joinMenuGroups,
   isThreadTriageAction,
+  resolveThreadMarkChoices,
+  threadMarkChange,
   threadActionRequiresOperate,
 } from "./threadActionMenu.logic";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
@@ -284,11 +286,13 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
-import { SidebarThreadFilters } from "./sidebar/SidebarThreadFilters";
+import { resolveThreadFilterChoices, SidebarThreadFilters } from "./sidebar/SidebarThreadFilters";
+import { DEFAULT_THREAD_MARK_SETTINGS } from "../threadMarkSettings";
 import {
   indexThreadManagers,
   managerCanAnswer,
-  resolveThreadKind,
+  resolveShownThreadLight,
+  resolveThreadColor,
   resolveThreadLight,
 } from "@t3tools/client-runtime/state/thread-light";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
@@ -1300,9 +1304,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
   const hiddenThreadLights = useUiStateStore((store) => store.sidebarHiddenThreadLights);
   const hiddenThreadKinds = useUiStateStore((store) => store.sidebarHiddenThreadKinds);
-  const hasThreadFilter = hiddenThreadLights.length > 0 || hiddenThreadKinds.length > 0;
+  const marksFor = (environmentId: EnvironmentId) =>
+    serverConfigs.get(environmentId)?.settings ?? DEFAULT_THREAD_MARK_SETTINGS;
+  const filterChoices = resolveThreadFilterChoices(
+    serverConfigs.size === 0
+      ? [DEFAULT_THREAD_MARK_SETTINGS]
+      : [...serverConfigs.keys()].map(marksFor),
+  );
+  // A color or light that is off or gone has no checkbox left, so it must not hide threads.
+  const hidesThreadColor = filterChoices.colors.some((mark) => hiddenThreadKinds.includes(mark.id));
+  const hidesThreadLight = filterChoices.lights.some((mark) =>
+    hiddenThreadLights.includes(mark.id),
+  );
+  const hasThreadFilter = hidesThreadColor || hidesThreadLight;
   const filterLastVisitedAtById = useUiStateStore((store) =>
-    hiddenThreadLights.length > 0 ? store.threadLastVisitedAtById : null,
+    hidesThreadLight ? store.threadLastVisitedAtById : null,
   );
   // A manager can sit on a machine the list hides, so the index reads every thread.
   const threadManagers = indexThreadManagers(allThreads);
@@ -1310,21 +1326,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isHiddenByFilter =
     !hasThreadFilter || isSearchingThreads
       ? null
-      : (thread: EnvironmentThreadShell) =>
-          threadShellKey(thread) !== routeRowThreadKey &&
-          (hiddenThreadKinds.includes(resolveThreadKind(thread, threadManagers)) ||
-            hiddenThreadLights.includes(
-              resolveThreadLight(
-                {
-                  ...thread,
-                  lastVisitedAt: resolveThreadLastVisitedAt(
-                    thread.lastVisitedAt,
-                    filterLastVisitedAtById?.[threadShellKey(thread)],
-                  ),
-                },
-                { managerCanAnswer: managerCanAnswer(thread, threadManagers) },
+      : (thread: EnvironmentThreadShell) => {
+          if (threadShellKey(thread) === routeRowThreadKey) return false;
+          const settings = marksFor(thread.environmentId);
+          if (hidesThreadColor && settings.threadColorsEnabled) {
+            const color = resolveThreadColor(thread, threadManagers, settings.threadColors);
+            if (color && hiddenThreadKinds.includes(color.id)) return true;
+          }
+          if (!hidesThreadLight || !settings.threadLightsEnabled) return false;
+          const light = resolveThreadLight(
+            {
+              ...thread,
+              lastVisitedAt: resolveThreadLastVisitedAt(
+                thread.lastVisitedAt,
+                filterLastVisitedAtById?.[threadShellKey(thread)],
               ),
-            ));
+            },
+            { managerCanAnswer: managerCanAnswer(thread, threadManagers) },
+          );
+          const shown = resolveShownThreadLight(thread, light, settings.threadLights);
+          const lightId = shown?.id ?? (light === "idle" ? light : null);
+          return lightId !== null && hiddenThreadLights.includes(lightId);
+        };
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -3538,6 +3561,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             isPoppedOut: wasPoppedOut,
             managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
             quickQuestion: thread.source.role?.quickQuestion === true,
+            marks: resolveThreadMarkChoices(marksFor(thread.environmentId), thread),
             ...(threadKey === routeThreadKey
               ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
               : {}),
@@ -3594,6 +3618,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   messages,
                 );
           if (preset) attemptSnooze(threadRef, preset);
+          return;
+        }
+        const markChange = threadMarkChange(clicked.value);
+        if (markChange) {
+          void attemptSetRole(threadRef, markChange);
           return;
         }
         switch (clicked.value) {
@@ -3923,7 +3952,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           >
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
-              threadFilters={<SidebarThreadFilters />}
+              threadFilters={<SidebarThreadFilters choices={filterChoices} />}
               projectScope={
                 <SidebarProjectScopeMenu
                   environments={environments}
@@ -4239,6 +4268,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
+                      const marks = marksFor(thread.environmentId);
                       const rowVariant = outline
                         ? "outline"
                         : folderRow
@@ -4274,7 +4304,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           groupTint={
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                           }
-                          kind={resolveThreadKind(thread, threadManagers)}
+                          color={
+                            marks.threadColorsEnabled
+                              ? resolveThreadColor(thread, threadManagers, marks.threadColors)
+                              : null
+                          }
+                          lights={marks.threadLightsEnabled ? marks.threadLights : null}
                           managerCanAnswer={managerCanAnswer(thread, threadManagers)}
                           layout={rowLayout}
                           section={section}
@@ -4386,6 +4421,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             key={outline.id}
                             outline={outline}
                             managers={threadManagers}
+                            marksFor={marksFor}
                             tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}

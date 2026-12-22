@@ -31,7 +31,9 @@ import {
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
   isThreadTriageAction,
+  resolveThreadMarkChoices,
   threadActionRequiresOperate,
+  threadMarkChange,
   type ThreadActionMenuId,
   type ThreadActionMenuState,
 } from "../components/threadActionMenu.logic";
@@ -50,6 +52,7 @@ import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orc
 import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
+  readThreadMarkSettings,
   readEnvironmentSupportsAutoSettleOptOut,
   readProjects,
   readThreadShell,
@@ -171,6 +174,7 @@ export function useThreadActionMenu(input: {
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
         managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
         quickQuestion: thread.source.role?.quickQuestion === true,
+        marks: resolveThreadMarkChoices(readThreadMarkSettings(threadRef.environmentId), thread),
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
@@ -239,6 +243,13 @@ export function useThreadActionMenu(input: {
           failureToast(title, squashAtomCommandFailure(result), m);
         }
       };
+      const markChange = threadMarkChange(action);
+      if (markChange) {
+        await reportFailure(m(msg("Failed to update thread")), () =>
+          setThreadRole(threadRef, markChange),
+        );
+        return;
+      }
       switch (action) {
         case "group":
           openThreadGroupDialog({ kind: "add", threads: [thread] });

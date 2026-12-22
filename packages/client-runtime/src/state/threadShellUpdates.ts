@@ -80,8 +80,13 @@ export const setAutoSettle =
   });
 
 export const setRole =
-  (input: Pick<SetThreadRoleInput, "takenOver" | "quickQuestion">): ThreadShellUpdate =>
-  (thread) => ({ ...thread, role: applyThreadRoleChange(thread.role, input) });
+  (
+    input: Pick<SetThreadRoleInput, "takenOver" | "quickQuestion" | "color" | "light">,
+  ): ThreadShellUpdate =>
+  (thread, now) => ({
+    ...thread,
+    role: applyThreadRoleChange(thread.role, input, DateTime.formatIso(now)),
+  });
 
 export const pin =
   (input: Pick<PinThreadInput, "orderKey">): ThreadShellUpdate =>

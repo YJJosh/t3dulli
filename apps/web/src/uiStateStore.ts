@@ -1,11 +1,5 @@
 import { Debouncer } from "@tanstack/react-pacer";
 import { EnvironmentId, PullRequestMergeMethod } from "@t3tools/contracts";
-import {
-  isThreadKind,
-  isThreadLight,
-  type ThreadKind,
-  type ThreadLight,
-} from "@t3tools/client-runtime/state/thread-light";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
@@ -47,8 +41,9 @@ export interface UiProjectState {
   sidebarProjectScopeKeys: string[];
   sidebarExcludedEnvironmentIds: EnvironmentId[];
   /** Hidden rather than shown, so a light or kind added later starts visible. */
-  sidebarHiddenThreadLights: ThreadLight[];
-  sidebarHiddenThreadKinds: ThreadKind[];
+  /** Ids from the settings' lists. One no machine lists any more hides nothing. */
+  sidebarHiddenThreadLights: string[];
+  sidebarHiddenThreadKinds: string[];
 }
 
 export interface UiThreadState {
@@ -161,12 +156,8 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarExcludedEnvironmentIds: sanitizeStringArray(parsed.sidebarExcludedEnvironmentIds).filter(
       isEnvironmentId,
     ),
-    sidebarHiddenThreadLights: sanitizeStringArray(parsed.sidebarHiddenThreadLights).filter(
-      isThreadLight,
-    ),
-    sidebarHiddenThreadKinds: sanitizeStringArray(parsed.sidebarHiddenThreadKinds).filter(
-      isThreadKind,
-    ),
+    sidebarHiddenThreadLights: sanitizeStringArray(parsed.sidebarHiddenThreadLights),
+    sidebarHiddenThreadKinds: sanitizeStringArray(parsed.sidebarHiddenThreadKinds),
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),

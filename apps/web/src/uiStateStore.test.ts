@@ -76,7 +76,7 @@ describe("parsePersistedState", () => {
         invalid: "no" as unknown as boolean,
       },
       projectOrder: ["physical-b", "", "physical-a", "physical-b"],
-      sidebarHiddenThreadLights: ["working", "not-a-light"],
+      sidebarHiddenThreadLights: ["working", "", "working"],
       threadLastVisitedAtById: {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
         invalid: "not-a-date",
