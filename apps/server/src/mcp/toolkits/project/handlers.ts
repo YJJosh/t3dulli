@@ -677,6 +677,18 @@ const launchesThread = McpToolAccess.startsThreads(
             }),
         createdBy: "agent",
         creationSource: "mcp",
+        ...(input.delegatedFrom !== undefined || input.workflowRun !== undefined
+          ? {}
+          : caller !== undefined
+            ? { managedBy: { threadId: caller.id } }
+            : scope.client?.senderThread !== undefined
+              ? {
+                  managedBy: {
+                    threadId: scope.client.senderThread.threadId,
+                    environmentId: scope.client.senderThread.environmentId,
+                  },
+                }
+              : {}),
         ...(linkOrigin === undefined ? {} : { linkOrigin }),
         // Kept only alongside linkOrigin: thread.create drops it otherwise.
         ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),

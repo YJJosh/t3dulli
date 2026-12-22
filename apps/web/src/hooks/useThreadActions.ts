@@ -20,6 +20,7 @@ import {
   type ScopedThreadRef,
   ThreadId,
   sessionGrantsScope,
+  type ThreadRoleChange,
 } from "@t3tools/contracts";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
@@ -368,6 +369,9 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const unpinThreadMutation = useOrchestrationCommand(threadEnvironment.unpin, {
+    reportFailure: false,
+  });
+  const setThreadRoleMutation = useOrchestrationCommand(threadEnvironment.setRole, {
     reportFailure: false,
   });
   const setThreadAutoSettleMutation = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
@@ -1261,6 +1265,11 @@ export function useThreadActions() {
     reorderActiveThread,
     markThreadUnread,
     setThreadAutoSettle,
+    setThreadRole: (target: ScopedThreadRef, change: ThreadRoleChange) =>
+      setThreadRoleMutation({
+        environmentId: target.environmentId,
+        input: { threadId: target.threadId, ...change },
+      }),
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({
         environmentId: target.environmentId,

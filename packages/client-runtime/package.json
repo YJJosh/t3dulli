@@ -560,6 +560,10 @@
       "types": "./src/state/threadStatus.ts",
       "default": "./src/state/threadStatus.ts"
     },
+    "./state/thread-light": {
+      "types": "./src/state/threadLight.ts",
+      "default": "./src/state/threadLight.ts"
+    },
     "./state/thread-list-environments": {
       "types": "./src/state/threadListEnvironments.ts",
       "default": "./src/state/threadListEnvironments.ts"

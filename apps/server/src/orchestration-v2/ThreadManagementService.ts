@@ -116,6 +116,7 @@ export function withCreationProvenance(
         initialMessage: _initialMessage,
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
+        managedBy: _managedBy,
         ...rest
       } = command;
       return { ...rest, ...provenance };

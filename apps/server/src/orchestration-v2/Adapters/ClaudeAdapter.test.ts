@@ -217,6 +217,11 @@ interface ClaudeTurnOptions {
   readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
 }
 
+/** Its manager reads questions while the run waits on them, so they block. */
+const MANAGED_THREAD = {
+  role: { managedBy: { threadId: ThreadId.make("thread-claude-manager") } },
+} satisfies Partial<OrchestrationV2AppThread>;
+
 // A Claude home holding a saved conversation for each id, so resumeThread accepts them.
 const savedClaudeHome = Effect.fn("ClaudeAdapter.test.savedClaudeHome")(function* (
   ...nativeIds: ReadonlyArray<string>
@@ -1765,7 +1770,7 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     () =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
-        const turn = yield* h.startTurn("continue");
+        const turn = yield* h.startTurn("continue", { appThread: MANAGED_THREAD });
 
         const safetyReason =
           "Dangerous rm operation not ruled out — the shell may read this command differently than it was parsed";
@@ -2475,6 +2480,43 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("keeps working past a question on the user's own thread and leaves it answerable", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Deploy it.");
+      const question = "Where should this deploy?";
+      const result = yield* h.claude.requestToolPermission({
+        toolName: "AskUserQuestion",
+        toolInput: {
+          questions: [
+            {
+              header: "Target",
+              question,
+              options: [
+                { label: "Production", description: "Deploy to production." },
+                { label: "Staging", description: "Deploy to staging." },
+              ],
+              multiSelect: false,
+            },
+          ],
+        },
+      });
+      assert.equal(result?.behavior, "allow");
+      const pending = yield* h.harness.awaitRequest((r) => r.kind === "user_input");
+      assert.deepEqual(pending.responseCapability, { type: "message" });
+
+      yield* h.claude.emit(F.result({ result: "Done.", userMessageUuid: h.claude.promptUuid(0) }));
+      yield* h.awaitTerminal(1);
+      assert.deepEqual(
+        h.harness
+          .eventsOf("runtime_request.updated")
+          .filter((e) => e.runtimeRequest.id === pending.id)
+          .map((e) => e.runtimeRequest.status),
+        ["pending"],
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect.each([
     { card: "an approval", toolName: "Bash", toolInput: { command: "echo probe" } },
     {
@@ -2497,7 +2539,7 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
   ])("closes $card card when Claude withdraws its request", ({ toolName, toolInput }) =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "approval-required" } });
-      yield* h.startTurn("Run the probe.");
+      yield* h.startTurn("Run the probe.", { appThread: MANAGED_THREAD });
       // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- Claude, not the test fiber, withdraws the request.
       const withdrawal = new AbortController();
       const perm = yield* h.claude

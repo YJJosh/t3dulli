@@ -47,6 +47,17 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 
 const NOOP_USE_ARTIFACT_TEMPLATE = () => {};
 const EMPTY_PENDING_APPROVALS: ReadonlyArray<PendingApproval> = [];
+
+function rowRequestIds(row: MessagesTimelineRow): ReadonlyArray<string> {
+  const entries =
+    row.kind === "work" ? row.groupedEntries : row.kind === "work-live" ? [row.entry] : [];
+  return entries.flatMap((entry) => {
+    const item = entry.projectedItem?.item;
+    return item?.type === "approval_request" || item?.type === "user_input_request"
+      ? [item.requestId]
+      : [];
+  });
+}
 const EMPTY_RESPONDING_REQUEST_IDS: TimelineRowSharedState["respondingRequestIds"] = [];
 
 const NOOP_OPEN_ATTACHMENT = (_attachment: ChatFileAttachment) => {};
@@ -74,7 +85,7 @@ import {
   type LegendListRef,
   type MaintainScrollAtEndOptions,
 } from "@legendapp/list/react";
-import { type PendingApproval, type TimelineEntry } from "../../session-logic";
+import { type PendingApproval, type RequestAnchor, type TimelineEntry } from "../../session-logic";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import { type ChatFileAttachment, type TurnDiffSummary } from "../../types";
 import {
@@ -390,6 +401,8 @@ interface MessagesTimelineProps {
 export interface TimelineTurnNavigation {
   /** Jumps like the minimap arrows; false when there is no turn that way. */
   step(direction: "previous" | "next"): boolean;
+  /** Scrolls to where the agent asked; false when that part of the chat is not loaded. */
+  revealRequest(request: RequestAnchor): boolean;
 }
 
 export function MessagesTimeline(props: MessagesTimelineProps) {
@@ -1031,6 +1044,26 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const minimapRef = useRef<ComponentRef<typeof TimelineMinimap>>(null);
   useImperativeHandle(turnNavigationRef, () => ({
     step: (direction) => minimapRef.current?.step(direction) ?? false,
+    revealRequest: (request) => {
+      const asking = rows.findIndex((row) =>
+        rowRequestIds(row).some((id) => id === request.requestId),
+      );
+      // A waiting question has no row of its own, so show what the agent did right before it.
+      const index =
+        asking !== -1
+          ? asking
+          : rows.findLastIndex(
+              (row) => row.createdAt !== null && row.createdAt <= request.createdAt,
+            );
+      if (index === -1) return false;
+      navigateTimeline();
+      void listRef.current?.scrollToIndex({
+        index,
+        animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+      });
+      return true;
+    },
   }));
   const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
     if (anchorMessageId !== null && info.anchorIndex !== undefined) {

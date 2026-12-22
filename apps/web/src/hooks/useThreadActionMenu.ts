@@ -20,6 +20,8 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   type ContextMenuSource,
+  threadHasManager,
+  threadIsManaged,
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
@@ -104,6 +106,7 @@ export function useThreadActionMenu(input: {
     pinThread,
     confirmAndUnpinThread,
     setThreadAutoSettle,
+    setThreadRole,
     archiveThread,
     deleteThread,
     markThreadUnread,
@@ -166,6 +169,8 @@ export function useThreadActionMenu(input: {
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
+        managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
+        quickQuestion: thread.source.role?.quickQuestion === true,
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
@@ -313,6 +318,19 @@ export function useThreadActionMenu(input: {
           );
           return;
         }
+        case "take-over":
+        case "give-back":
+          await reportFailure(m(msg("Failed to update thread")), () =>
+            setThreadRole(threadRef, { takenOver: action === "take-over" }),
+          );
+          return;
+        case "quick-question":
+          await reportFailure(m(msg("Failed to update thread")), () =>
+            setThreadRole(threadRef, {
+              quickQuestion: thread.source.role?.quickQuestion !== true,
+            }),
+          );
+          return;
         case "auto-settle:enabled":
         case "auto-settle:disabled":
           await reportFailure(m(msg("Failed to update auto-settle")), () =>

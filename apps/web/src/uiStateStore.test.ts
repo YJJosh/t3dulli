@@ -15,6 +15,8 @@ import {
 function makeUiState(overrides: Partial<UiState> = {}): UiState {
   return {
     projectExpandedById: {},
+    sidebarHiddenThreadLights: [],
+    sidebarHiddenThreadKinds: [],
     projectOrder: [],
     sidebarProjectScopeKeys: [],
     sidebarExcludedEnvironmentIds: [],
@@ -74,6 +76,7 @@ describe("parsePersistedState", () => {
         invalid: "no" as unknown as boolean,
       },
       projectOrder: ["physical-b", "", "physical-a", "physical-b"],
+      sidebarHiddenThreadLights: ["working", "not-a-light"],
       threadLastVisitedAtById: {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
         invalid: "not-a-date",
@@ -92,6 +95,8 @@ describe("parsePersistedState", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
+      sidebarHiddenThreadLights: ["working"],
+      sidebarHiddenThreadKinds: [],
       pullRequestMergeMethod: "merge",
     });
   });
@@ -167,6 +172,8 @@ describe("uiStateStore persistence", () => {
   it("persists raw UI preferences including thread visit markers", () => {
     const state = makeUiState({
       sidebarExcludedEnvironmentIds: [EnvironmentId.make("studio")],
+      sidebarHiddenThreadLights: ["working"],
+      sidebarHiddenThreadKinds: ["managed"],
       projectExpandedById: {
         logical: false,
       },
@@ -194,6 +201,8 @@ describe("uiStateStore persistence", () => {
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
       sidebarExcludedEnvironmentIds: ["studio"],
+      sidebarHiddenThreadLights: ["working"],
+      sidebarHiddenThreadKinds: ["managed"],
       pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({

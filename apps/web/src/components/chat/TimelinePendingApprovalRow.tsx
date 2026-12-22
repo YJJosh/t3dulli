@@ -4,10 +4,12 @@ import {
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
-import { memo, use } from "react";
+import { type ComponentProps, memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
+import { cn } from "~/lib/utils";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { ApprovalText } from "./ApprovalText";
@@ -26,7 +28,12 @@ const APPROVAL_PRESENTATION = {
   "mcp-elicitation": { label: msg("App access approval"), detailLabel: msg("App access request") },
 } satisfies Record<PendingApproval["requestKind"], { label: string; detailLabel: string | Msg }>;
 
-/** A pending approval as one card: what is asked, the request itself, then the answers. */
+const approvalLabel = (approval: PendingApproval) =>
+  approval.pushHooks
+    ? PUSH_HOOKS_APPROVAL_LABEL
+    : APPROVAL_PRESENTATION[approval.requestKind].label;
+
+/** A pending approval in the timeline. Without a responder the composer holds the answers. */
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
   approval,
 }: {
@@ -35,17 +42,63 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const { respondingRequestIds, canOperateThread, onRespondToApproval, activeThreadEnvironmentId } =
     use(TimelineRowCtx);
   const m = useMessages();
+  if (!onRespondToApproval) {
+    return (
+      <div
+        data-v2-item-type="approval_request"
+        className="my-1.5 flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground"
+      >
+        <ShieldIcon aria-hidden className="size-4 shrink-0 text-warning" />
+        <span className="min-w-0 truncate">
+          {m(approvalLabel(approval))} · <T>answer it below</T>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <PendingApprovalCard
+      approval={approval}
+      environmentId={activeThreadEnvironmentId}
+      canOperateThread={canOperateThread}
+      isResponding={respondingRequestIds.includes(approval.requestId)}
+      onRespondToApproval={onRespondToApproval}
+      className="my-1.5 rounded-xl border border-border/60 bg-card p-3"
+    />
+  );
+});
+
+/** What is asked, the request itself, then the answers. */
+export function PendingApprovalCard({
+  approval,
+  environmentId,
+  canOperateThread,
+  isResponding,
+  onRespondToApproval,
+  onShowInChat,
+  className,
+}: {
+  approval: PendingApproval;
+  environmentId: EnvironmentId;
+  canOperateThread: boolean;
+  isResponding: boolean;
+  onRespondToApproval:
+    | ComponentProps<typeof ComposerPendingApprovalActions>["onRespondToApproval"]
+    | undefined;
+  onShowInChat?: (() => void) | undefined;
+  className: string;
+}) {
+  const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
-  const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
+  const label = approvalLabel(approval);
   const canRespond = approval.responseCapability === "live";
   return (
     <div
       role="group"
       aria-label={m(label)}
       data-v2-item-type="approval_request"
-      className="my-1.5 flex min-w-0 flex-col gap-2.5 rounded-xl border border-border/60 bg-card p-3 text-xs"
+      className={cn("flex min-w-0 flex-col gap-2.5 text-xs", className)}
     >
       <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
         <div className="flex min-w-0 flex-1 items-start gap-2">
@@ -76,6 +129,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
             </Popover>
           </span>
         ) : null}
+        {onShowInChat ? (
+          <InlineButton tone="muted" onClick={onShowInChat}>
+            {m(msg("Show in chat"))}
+          </InlineButton>
+        ) : null}
       </div>
       <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-2.5 py-2">
         {pushHooks ? (
@@ -102,10 +160,10 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
         onRespondToApproval ? (
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <ComposerPendingApprovalActions
-              environmentId={activeThreadEnvironmentId}
+              environmentId={environmentId}
               requestId={approval.requestId}
               disabled={!canOperateThread}
-              isResponding={respondingRequestIds.includes(approval.requestId)}
+              isResponding={isResponding}
               canRespond={canRespond}
               options={approval.options}
               onRespondToApproval={onRespondToApproval}
@@ -119,4 +177,4 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
       )}
     </div>
   );
-});
+}

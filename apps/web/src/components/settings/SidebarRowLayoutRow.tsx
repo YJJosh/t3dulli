@@ -787,6 +787,8 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 preview
                 thread={sample.thread}
                 variant="card"
+                kind="own"
+                managerCanAnswer={false}
                 layout={layout}
                 variantAction="settle"
                 settlementSupported

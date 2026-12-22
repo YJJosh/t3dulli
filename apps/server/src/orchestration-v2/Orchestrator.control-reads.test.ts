@@ -3303,6 +3303,111 @@ it.effect("refuses a live question answer keyed by an unknown question id", () =
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("sends a late answer under the name of whoever gave it", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
+    const answerAs = Effect.fn("answerAs")(function* (createdBy: "user" | "agent") {
+      const threadId = ThreadId.make(`thread:late-answer:${createdBy}`);
+      const requestId = RuntimeRequestId.make(`request:late-answer:${createdBy}`);
+      const nodeId = NodeId.make(`node:late-answer:${createdBy}`);
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make(`create-late-answer:${createdBy}`),
+        threadId,
+        projectId: ProjectId.make("project:late-answer"),
+        title: "Late answer",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* projections.apply({
+        id: EventId.make(`late-answer:${createdBy}:request`),
+        type: "runtime-request.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: requestId,
+          nodeId,
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "user_input",
+          status: "pending",
+          responseCapability: { type: "message" },
+          createdAt: now,
+          resolvedAt: null,
+        },
+      });
+      yield* projections.apply({
+        id: EventId.make(`late-answer:${createdBy}:node`),
+        type: "node.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: nodeId,
+          threadId,
+          runId: null,
+          parentNodeId: null,
+          rootNodeId: nodeId,
+          kind: "user_input_request",
+          status: "waiting",
+          countsForRun: false,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          runtimeRequestId: requestId,
+          checkpointScopeId: null,
+          startedAt: now,
+          completedAt: null,
+        },
+      });
+      yield* projections.apply({
+        id: EventId.make(`late-answer:${createdBy}:item`),
+        type: "turn-item.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: TurnItemId.make(`item:late-answer:${createdBy}`),
+          threadId,
+          runId: null,
+          nodeId,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status: "waiting",
+          title: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          type: "user_input_request",
+          requestId,
+          questions: [{ id: "color", header: "Color", question: "Which color?", options: [] }],
+        },
+      });
+      yield* orchestrator.dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make(`respond-late-answer:${createdBy}`),
+        threadId,
+        requestId,
+        answers: { color: "Green" },
+        createdBy,
+        creationSource: createdBy === "agent" ? "mcp" : "web",
+      });
+      const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+      return messages.map((message) => [message.createdBy, message.creationSource]);
+    });
+    assert.deepEqual(yield* answerAs("agent"), [["agent", "mcp"]]);
+    assert.deepEqual(yield* answerAs("user"), [["user", "server"]]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("keeps a live question's answer after the provider reports it resolved", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;

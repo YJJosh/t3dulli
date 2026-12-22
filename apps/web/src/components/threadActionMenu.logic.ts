@@ -14,6 +14,9 @@ export type ThreadActionMenuId =
   | "unpin"
   | "settle"
   | "unsettle"
+  | "take-over"
+  | "give-back"
+  | "quick-question"
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
@@ -118,6 +121,9 @@ export interface ThreadActionMenuState {
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
+  /** Whether the thread's manager answers for it. Null for a thread without a manager. */
+  readonly managed: boolean | null;
+  readonly quickQuestion: boolean;
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
   readonly isRegeneratingTitle: boolean;
@@ -364,6 +370,31 @@ function lockForReadOnly(
   });
 }
 
+function buildThreadRoleItems(
+  state: Pick<ThreadActionMenuState, "managed" | "quickQuestion">,
+  resolve: MessageResolver,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
+  return [
+    ...(state.managed === null
+      ? []
+      : [
+          state.managed
+            ? { id: "take-over" as const, label: resolve(msg("Take over")), icon: "user-plus" }
+            : {
+                id: "give-back" as const,
+                label: resolve(msg("Give back to its manager")),
+                icon: "refresh-cw",
+              },
+        ]),
+    {
+      id: "quick-question" as const,
+      label: resolve(msg("Quick question")),
+      icon: "message-square",
+      checked: state.quickQuestion,
+    },
+  ];
+}
+
 /**
  * The sidebar row menu: text only, in four groups (status, edit and organize, transfer and copy,
  * remove). Header-only actions such as New thread on branch and Auto-settle stay in the thread
@@ -415,6 +446,10 @@ export function buildSidebarThreadMenuItems(
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")) }]
       : []),
+    // An unchecked item would keep an empty check column that no other item here has.
+    ...buildThreadRoleItems(state, resolve).map(({ icon: _icon, checked, ...item }) =>
+      checked ? { ...item, checked } : item,
+    ),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.grouped !== undefined
@@ -603,6 +638,7 @@ export function buildThreadActionMenuItems(
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
+    ...buildThreadRoleItems(state, resolve),
     {
       id: "rename",
       label: resolve(msg("Rename thread")),

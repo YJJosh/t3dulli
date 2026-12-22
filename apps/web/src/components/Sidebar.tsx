@@ -2,7 +2,13 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type ScopedProjectRef,
+  threadHasManager,
+  threadIsManaged,
+  type ThreadRoleChange,
+} from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
@@ -234,6 +240,7 @@ import {
   useThreadJumpHintsVisible,
   type SidebarListItem,
   type SidebarSection,
+  resolveThreadLastVisitedAt,
 } from "./Sidebar.logic";
 import {
   createSidebarCollisionDetection,
@@ -277,6 +284,13 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarThreadFilters } from "./sidebar/SidebarThreadFilters";
+import {
+  indexThreadManagers,
+  managerCanAnswer,
+  resolveThreadKind,
+  resolveThreadLight,
+} from "@t3tools/client-runtime/state/thread-light";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
   composerDraftHasUserContent,
@@ -435,6 +449,8 @@ type SidebarOptimisticDrop = {
 
 interface SidebarThreadPartitionInput {
   readonly threads: readonly EnvironmentThreadShell[];
+  /** The color and light filters, or null when everything shows. */
+  readonly isHiddenByFilter: ((thread: EnvironmentThreadShell) => boolean) | null;
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   /** Tasks linked environments run for a listed thread; they show under it. */
   readonly delegatedUnderParent: ReadonlySet<string>;
@@ -549,6 +565,7 @@ function useSidebarThreads(input: {
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly threads: readonly EnvironmentThreadShell[];
+  readonly isHiddenByFilter: SidebarThreadPartitionInput["isHiddenByFilter"];
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly routeRowThreadKey: string | null;
   readonly departingThreadKey: string | null;
@@ -564,6 +581,7 @@ function useSidebarThreads(input: {
     connectedEnvironmentIds,
     optimisticDrop,
     threads,
+    isHiddenByFilter,
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -573,7 +591,7 @@ function useSidebarThreads(input: {
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
   const workingShelfEnabled =
-    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+    useClientSettings((s) => s.sidebarWorkingSectionEnabled) && folderGroups === null;
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -613,6 +631,7 @@ function useSidebarThreads(input: {
 
   const partition = partitionSidebarThreads({
     threads,
+    isHiddenByFilter,
     scopedProjectKeys,
     delegatedUnderParent,
     serverConfigs,
@@ -761,6 +780,7 @@ function useSidebarThreads(input: {
 function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   const {
     threads,
+    isHiddenByFilter,
     scopedProjectKeys,
     delegatedUnderParent,
     serverConfigs,
@@ -825,6 +845,11 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             };
           },
   });
+  // Filtered last, so a hidden thread still holds its group in Pinned and its place in the order.
+  const shown = (section: readonly EnvironmentThreadShell[]) =>
+    isHiddenByFilter === null ? section : section.filter((thread) => !isHiddenByFilter(thread));
+  const pinnedThreads = shown(partition.pinnedThreads);
+  const activeThreads = shown(partition.activeThreads);
   const draggableThreadKeys = resolveSidebarReorderableThreadKeys({
     threads: partition.visibleThreads,
     serverConfigs,
@@ -833,22 +858,22 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
-        ? partition.pinnedThreads
+        ? pinnedThreads
         : orderItemsByPreferredIds({
-            items: partition.pinnedThreads,
+            items: pinnedThreads,
             preferredIds: optimisticDrop.order,
             getId: threadShellKey,
           }),
     draggableThreadKeys,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
-        ? partition.activeThreads
+        ? activeThreads
         : orderItemsByPreferredIds({
-            items: partition.activeThreads,
+            items: activeThreads,
             preferredIds: optimisticDrop.order,
             getId: threadShellKey,
           }),
-    workingThreads: partition.workingThreads,
+    workingThreads: shown(partition.workingThreads),
     snoozedThreads: partition.snoozedThreads,
     settledThreads: partition.settledThreads,
     visibleThreads: partition.visibleThreads,
@@ -1071,6 +1096,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     reorderPinnedThread,
     reorderActiveThread,
     markThreadUnread,
+    setThreadRole,
     archiveThread,
     deleteThread,
   } = useThreadActions();
@@ -1272,6 +1298,33 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeThreadRef === null
       ? null
       : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+  const hiddenThreadLights = useUiStateStore((store) => store.sidebarHiddenThreadLights);
+  const hiddenThreadKinds = useUiStateStore((store) => store.sidebarHiddenThreadKinds);
+  const hasThreadFilter = hiddenThreadLights.length > 0 || hiddenThreadKinds.length > 0;
+  const filterLastVisitedAtById = useUiStateStore((store) =>
+    hiddenThreadLights.length > 0 ? store.threadLastVisitedAtById : null,
+  );
+  // A manager can sit on a machine the list hides, so the index reads every thread.
+  const threadManagers = indexThreadManagers(allThreads);
+  // Search looks through every thread. The open thread always stays.
+  const isHiddenByFilter =
+    !hasThreadFilter || isSearchingThreads
+      ? null
+      : (thread: EnvironmentThreadShell) =>
+          threadShellKey(thread) !== routeRowThreadKey &&
+          (hiddenThreadKinds.includes(resolveThreadKind(thread, threadManagers)) ||
+            hiddenThreadLights.includes(
+              resolveThreadLight(
+                {
+                  ...thread,
+                  lastVisitedAt: resolveThreadLastVisitedAt(
+                    thread.lastVisitedAt,
+                    filterLastVisitedAtById?.[threadShellKey(thread)],
+                  ),
+                },
+                { managerCanAnswer: managerCanAnswer(thread, threadManagers) },
+              ),
+            ));
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -1554,6 +1607,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     connectedEnvironmentIds,
     optimisticDrop,
     threads: listedThreads,
+    isHiddenByFilter,
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -2351,6 +2405,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   ) {
     setOptimisticDrop(null);
   }
+  const attemptSetRole = async (threadRef: ScopedThreadRef, change: ThreadRoleChange) => {
+    const result = await setThreadRole(threadRef, change);
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Failed to update thread`,
+        description:
+          thrownErrorMessage(squashAtomCommandFailure(result), messages) ?? gt`An error occurred.`,
+      }),
+    );
+  };
   const attemptPin = (threadRef: ScopedThreadRef) => {
     void (async () => {
       const result = await pinThread(threadRef);
@@ -2512,9 +2578,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showThreadList &&
     draftIds.length === 0 &&
     !hasProjectFolders &&
-    pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
-      0 &&
-    (settledCount === 0 || scopedProjectGroups.length > 0);
+    pinnedThreads.length + activeThreads.length + workingThreads.length === 0 &&
+    (snoozedThreads.length === 0 || hasThreadFilter) &&
+    (settledCount === 0 || scopedProjectGroups.length > 0 || hasThreadFilter);
   const showEmptyState = useComposerDraftStore(
     (store) =>
       canShowEmptyState &&
@@ -3470,6 +3536,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             // With Labs off, an open window still offers its way back.
             canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
             isPoppedOut: wasPoppedOut,
+            managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
+            quickQuestion: thread.source.role?.quickQuestion === true,
             ...(threadKey === routeThreadKey
               ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
               : {}),
@@ -3574,6 +3642,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }
             return;
           }
+          case "take-over":
+          case "give-back":
+            void attemptSetRole(threadRef, { takenOver: clicked.value === "take-over" });
+            return;
+          case "quick-question":
+            void attemptSetRole(threadRef, {
+              quickQuestion: thread.source.role?.quickQuestion !== true,
+            });
+            return;
           case "rename":
             startThreadRename(threadRef, thread.title);
             return;
@@ -3846,6 +3923,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           >
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
+              threadFilters={<SidebarThreadFilters />}
               projectScope={
                 <SidebarProjectScopeMenu
                   environments={environments}
@@ -4061,6 +4139,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     <T>Add project</T>
                   </button>
                 </>
+              ) : hasThreadFilter && visibleThreads.length > 0 ? (
+                <>
+                  <T>No threads match your filters</T>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      useUiStateStore.setState({
+                        sidebarHiddenThreadLights: [],
+                        sidebarHiddenThreadKinds: [],
+                      })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                  >
+                    <T>Show all threads</T>
+                  </button>
+                </>
               ) : scopedProjectGroups.length > 0 ? (
                 <>
                   <span>
@@ -4180,6 +4274,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           groupTint={
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                           }
+                          kind={resolveThreadKind(thread, threadManagers)}
+                          managerCanAnswer={managerCanAnswer(thread, threadManagers)}
                           layout={rowLayout}
                           section={section}
                           navigationParent={
@@ -4289,6 +4385,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           <SidebarThreadGroup
                             key={outline.id}
                             outline={outline}
+                            managers={threadManagers}
                             tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}
