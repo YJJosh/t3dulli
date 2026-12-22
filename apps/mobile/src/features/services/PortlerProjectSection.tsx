@@ -5,11 +5,12 @@ import {
   portlerServiceAddress,
   portlerShare,
 } from "@t3tools/client-runtime/state/portler";
-import type {
-  EnvironmentId,
-  PortlerProject,
-  PortlerService,
-  PortlerServiceStatus,
+import {
+  AuthTerminalReadScope,
+  type EnvironmentId,
+  type PortlerProject,
+  type PortlerService,
+  type PortlerServiceStatus,
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import type { ComponentProps } from "react";
@@ -24,6 +25,7 @@ import { Menu } from "../../components/ui/Menu";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { useEnvironmentScope } from "../../state/session";
 import { type PortlerProjectControls, usePortlerProject } from "./usePortlerProject";
 
 const STATUS_DOTS: Record<PortlerServiceStatus, string> = {
@@ -160,6 +162,7 @@ function ServiceRow({
   const m = useMessages();
   const navigation = useNavigation();
   const { run, busy, canRun } = controls;
+  const canReadLogs = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const { url } = service;
   const up = isPortlerServiceUp(service);
   const openable = up && url !== null;
@@ -183,7 +186,7 @@ function ServiceRow({
       run: () => copyTextWithHaptic(url),
     });
   }
-  if (canRun) {
+  if (canReadLogs) {
     items.push({
       id: "logs",
       title: gt`Show logs`,
@@ -195,33 +198,33 @@ function ServiceRow({
           service: service.name,
         }),
     });
-    if (!busy) {
-      if (up) {
-        items.push(
-          {
-            id: "restart",
-            title: gt({ context: "verb, restart one dev service" })`Restart`,
-            image: "arrow.clockwise",
-            run: () => void run("restart", { services: [service.name] }),
-          },
-          {
-            id: "stop",
-            title: gt({ context: "verb, stop one dev service" })`Stop`,
-            image: "stop.fill",
-            run: () => void run("down", { services: [service.name] }),
-          },
-        );
-      } else {
-        items.push({
-          id: "start",
-          title: gt({ context: "verb, start one dev service" })`Start`,
-          image: "play.fill",
-          run: () =>
-            void run("up", {
-              services: [service.name],
-            }),
-        });
-      }
+  }
+  if (canRun && !busy) {
+    if (up) {
+      items.push(
+        {
+          id: "restart",
+          title: gt({ context: "verb, restart one dev service" })`Restart`,
+          image: "arrow.clockwise",
+          run: () => void run("restart", { services: [service.name] }),
+        },
+        {
+          id: "stop",
+          title: gt({ context: "verb, stop one dev service" })`Stop`,
+          image: "stop.fill",
+          run: () => void run("down", { services: [service.name] }),
+        },
+      );
+    } else {
+      items.push({
+        id: "start",
+        title: gt({ context: "verb, start one dev service" })`Start`,
+        image: "play.fill",
+        run: () =>
+          void run("up", {
+            services: [service.name],
+          }),
+      });
     }
   }
   const row: ComponentProps<typeof ListRowLayout> = {

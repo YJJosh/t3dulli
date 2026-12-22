@@ -13,13 +13,14 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  PortlerProject,
-  PortlerRunInput,
-  PortlerService,
-  PortlerServiceStatus,
-  PortlerShareTarget,
+import {
+  AuthTerminalReadScope,
+  type EnvironmentId,
+  type PortlerProject,
+  type PortlerRunInput,
+  type PortlerService,
+  type PortlerServiceStatus,
+  type PortlerShareTarget,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { type ReactNode, useState } from "react";
@@ -32,6 +33,7 @@ import { copyText, openUrl } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { portlerEnvironment } from "../../state/portler.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { useEnvironmentScope } from "../../state/server.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -128,6 +130,7 @@ export function PortlerProjectSection(props: {
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const canRun = useAtomValue(portlerEnvironment.run.permissionAtom(environmentId));
+  const canReadLogs = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const [pending, setPending] = useState(false);
   const busy = pending || project.starting;
   const up = project.services.filter(isPortlerServiceUp);
@@ -232,14 +235,16 @@ export function PortlerProjectSection(props: {
         run: () => copyText(url),
       });
     }
-    if (!canRun) return actions;
-    actions.push({
-      id: "logs",
-      title: m(msg("Show logs")),
-      systemImage: "text.alignleft",
-      run: () => navigation.push("ServiceLogs", { environmentId, dir: project.dir, service: name }),
-    });
-    if (busy) return actions;
+    if (canReadLogs) {
+      actions.push({
+        id: "logs",
+        title: m(msg("Show logs")),
+        systemImage: "text.alignleft",
+        run: () =>
+          navigation.push("ServiceLogs", { environmentId, dir: project.dir, service: name }),
+      });
+    }
+    if (!canRun || busy) return actions;
     if (running) {
       actions.push(
         {

@@ -91,7 +91,7 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
       await NodeFSP.writeFile(NodePath.join(root, "list.json"), JSON.stringify(list));
       await NodeFSP.writeFile(
         NodePath.join(bin, "portler"),
-        `#!/bin/sh\nif [ "$1" = ps ]; then cat "${root}/list.json"; else echo "$1 $(pwd -P)$T3CODE_HOME" >> "${downs}"; test ! -e stuck; fi\n`,
+        `#!/bin/sh\nif [ "$1" = ps ]; then cat "${root}/list.json"; else echo "$* $(pwd -P)$T3CODE_HOME" >> "${downs}"; test ! -e stuck; fi\n`,
         { mode: 0o755 },
       );
     });
@@ -99,9 +99,12 @@ it.live("stops only what runs in the removed checkout, not in workspaces made in
       const portler = yield* Portler.Portler;
       assert.isTrue(yield* portler.runsIn(checkout));
       assert.isTrue(yield* portler.runsIn(dirs.nested));
+      // Started after the list was read for a view, in a cluster that plain `down` leaves alone.
+      list.projects[1]!.services = [service("web", { runMode: "k8s" })];
+      yield* fileSystem.writeFileString(NodePath.join(root, "list.json"), JSON.stringify(list));
       yield* portler.stopIn(checkout);
       const log = yield* fileSystem.readFileString(downs);
-      assert.deepEqual(log.trim().split("\n"), [`down ${dirs.own}`, `down ${dirs.nested}`]);
+      assert.deepEqual(log.trim().split("\n"), [`down ${dirs.own}`, `down k8s ${dirs.nested}`]);
 
       yield* fileSystem.writeFileString(NodePath.join(checkout, "stuck"), "");
       assert.isTrue(Result.isFailure(yield* portler.stopIn(checkout).pipe(Effect.result)));

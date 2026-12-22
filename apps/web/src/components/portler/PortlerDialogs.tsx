@@ -49,7 +49,12 @@ export function PortlerLogsDialog({
         <div className="mx-6 mb-4 flex h-[55dvh] flex-col-reverse overflow-auto rounded-lg border bg-muted/40">
           <pre className="mb-auto p-3 font-mono text-xs leading-5 whitespace-pre-wrap wrap-anywhere">
             {text !== "" ? (
-              text
+              <>
+                {text}
+                {logs.error === null ? null : (
+                  <span className="mt-3 block font-sans text-destructive">{logs.error}</span>
+                )}
+              </>
             ) : (
               <span className="font-sans text-muted-foreground">
                 {logs.error ?? (logs.isSuccess ? <T>No output yet</T> : <T>Loading logs…</T>)}

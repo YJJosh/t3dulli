@@ -56,6 +56,11 @@ export function ServiceLogsRouteScreen({
             {logs.data.text}
           </Text>
         )}
+        {logs.data !== null && logs.error !== null ? (
+          <Text textRole="footnote" className="pt-3 text-danger-foreground">
+            {logs.error}
+          </Text>
+        ) : null}
       </ScreenScrollView>
     </SettingsScreen>
   );

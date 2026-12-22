@@ -284,16 +284,9 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.mapError((cause) => failed(tool, undefined, cause)));
   });
 
-  /** The lock providers installed the same way take, so two installs never share a folder. */
-  const packageManagerLock = Effect.fn("CliTools.packageManagerLock")(function* (
-    tool: CliToolId,
-    manager: keyof typeof PACKAGE_MANAGER_ARGS,
-    command: string,
-  ) {
-    if (manager !== "npm") return `${manager}-global`;
+  const npmPrefix = Effect.fn("CliTools.npmPrefix")(function* (tool: CliToolId, command: string) {
     const real = yield* fileSystem.realPath(command).pipe(Effect.orElseSucceed(() => command));
-    const prefix = npmGlobalPrefixFromCommandPath(real, tool) ?? path.dirname(command);
-    return `npm-global:${normalizeCommandPath(prefix)}`;
+    return npmGlobalPrefixFromCommandPath(real, tool);
   });
 
   const updateLocked = Effect.fn("CliTools.update")(function* (
@@ -314,13 +307,19 @@ const make = Effect.gen(function* () {
       install !== null && install in PACKAGE_MANAGER_ARGS
         ? (install as keyof typeof PACKAGE_MANAGER_ARGS)
         : null;
+    const prefix = command === null || manager !== "npm" ? null : yield* npmPrefix(tool, command);
     const start =
       command === null
         ? runInstaller(tool, null)
         : manager !== null
           ? run({
               command: manager,
-              args: [...PACKAGE_MANAGER_ARGS[manager], `${tool}@latest`],
+              args: [
+                ...PACKAGE_MANAGER_ARGS[manager],
+                // npm's own setting may name another folder than the one this copy is in.
+                ...(prefix === null ? [] : ["--prefix", prefix]),
+                `${tool}@latest`,
+              ],
               // The package manager beside this copy is the one that owns it (nvm has several).
               env:
                 platform === "win32"
@@ -338,7 +337,13 @@ const make = Effect.gen(function* () {
     );
     const result = yield* manager === null || command === null
       ? startIfAllowed
-      : withMachineLock(yield* packageManagerLock(tool, manager, command), startIfAllowed);
+      : withMachineLock(
+          // As providers name it, so two installs never share a folder.
+          manager === "npm"
+            ? `npm-global:${normalizeCommandPath(prefix ?? path.dirname(command))}`
+            : `${manager}-global`,
+          startIfAllowed,
+        );
     if (result === null) return status;
     if (result.code !== 0) return yield* failed(tool, result);
     if (command === null) yield* addCliToolFolderToPath().pipe(Effect.provide(services));

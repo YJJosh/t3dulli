@@ -32,6 +32,7 @@ import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
 
 const LOG_TAIL_LINES = 400;
 const LOG_MAX_CHARS = 64 * 1024;
+const LOG_FAILURES_ALLOWED = 3;
 const DIAGNOSTICS_MAX_LENGTH = 1_000;
 const POLL_INTERVAL = "2 seconds";
 // Portler's records change when it starts or stops something; a service that crashes changes none.
@@ -56,6 +57,7 @@ const PsAll = Schema.Struct({
         ),
       ),
       starting: Schema.optionalKey(Schema.Boolean),
+      status: Schema.optionalKey(Schema.String),
       config: Schema.Struct({ error: NullableString }),
       projectUrl: NullableString,
       services: Schema.Array(
@@ -86,7 +88,15 @@ const sameSnapshot = Schema.toEquivalence(PortlerSnapshot);
 const isLive = (service: PsService) => service.status === "running" || service.status === "unknown";
 const isActive = (project: PsProject) =>
   project.starting === true ||
+  // Also when no service says so: Portler could not read what it recorded.
+  project.status === "unknown" ||
   project.services.some((service) => service.starting === true || isLive(service));
+
+/** Plain `down` leaves what runs in a cluster; `down k8s` stops the rest too. */
+const downArgs = (services: ReadonlyArray<PsService>) =>
+  services.some(({ status, runMode }) => status === "running" && runMode === "k8s")
+    ? ["down", "k8s"]
+    : ["down"];
 
 function serviceStatus(service: PsService): PortlerServiceStatus {
   if (service.starting === true) return "starting";
@@ -264,7 +274,11 @@ const make = Effect.gen(function* () {
     projects: ReadonlyArray<PsProject>,
   ) {
     const root = yield* realPath(checkout);
-    return projects.filter((project) => isInCheckout(root, project.dir));
+    return yield* Effect.filter(
+      projects.filter((project) => isInCheckout(root, project.dir)),
+      // A folder of it may have become a link to another checkout since Portler recorded it.
+      (project) => Effect.map(realPath(project.dir), (dir) => isInCheckout(root, dir)),
+    );
   });
 
   /** A checkout with a portler.yml that Portler never started, so its list does not have it. */
@@ -391,11 +405,18 @@ const make = Effect.gen(function* () {
     const previous = yield* Effect.fromResult(
       shareCommand(running, running.find((service) => service.share !== null)?.share ?? null),
     );
-    yield* command(dir, ["down"]);
+    yield* command(dir, downArgs(running));
     // Portler checks the network only now, so a stopped Tailscale would leave nothing running.
     yield* command(dir, next).pipe(
       Effect.tapError(() => command(dir, previous).pipe(Effect.ignore)),
     );
+  });
+
+  const down = Effect.fn("Portler.down")(function* (dir: string, names: ReadonlyArray<string>) {
+    const project = (yield* readProjects).find((candidate) => candidate.dir === dir);
+    const chosen =
+      project?.services.filter(({ name }) => names.length === 0 || names.includes(name)) ?? [];
+    yield* command(dir, [...downArgs(chosen), ...names]);
   });
 
   const run: Portler["Service"]["run"] = Effect.fn("Portler.run")(function* (input) {
@@ -405,12 +426,14 @@ const make = Effect.gen(function* () {
     const work =
       input.action === "share"
         ? share(dir, input.share ?? "none")
-        : command(dir, [
-            input.action,
-            ...(input.action === "up" ? ["-d"] : []),
-            ...(input.action === "up" && input.share ? ["--share", input.share] : []),
-            ...input.services,
-          ]);
+        : input.action === "down"
+          ? down(dir, input.services)
+          : command(dir, [
+              input.action,
+              ...(input.action === "up" ? ["-d"] : []),
+              ...(input.action === "up" && input.share ? ["--share", input.share] : []),
+              ...input.services,
+            ]);
     const fiber = yield* work.pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -434,9 +457,22 @@ const make = Effect.gen(function* () {
     return { text: text.slice(-LOG_MAX_CHARS) } satisfies PortlerLogsResult;
   });
   const logs: Portler["Service"]["logs"] = (input) =>
-    Stream.fromEffectSchedule(readLogs(input), Schedule.spaced(POLL_INTERVAL)).pipe(
-      Stream.changesWith((left, right) => left.text === right.text),
-    );
+    Stream.suspend(() => {
+      // One slow or failed read must not end a view that shows output already.
+      let failuresLeft = 0;
+      const poll = readLogs(input).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            failuresLeft = LOG_FAILURES_ALLOWED;
+          }),
+        ),
+        Effect.catch((error) => (failuresLeft-- > 0 ? Effect.succeed(null) : Effect.fail(error))),
+      );
+      return Stream.fromEffectSchedule(poll, Schedule.spaced(POLL_INTERVAL)).pipe(
+        Stream.filter((next): next is PortlerLogsResult => next !== null),
+        Stream.changesWith((left, right) => left.text === right.text),
+      );
+    });
 
   const activeIn = Effect.fn("Portler.activeIn")(function* (checkout: string) {
     return (yield* projectsIn(checkout, yield* readProjects)).filter(isActive);
@@ -456,6 +492,8 @@ const make = Effect.gen(function* () {
 
   const stopIn: Portler["Service"]["stopIn"] = Effect.fn("Portler.stopIn")(function* (checkout) {
     if (yield* isBusyIn(checkout)) return yield* new PortlerError({ reason: "busy" });
+    // Something may have started since the list was read for a view.
+    yield* invalidate;
     const projects = yield* activeIn(checkout).pipe(
       Effect.catch((error) =>
         error.reason === "not-installed"
@@ -466,9 +504,11 @@ const make = Effect.gen(function* () {
             }).pipe(Effect.as([])),
       ),
     );
-    yield* Effect.forEach(projects, ({ dir }) => command(dir, ["down"], "3 minutes"), {
-      discard: true,
-    }).pipe(Effect.ensuring(invalidate));
+    yield* Effect.forEach(
+      projects,
+      ({ dir, services }) => command(dir, downArgs(services), "3 minutes"),
+      { discard: true },
+    ).pipe(Effect.ensuring(invalidate));
   });
 
   return Portler.of({ changes, run, logs, runsIn, stopIn });

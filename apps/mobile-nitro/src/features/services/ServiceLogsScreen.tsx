@@ -36,6 +36,7 @@ export function ServiceLogsScreen() {
           {logs.text}
         </Text>
       )}
+      {logs !== null && error instanceof Error ? <Note tone="danger">{error.message}</Note> : null}
     </SettingsPage>
   );
 }

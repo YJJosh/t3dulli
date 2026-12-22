@@ -105,6 +105,40 @@ export function mapWorklerError(
   });
 }
 
+/** What Portler runs in a checkout would keep its ports from a folder that is gone. */
+const stopServices = (portler: Portler.Portler["Service"], checkout: string) =>
+  portler.stopIn(checkout).pipe(
+    Effect.mapError(
+      (cause) =>
+        new GitCommandError({
+          operation: "GitVcsDriver.removeWorktree",
+          command: "portler down",
+          cwd: checkout,
+          detail: `Could not stop what Portler runs in this checkout: ${cause.message}`,
+          cause,
+        }),
+    ),
+  );
+
+/** Stops a clone's services, unless Workler is about to keep it for its uncommitted work. */
+export const stopCloneServices = Effect.fn("WorklerGitWorkspaceDriver.stopCloneServices")(
+  function* (
+    git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">,
+    portler: Portler.Portler["Service"],
+    { clone, force }: { readonly clone: string; readonly force: boolean },
+  ) {
+    if (!force) {
+      const status = yield* git.execute({
+        operation: "WorklerGitWorkspaceDriver.stopCloneServices",
+        cwd: clone,
+        args: ["status", "--porcelain", "--untracked-files=normal"],
+      });
+      if (status.stdout !== "") return;
+    }
+    yield* stopServices(portler, clone);
+  },
+);
+
 /**
  * Before deleting a clone, preserve branches, tags and checkpoints in its source;
  * conflicting tags go under `refs/t3/kept-tags/<object>/<tag>`.
@@ -839,58 +873,23 @@ export const withWorklerWorkspaceSupport = (input: {
     };
   });
 
-  // Its dev servers would keep running, and hold their ports, from a folder that is gone. Only in
-  // a checkout this repository can lose: the path may name any folder, and Git checks it later.
-  const stopServices = Effect.fn("WorklerGitWorkspaceDriver.stopServices")(function* ({
-    cwd,
-    path,
-    force,
-    allowUntracked,
-  }: WorktreeRemoval) {
-    const { portler } = input;
-    if (portler === undefined) return;
-    const real = (dir: string) =>
-      (input.fileSystem?.realPath(dir) ?? Effect.succeed(dir)).pipe(
-        Effect.orElseSucceed(() => dir),
-      );
-    const target = yield* real(input.path.resolve(cwd, path));
-    if (!(yield* portler.runsIn(target))) return;
-    const main = yield* resolveRoot(cwd).pipe(Effect.orElseSucceed(() => null));
-    if (main !== null && (yield* real(main)) === target) return;
-    const checkouts = yield* listWorktreePaths(cwd).pipe(
-      Effect.flatMap((paths) => Effect.forEach(paths, real)),
-      Effect.orElseSucceed((): ReadonlyArray<string> => []),
-    );
-    if (!checkouts.includes(target)) return;
-    if (force !== true) {
-      const status = yield* input.git
-        .execute({
-          operation: "WorklerGitWorkspaceDriver.stopServices",
-          cwd: target,
-          args: ["status", "--porcelain", ...(allowUntracked ? ["--untracked-files=no"] : [])],
-        })
-        .pipe(Effect.orElseSucceed(() => null));
-      if (status?.stdout !== "") return;
-    }
-    yield* portler.stopIn(target).pipe(
-      Effect.mapError(
-        (cause) =>
-          new GitCommandError({
-            operation: "GitVcsDriver.removeWorktree",
-            command: "portler down",
-            cwd: target,
-            detail: `Could not stop what Portler runs in this checkout: ${cause.message}`,
-            cause,
-          }),
-      ),
-    );
-  });
-
   const removeWorktree = Effect.fn("WorklerGitWorkspaceDriver.removeWorktree")(function* (
     removeInput: WorktreeRemoval,
   ): Effect.fn.Return<void, GitCommandError> {
-    yield* stopServices(removeInput);
-    const gitRemoval = yield* input.git.removeWorktree(removeInput).pipe(Effect.result);
+    const { portler } = input;
+    const gitRemoval = yield* input.git
+      .removeWorktree(
+        portler === undefined
+          ? removeInput
+          : {
+              ...removeInput,
+              beforeDelete: stopServices(
+                portler,
+                input.path.resolve(removeInput.cwd, removeInput.path),
+              ),
+            },
+      )
+      .pipe(Effect.result);
     if (Result.isSuccess(gitRemoval)) return;
 
     const root = yield* resolveRoot(removeInput.cwd).pipe(Effect.orElseSucceed(() => null));
@@ -915,6 +914,11 @@ export const withWorklerWorkspaceSupport = (input: {
     if (!workspace) return yield* gitRemoval.failure;
 
     yield* keepWorklerCloneRefs(input.git, { source: root, clone: requestedPath });
+    if (portler !== undefined)
+      yield* stopCloneServices(input.git, portler, {
+        clone: requestedPath,
+        force: removeInput.force === true,
+      });
     return yield* input.workler
       .removeWorkspace({
         root,

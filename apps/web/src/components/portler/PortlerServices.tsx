@@ -4,7 +4,11 @@ import {
   portlerServiceAddress,
   portlerShare,
 } from "@t3tools/client-runtime/state/portler";
-import type { PortlerService, PortlerServiceStatus } from "@t3tools/contracts";
+import {
+  AuthTerminalReadScope,
+  type PortlerService,
+  type PortlerServiceStatus,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import {
   CopyIcon,
@@ -22,6 +26,7 @@ import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
+import { useEnvironmentScope } from "../../state/session";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ThreadDetailsControl } from "../chat/ThreadDetailsControl";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -134,6 +139,7 @@ export function PortlerServiceRow({
   const { copyToClipboard } = useCopyToClipboard();
   const [dialog, setDialog] = useState<"logs" | "qr" | null>(null);
   const { project, run, canRun, environmentId } = controls;
+  const canReadLogs = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const up = isPortlerServiceUp(service);
   const { url } = service;
   const address = up ? portlerServiceAddress(service) : null;
@@ -210,12 +216,14 @@ export function PortlerServiceRow({
                 )}
               </>
             ) : null}
+            {canReadLogs ? (
+              <MenuItem onClick={() => setDialog("logs")}>
+                <ScrollTextIcon />
+                <T>Show logs</T>
+              </MenuItem>
+            ) : null}
             {canRun ? (
               <>
-                <MenuItem onClick={() => setDialog("logs")}>
-                  <ScrollTextIcon />
-                  <T>Show logs</T>
-                </MenuItem>
                 <MenuSeparator />
                 {up ? (
                   <>

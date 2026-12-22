@@ -8774,7 +8774,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         NodeFS.symlinkSync(outside, link, "junction");
         yield* writeTextFile(worktreePath, "notes.txt", "draft\n");
 
-        const result = yield* Effect.result(driver.removeWorktree({ cwd, path: worktreePath }));
+        const beforeDelete = Effect.die("the checks refused this removal");
+        const result = yield* Effect.result(
+          driver.removeWorktree({ cwd, path: worktreePath, beforeDelete }),
+        );
 
         assert.isTrue(Result.isFailure(result));
         assert.isTrue(NodeFS.lstatSync(link).isSymbolicLink());
@@ -8846,7 +8849,23 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           newRefName: "feature/self",
         });
 
-        yield* driver.removeWorktree({ cwd: worktreePath, path: worktreePath, force: true });
+        const remove = (beforeDelete: Effect.Effect<void, GitCommandError>) =>
+          driver.removeWorktree({
+            cwd: worktreePath,
+            path: worktreePath,
+            force: true,
+            beforeDelete,
+          });
+        const failure = new GitCommandError({
+          operation: "test",
+          command: "stop",
+          cwd,
+          detail: "still running",
+        });
+        assert.strictEqual(yield* remove(Effect.fail(failure)).pipe(Effect.flip), failure);
+        assert.isTrue(NodeFS.existsSync(worktreePath));
+
+        yield* remove(Effect.void);
 
         assert.isFalse(NodeFS.existsSync(worktreePath));
         assert.notInclude(yield* git(cwd, ["worktree", "list", "--porcelain"]), worktreePath);
