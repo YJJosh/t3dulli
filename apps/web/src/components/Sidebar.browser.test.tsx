@@ -937,8 +937,25 @@ async function useDesktopViewport() {
 /** Elements that poke out of the card, which would paint over the card next to it. */
 function overflowingParts(card: HTMLElement) {
   const box = card.getBoundingClientRect();
+  /** What an element's clipping ancestors leave of it. */
+  const paintedRect = (node: HTMLElement) => {
+    let { left, right, top, bottom } = node.getBoundingClientRect();
+    for (let parent = node.parentElement!; parent !== card; parent = parent.parentElement!) {
+      const clip = parent.getBoundingClientRect();
+      const { overflowX, overflowY } = getComputedStyle(parent);
+      if (overflowX !== "visible") {
+        left = Math.max(left, clip.left);
+        right = Math.min(right, clip.right);
+      }
+      if (overflowY !== "visible") {
+        top = Math.max(top, clip.top);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+    }
+    return { left, right, top, bottom, width: right - left, height: bottom - top };
+  };
   return [...card.querySelectorAll<HTMLElement>("*")].flatMap((node) => {
-    const rect = node.getBoundingClientRect();
+    const rect = paintedRect(node);
     const past = Math.max(
       rect.right - box.right,
       box.left - rect.left,
