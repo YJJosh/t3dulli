@@ -3,8 +3,10 @@ import {
   EnvironmentId,
   NodeId,
   ProviderDriverKind,
+  type OrchestrationV2ThreadShell,
   ProviderInstanceId,
   ScheduledTaskId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
 import * as DateTime from "effect/DateTime";
@@ -424,4 +426,326 @@ describe("Spec: Thread Lifecycle (Settle and Archive)", () => {
       );
     },
   );
+});
+
+describe("Spec: How long a thread has been working", () => {
+  const story = Story.make({ name: "work-clock" });
+  const question = { id: "work-clock-question", question: "Which color?" };
+
+  /** The thread's clock, from storage and from memory, in seconds since the story's first turn. */
+  const clock = (threadId: ThreadId) => {
+    let begunAt: DateTime.Utc | undefined;
+    const since = (shell: OrchestrationV2ThreadShell) => {
+      const at = shell.activityRunStartedAt ?? shell.heldWorkStartedAt ?? null;
+      begunAt ??= at ?? undefined;
+      return at === null || begunAt === undefined
+        ? null
+        : Math.round((DateTime.toEpochMillis(at) - DateTime.toEpochMillis(begunAt)) / 1000);
+    };
+    return (seconds: number | null) => [
+      Story.shell(threadId, (shell) => assert.equal(since(shell), seconds)),
+      Story.projection(threadId, (projection) =>
+        assert.equal(since(threadShellFromProjection(projection)), seconds),
+      ),
+    ];
+  };
+  const longTurn = (threadId: ThreadId, since: ReturnType<typeof clock>) => [
+    ...Story.runningTurn(threadId, "first"),
+    ...since(0),
+    Story.advance("10 minutes"),
+  ];
+
+  it.effect("counts from the message, however long the provider takes to start", () => {
+    const slowStory = Story.make({
+      name: "work-clock-slow-start",
+      providers: { codex: { driver: "codex", scriptOpenSession: true } },
+    });
+    const t1 = Thread.ref("work-clock-slow");
+    const since = clock(t1);
+    return slowStory(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "first")),
+      Story.call(Provider.openSession, { threadId: t1 }),
+      ...since(0),
+      Story.advance("30 seconds"),
+      Story.succeed(Provider.openSession),
+      Story.turnStarts(t1, "first"),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
+  it.effect("keeps counting when the user steers or queues a message", () => {
+    const t1 = Thread.ref("work-clock-steer");
+    const since = clock(t1);
+    return story(
+      ...longTurn(t1, since),
+      Story.when(Thread.steer(t1, "also this")),
+      Story.call(Provider.steerTurn, { threadId: t1 }),
+      Story.succeed(Provider.steerTurn),
+      ...since(0),
+      Story.when(Thread.queue(t1, "then that")),
+      Story.advance("10 minutes"),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.turnStarts(t1, "then that"),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
+  it.effect("keeps counting when the user answers a question that held the agent back", () => {
+    const t1 = Thread.ref("work-clock-blocking");
+    const since = clock(t1);
+    return story(
+      ...longTurn(t1, since),
+      Story.emit(Provider.userInputRequest(t1, { id: question.id })),
+      Story.advance("5 minutes"),
+      Story.when(Thread.respond(t1, question.id, { answers: { [question.id]: "Blue" } })),
+      Story.call(Provider.respondToRuntimeRequest),
+      Story.succeed(Provider.respondToRuntimeRequest),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
+  it.effect("keeps counting when the user answers a question the agent worked past", () => {
+    const t1 = Thread.ref("work-clock-async");
+    const since = clock(t1);
+    const ask = Provider.userInputRequest(t1, { ...question, responseMode: "message" });
+    const answer = Thread.respond(t1, question.id, { answers: { [question.id]: "Blue" } });
+    return story(
+      ...longTurn(t1, since),
+      Story.emit(ask),
+      // The agent has finished and only the answer moves the thread on.
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("5 minutes"),
+      ...since(0),
+      Story.when(answer),
+      Story.turnStarts(t1, /Blue/),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
+  it.effect("keeps counting through waits, wake-ups and messages sent while it waits", () => {
+    const t1 = Thread.ref("work-clock-wake");
+    const since = clock(t1);
+    const watch = { taskId: "watch", kind: "monitor" as const, awaited: true as const };
+    return story(
+      ...longTurn(t1, since),
+      Story.emit(Provider.backgroundTasks(t1, [watch])),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("5 minutes"),
+      ...since(0),
+      Story.when(Thread.send(t1, "how is it going?")),
+      Story.turnStarts(t1, "how is it going?"),
+      ...since(0),
+      // The wait is over before its wake-up arrives, so only the wake-up keeps the clock.
+      Story.emit(Provider.backgroundTasks(t1, [])),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("5 minutes"),
+      ...since(null),
+      Story.when(
+        Thread.queue(t1, "wake", {
+          createdBy: "agent",
+          creationSource: "provider",
+          notification: {
+            source: { kind: "background_task" },
+            outcome: "completed",
+            summary: "Background activity completed",
+          },
+        }),
+      ),
+      Story.turnStarts(t1),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
+  it.effect("keeps counting behind a message whose agent never started", () => {
+    const claude = { instanceId: ProviderInstanceId.make("claude"), model: "claude-work-clock" };
+    const codex = { instanceId: ProviderInstanceId.make("codex"), model: "codex-work-clock" };
+    const twoAgents = Story.make({
+      name: "work-clock-failed-start",
+      defaultModel: claude,
+      providers: {
+        claude: { driver: "claudeAgent" },
+        codex: { driver: "codex", scriptOpenSession: true },
+      },
+    });
+    const t1 = Thread.ref("work-clock-failed-start");
+    const since = clock(t1);
+    const failToOpen = [
+      Story.call(Provider.openSession, { threadId: t1 }),
+      Story.fail(Provider.openSession, Provider.openSessionError("agent is missing")),
+      Story.advance("1 minute"),
+    ];
+    return twoAgents(
+      ...longTurn(t1, since),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("1 hour"),
+      Story.when(Thread.send(t1, "second", { modelSelection: codex })),
+      Story.when(Thread.queue(t1, "third", { modelSelection: claude })),
+      ...since(70 * 60),
+      ...Array.from({ length: 5 }, () => failToOpen).flat(),
+      Story.turnStarts(t1, /third/),
+      ...since(70 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+    );
+  });
+
+  it.effect("starts again for a message a server restart parked before the agent had it", () => {
+    const t1 = Thread.ref("work-clock-restart");
+    const since = clock(t1);
+    return story(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "first")),
+      Story.call(Provider.startTurn, { threadId: t1, text: "first" }),
+      ...since(0),
+      Story.reconcile("startup"),
+      Story.runs(t1, ["queued:held"]),
+      Story.advance("1 hour"),
+      Story.when(Thread.resumeQueue(t1)),
+      Story.turnStarts(t1, "first"),
+      ...since(60 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+    );
+  });
+
+  it.effect("starts again for a message to a thread that had finished or was stopped", () => {
+    const t1 = Thread.ref("work-clock-rest");
+    const since = clock(t1);
+    const devServer = { taskId: "dev-server", kind: "command" as const };
+    return story(
+      ...longTurn(t1, since),
+      // The dev server runs on, but nothing waits for it.
+      Story.emit(Provider.backgroundTasks(t1, [devServer])),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("10 minutes"),
+      Story.when(Thread.send(t1, "second")),
+      Story.turnStarts(t1, "second"),
+      ...since(20 * 60),
+      // A notice goes on with the work before it, but not with work that was stopped.
+      Story.when(
+        Thread.queue(t1, "notice", {
+          createdBy: "agent",
+          creationSource: "server",
+          notification: {
+            source: { kind: "background_task" },
+            outcome: "completed",
+            summary: "Background activity completed",
+          },
+        }),
+      ),
+      Story.when(Thread.queue(t1, "third")),
+      Story.advance("10 minutes"),
+      Story.when(Thread.stop(t1)),
+      Story.turnInterrupts(t1),
+      Story.advance("10 minutes"),
+      Story.when(Thread.resumeQueue(t1)),
+      Story.turnStarts(t1),
+      ...since(40 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.turnStarts(t1, "third"),
+      ...since(40 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+    );
+  });
+
+  it.effect("keeps counting when a queued message is sent now and skips a compaction", () => {
+    const t1 = Thread.ref("work-clock-compaction");
+    const since = clock(t1);
+    return story(
+      ...longTurn(t1, since),
+      Story.when(Thread.queue(t1, "/compact")),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.call(Provider.compactThread, { threadId: t1, text: "/compact" }),
+      Story.succeed(Provider.compactThread),
+      Story.emit(Provider.turnRunning(t1)),
+      ...since(0),
+      Story.when(Thread.queue(t1, "now this")),
+      Story.advance("5 minutes"),
+      Story.when(Thread.promoteQueued(t1)),
+      Story.turnInterrupts(t1),
+      Story.turnStarts(t1, "now this"),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
+  it.effect("keeps counting when a parked message is started while the thread waits", () => {
+    const t1 = Thread.ref("work-clock-parked");
+    const since = clock(t1);
+    const watch = { taskId: "watch", kind: "monitor" as const, awaited: true as const };
+    return story(
+      ...longTurn(t1, since),
+      Story.when(Thread.queue(t1, "parked")),
+      Story.when(Thread.stop(t1)),
+      Story.turnInterrupts(t1),
+      // Only a message from a client releases what Stop parked.
+      Story.when(Thread.send(t1, "second", { createdBy: "agent", creationSource: "mcp" })),
+      Story.turnStarts(t1, /second/),
+      ...since(10 * 60),
+      Story.emit(Provider.backgroundTasks(t1, [watch])),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("5 minutes"),
+      ...since(10 * 60),
+      Story.when(Thread.startQueued(t1)),
+      Story.turnStarts(t1, "parked"),
+      ...since(10 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(10 * 60),
+    );
+  });
+
+  it.effect("counts repeated wait calls for one thread as one wait", () => {
+    const t1 = Thread.ref("work-clock-thread-wait");
+    const waitFor = (id: string, threadId: string, status: "completed" | "running") =>
+      Provider.turnItem(t1, {
+        type: "dynamic_tool",
+        id,
+        toolName: "mcp__t3-code__t3_thread_wait",
+        input: { threadId },
+        status,
+      });
+    const waits = (seconds: number) => {
+      const check = (shell: OrchestrationV2ThreadShell) =>
+        assert.deepEqual(
+          [
+            shell.blockedOnThreadWait,
+            DateTime.toEpochMillis(shell.threadWaitStartedAt!) -
+              DateTime.toEpochMillis(shell.activityRunStartedAt!),
+          ],
+          [true, seconds * 1000],
+        );
+      return [
+        Story.shell(t1, check),
+        Story.projection(t1, (projection) => check(threadShellFromProjection(projection))),
+      ];
+    };
+    return story(
+      Story.runningTurn(t1, "first"),
+      Story.emit(waitFor("before-work", "child", "completed")),
+      Story.emit(Provider.commandItem(t1, { id: "work", command: "ls", status: "completed" })),
+      Story.advance("1 minute"),
+      // More calls than storage reads back at once, taking turns between two threads.
+      ...Array.from({ length: 25 }, (_, index) => [
+        Story.emit(waitFor(`wait-${index}`, index % 2 === 0 ? "child" : "other", "completed")),
+        Story.advance("45 seconds"),
+      ]).flat(),
+      Story.emit(waitFor("child-now", "child", "running")),
+      ...waits(60),
+      Story.emit(waitFor("child-now", "child", "completed")),
+      Story.emit(waitFor("new-now", "new", "running")),
+      ...waits(60 + 25 * 45),
+      Story.emit(waitFor("new-now", "new", "completed")),
+      Story.emit(Provider.turnCompleted(t1)),
+    );
+  });
 });

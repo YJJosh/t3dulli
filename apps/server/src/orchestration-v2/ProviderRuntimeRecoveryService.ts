@@ -603,6 +603,7 @@ export const make = Effect.gen(function* () {
             ...run,
             status: "queued",
             queueHeld: true,
+            workStartedAt: undefined,
             ...(retryableRuns.length === 0 ? {} : { queuePosition: index + 1 }),
           },
         });

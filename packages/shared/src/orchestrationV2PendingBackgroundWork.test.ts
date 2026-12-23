@@ -1,9 +1,11 @@
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { ProviderInstanceId, ProviderThreadId } from "@t3tools/contracts";
 import {
   backgroundWorkHoldsCompletion,
   derivePendingBackgroundWork,
   deriveRunningSubagentCount,
+  extendThreadWait,
   monitorHoldsWakeCompletion,
 } from "./orchestrationV2PendingBackgroundWork.ts";
 
@@ -15,6 +17,42 @@ describe("backgroundWorkHoldsCompletion", () => {
   ] as const)("with %s pending, holds completion: %s", (_case, holds, tasks) => {
     expect(backgroundWorkHoldsCompletion(tasks)).toBe(holds);
   });
+});
+
+it("counts repeated wait calls for one thread as one wait, until other work", () => {
+  const at = (minute: number) => DateTime.makeUnsafe(`2026-01-01T10:${minute}:00.000Z`);
+  const waitFor = (threadId: string, minute: number) => ({
+    type: "dynamic_tool" as const,
+    toolName: "mcp__t3-code__t3_thread_wait",
+    input: { threadId },
+    startedAt: at(minute),
+  });
+  const command = { type: "command_execution" as const, toolName: null, input: null };
+  const wait = { ordinal: 9, waitsFor: "child", startedAt: at(30) };
+  expect(
+    extendThreadWait(wait, [
+      waitFor("child", 25),
+      { ...command, type: "reasoning", startedAt: at(24) },
+      waitFor("child", 20),
+      { ...command, startedAt: at(15) },
+      waitFor("child", 10),
+    ]),
+  ).toEqual({ startedAt: at(20), ended: true });
+  // Taking turns between threads is still waiting, but a wait for a new thread starts afresh.
+  expect(extendThreadWait(wait, [waitFor("other", 25), waitFor("child", 20)]).startedAt).toEqual(
+    at(20),
+  );
+  expect(extendThreadWait(wait, [waitFor("other", 25)]).startedAt).toEqual(at(30));
+  for (const type of [
+    "subagent",
+    "user_input_request",
+    "approval_request",
+    "compaction",
+  ] as const) {
+    expect(
+      extendThreadWait(wait, [{ ...command, type, startedAt: at(25) }, waitFor("child", 20)]),
+    ).toEqual({ startedAt: at(30), ended: true });
+  }
 });
 
 describe("derivePendingBackgroundWork", () => {

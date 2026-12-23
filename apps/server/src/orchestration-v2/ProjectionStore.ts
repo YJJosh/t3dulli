@@ -107,7 +107,10 @@ import {
   withPreviousProviderTurnUsage,
 } from "@t3tools/shared/orchestrationV2Timeline";
 import {
-  deriveBlockedOnThreadWait,
+  deriveThreadWait,
+  extendThreadWait,
+  THREAD_WAIT_ITEM_TYPES,
+  type ThreadWait,
   derivePendingBackgroundWork,
   deriveRunningSubagentCount,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -1652,6 +1655,7 @@ type ShellThreadRow = {
   readonly latest_run_requested_at: string | null;
   readonly latest_run_started_at: string | null;
   readonly latest_run_completed_at: string | null;
+  readonly latest_run_work_started_at: string | null;
   readonly latest_run_stop_requested: number;
   readonly latest_run_background_wake: number;
   readonly latest_run_quiet_tools_json: string | null;
@@ -2300,6 +2304,23 @@ const runlessWorkActivityStatus = (
 ): NonNullable<OrchestrationV2ThreadShell["activityRunStatus"]> | null =>
   status === "pending" ? "starting" : status === "running" || status === "waiting" ? status : null;
 
+const THREAD_WAIT_PAGE_SIZE = 20;
+const THREAD_WAIT_TOOL_NAME = /t3_thread_wait|delegate_task/;
+
+/** A thread at rest has no work to time, so its shell leaves the start out. */
+const holdsWorkForShell = (input: {
+  readonly activityRunStatus: OrchestrationV2ThreadShell["activityRunStatus"];
+  readonly latestRunStatus: OrchestrationV2ShellThreadStatus;
+  readonly pendingRuntimeRequest: OrchestrationV2ThreadShell["pendingRuntimeRequest"];
+  readonly hasActionableProposedPlan: boolean;
+  readonly pendingBackgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+}): boolean =>
+  input.latestRunStatus !== "failed" &&
+  input.activityRunStatus == null &&
+  ((input.pendingRuntimeRequest !== null && input.pendingRuntimeRequest.kind !== "auth_refresh") ||
+    input.hasActionableProposedPlan ||
+    input.pendingBackgroundTasks.length > 0);
+
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadShell {
@@ -2373,6 +2394,10 @@ export function threadShellFromProjection(
     ),
   );
   const latestUserMessage = userMessages[0] ?? null;
+  const hasActionableProposedPlan = projection.plans.some(
+    (plan) => plan.kind === "proposed_plan" && plan.status === "active",
+  );
+  const threadWait = deriveThreadWait({ activeRun, turnItems: projection.turnItems });
   const pendingBackgroundTasks = derivePendingBackgroundWork({
     latestRun,
     providerThreads: projection.providerThreads,
@@ -2446,7 +2471,22 @@ export function threadShellFromProjection(
       latestRun != null && isBackgroundWakeRunForShell(latestRun, projection),
     latestRunQuiet: latestRun != null && isQuietRunForShell(latestRun, projection),
     activeRunId: activeRun?.id ?? null,
-    blockedOnThreadWait: deriveBlockedOnThreadWait({ activeRun, turnItems: projection.turnItems }),
+    blockedOnThreadWait: threadWait !== null,
+    threadWaitStartedAt:
+      threadWait === null
+        ? null
+        : extendThreadWait(
+            threadWait,
+            projection.turnItems
+              .filter((item) => item.runId === activeRun?.id && item.ordinal < threadWait.ordinal)
+              .toSorted((left, right) => right.ordinal - left.ordinal)
+              .map((item) => ({
+                type: item.type,
+                toolName: item.type === "dynamic_tool" ? item.toolName : null,
+                input: item.type === "dynamic_tool" ? item.input : null,
+                startedAt: item.startedAt,
+              })),
+          ).startedAt,
     // Every run, silent and held ones too, as ThreadHandoff.start checks them.
     ...(projection.runs.some((run) =>
       ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES.some((status) => status === run.status),
@@ -2460,6 +2500,17 @@ export function threadShellFromProjection(
         : runlessWorkStatus === null
           ? null
           : (runlessWork?.startedAt ?? null),
+    heldWorkStartedAt:
+      latestRun !== null &&
+      holdsWorkForShell({
+        activityRunStatus: activityRun?.status ?? runlessWorkStatus,
+        latestRunStatus: latestRun.status,
+        pendingRuntimeRequest,
+        hasActionableProposedPlan,
+        pendingBackgroundTasks,
+      })
+        ? orchestrationV2RunWorkStartedAt(latestRun)
+        : null,
     status: latestRun?.status ?? "idle",
     ...threadErrorSummary(
       latestRootProviderFailure(latestRun, projection.turnItems),
@@ -2472,9 +2523,7 @@ export function threadShellFromProjection(
     latestVisibleMessage: null,
     latestUserMessageAt: latestUserMessage?.updatedAt ?? null,
     latestUserAuthoredMessageAt,
-    hasActionableProposedPlan: projection.plans.some(
-      (plan) => plan.kind === "proposed_plan" && plan.status === "active",
-    ),
+    hasActionableProposedPlan,
     pendingBackgroundTasks: [...pendingBackgroundTasks],
     ...(runningSubagentCount > 0 || pendingBackgroundTasks.some((task) => task.kind === "subagent")
       ? { runningSubagentCount }
@@ -2656,6 +2705,8 @@ type ShellThreadState = {
   readonly latestRunQuiet: boolean;
   readonly activeRunId: RunId | null;
   readonly blockedOnThreadWait: boolean;
+  readonly threadWaitStartedAt: DateTime.Utc | null;
+  readonly heldWorkStartedAt: DateTime.Utc | null;
   readonly handoffBlocked: boolean;
   readonly activityRunStatus: ShellActivityRunStatus | null;
   readonly activityRunStartedAt: DateTime.Utc | null;
@@ -2750,6 +2801,8 @@ function shellFromState(input: {
     latestRunQuiet: input.state.latestRunQuiet,
     activeRunId: input.state.activeRunId,
     blockedOnThreadWait: input.state.blockedOnThreadWait,
+    threadWaitStartedAt: input.state.threadWaitStartedAt,
+    heldWorkStartedAt: input.state.heldWorkStartedAt,
     ...(input.state.handoffBlocked ? { handoffBlocked: true as const } : {}),
     activityRunStatus: input.state.activityRunStatus,
     activityRunStartedAt: input.state.activityRunStartedAt,
@@ -11812,6 +11865,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               presented.requested_at AS latest_run_requested_at,
               json_extract(presented.payload_json, '$.startedAt') AS latest_run_started_at,
               presented.completed_at AS latest_run_completed_at,
+              -- Mirrors orchestrationV2RunWorkStartedAt.
+              COALESCE(
+                json_extract(presented.payload_json, '$.workStartedAt'),
+                json_extract(presented.payload_json, '$.startedAt'),
+                presented.requested_at
+              ) AS latest_run_work_started_at,
               EXISTS (
                 SELECT 1 FROM orchestration_v2_projection_turn_items stop_request
                   INDEXED BY orchestration_v2_projection_turn_items_stop_request_idx
@@ -12582,6 +12641,69 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
       );
 
+    // Pages back from the wait, so a run's older work is never read.
+    const threadWaitStart = Effect.fnUntraced(function* (runId: string, wait: ThreadWait) {
+      let { startedAt, ended } = extendThreadWait(wait, []);
+      let before = wait.ordinal;
+      while (!ended) {
+        const rows = yield* sql<{
+          readonly ordinal: number;
+          readonly type: (typeof THREAD_WAIT_ITEM_TYPES)[number];
+          readonly tool_name: string | null;
+          readonly waits_for: string | null;
+          readonly started_at: string | null;
+        }>`
+          SELECT ordinal, type,
+            CASE WHEN type = 'dynamic_tool'
+              THEN json_extract(payload_json, '$.toolName') END AS tool_name,
+            CASE WHEN type = 'dynamic_tool'
+              THEN json_extract(payload_json, '$.input.threadId') END AS waits_for,
+            json_extract(payload_json, '$.startedAt') AS started_at
+          FROM orchestration_v2_projection_turn_items
+            INDEXED BY orchestration_v2_projection_turn_items_run_ordinal_idx
+          WHERE run_id = ${runId} AND ordinal < ${before}
+            AND type IN ${sql.in(THREAD_WAIT_ITEM_TYPES)}
+          ORDER BY ordinal DESC
+          LIMIT ${THREAD_WAIT_PAGE_SIZE}
+        `;
+        ({ startedAt, ended } = extendThreadWait(
+          { ...wait, startedAt },
+          rows.map((row) => ({
+            type: row.type,
+            toolName: row.tool_name,
+            input: { threadId: row.waits_for },
+            startedAt: row.started_at === null ? null : DateTime.makeUnsafe(row.started_at),
+          })),
+        ));
+        const last = rows.at(-1);
+        if (last === undefined || rows.length < THREAD_WAIT_PAGE_SIZE) break;
+        before = last.ordinal;
+      }
+      return startedAt;
+    });
+
+    const threadWaitStarts = Effect.fnUntraced(function* (
+      threadRows: ReadonlyArray<ShellThreadRow>,
+      pendingTurnItemRows: ReadonlyArray<ShellPendingTurnItemRow>,
+    ) {
+      const starts = new Map<string, DateTime.Utc | null>();
+      const itemRows = Map.groupBy(pendingTurnItemRows, (row) => row.thread_id);
+      for (const row of threadRows) {
+        if (row.active_run_id === null || row.active_run_status !== "running") continue;
+        const own = itemRows.get(row.thread_id) ?? [];
+        // Few threads wait, so the rest are not decoded a second time.
+        if (!own.some((item) => THREAD_WAIT_TOOL_NAME.test(item.payload_json))) continue;
+        const wait = deriveThreadWait({
+          activeRun: { id: RunId.make(row.active_run_id), status: "running" },
+          turnItems: yield* Effect.forEach(own, (item) => decodeTurnItemPayload(item.payload_json)),
+        });
+        if (wait !== null) {
+          starts.set(row.active_run_id, yield* threadWaitStart(row.active_run_id, wait));
+        }
+      }
+      return starts;
+    });
+
     const shellThreadStateFromRow =
       /* Runs once per shell row; the enclosing snapshot or thread read owns the span. */
       Effect.fnUntraced(function* (input: {
@@ -12595,6 +12717,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ThreadId,
           ReadonlyArray<ShellPendingTurnItem>
         >;
+        /** By active run; left out where nothing shows how long a thread waits. */
+        readonly threadWaitStarts?: ReadonlyMap<string, DateTime.Utc | null>;
       }) {
         const { row, itemCount, providerThreadsByThreadId, pendingTurnItemsByThreadId } = input;
         const thread = yield* decodeThreadPayload(row.payload_json);
@@ -12701,6 +12825,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           turnItems: pendingTurnItems.filter((item) => item.owedDelivery !== true),
           activeProviderThreadId: thread.activeProviderThreadId,
         });
+        const activity = shellActivity(row);
+        const threadWait = deriveThreadWait({
+          activeRun:
+            row.active_run_id === null || row.active_run_status !== "running"
+              ? null
+              : { id: RunId.make(row.active_run_id), status: "running" },
+          turnItems: pendingTurnItems,
+        });
+        const hasActionableProposedPlan = row.has_actionable_proposed_plan === 1;
         return {
           thread,
           latestRunId,
@@ -12712,15 +12845,24 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           latestRunBackgroundWake,
           latestRunQuiet,
           activeRunId: row.active_run_id === null ? null : RunId.make(row.active_run_id),
-          blockedOnThreadWait: deriveBlockedOnThreadWait({
-            activeRun:
-              row.active_run_id === null || row.active_run_status !== "running"
-                ? null
-                : { id: RunId.make(row.active_run_id), status: "running" },
-            turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
-          }),
+          blockedOnThreadWait: threadWait !== null,
+          threadWaitStartedAt:
+            threadWait === null || row.active_run_id === null
+              ? null
+              : (input.threadWaitStarts?.get(row.active_run_id) ?? null),
+          heldWorkStartedAt:
+            row.latest_run_work_started_at !== null &&
+            holdsWorkForShell({
+              activityRunStatus: activity.activityRunStatus,
+              latestRunStatus,
+              pendingRuntimeRequest,
+              hasActionableProposedPlan,
+              pendingBackgroundTasks,
+            })
+              ? DateTime.makeUnsafe(row.latest_run_work_started_at)
+              : null,
           handoffBlocked: row.handoff_blocked === 1,
-          ...shellActivity(row),
+          ...activity,
           ...threadErrorSummary(
             terminalFailureItem?.type === "error" ? terminalFailureItem.failure : null,
             row.last_error,
@@ -12731,7 +12873,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ? null
               : DateTime.makeUnsafe(row.latest_user_message_at),
           latestUserAuthoredMessageAt,
-          hasActionableProposedPlan: row.has_actionable_proposed_plan === 1,
+          hasActionableProposedPlan,
           pendingBackgroundTasks,
           runningSubagentCount,
           providerInstanceHistory: providerInstanceHistoryForShell({
@@ -12801,13 +12943,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         }
       }
       const forkRows = forkIds.length === 0 ? [] : yield* selectShellForkRows(forkIds);
+      const pendingTurnItemRows = yield* selectShellPendingTurnItemRows(threadIds, activeRunIds);
       return {
         threadRows,
         forkRows,
         runRows: forkRows.length === 0 ? [] : yield* selectShellForkRuns(forkRows),
         shellItemCountRows: yield* selectShellItemCounts(threadIds),
         providerThreadRows: yield* selectShellProviderThreadRows(threadIds),
-        pendingTurnItemRows: yield* selectShellPendingTurnItemRows(threadIds, activeRunIds),
+        pendingTurnItemRows,
+        threadWaitStarts: yield* threadWaitStarts(threadRows, pendingTurnItemRows),
       };
     });
 
@@ -12826,6 +12970,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           row,
           itemCount: itemCounts.get(row.thread_id) ?? 0,
           ...background,
+          threadWaitStarts: rows.threadWaitStarts,
         });
         let visibleItemCount = state.itemCount;
         if (row.inherits_history === 1) {

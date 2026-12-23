@@ -10718,6 +10718,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
       const sql = yield* SqlClient.SqlClient;
       const suffix = "shell-pending-secret";
+      const workStart = "2026-01-01T08:00:00.000Z";
       const threadId = yield* addRolledBackRecoveryCandidate(suffix);
       const runId = RunId.make(`run:${suffix}:rolled-back`);
       const nodeId = NodeId.make(`node:${suffix}:rolled-back`);
@@ -10849,7 +10850,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       ]) {
         yield* sql`
           UPDATE orchestration_v2_projection_runs
-          SET status = ${status}, payload_json = json_set(payload_json, '$.status', ${status})
+          SET status = ${status}, payload_json = json_set(payload_json, '$.status', ${status}, '$.workStartedAt', ${workStart})
           WHERE run_id = ${runId}
         `;
         const shell = yield* projectionStore.getShellSnapshot();
@@ -10870,6 +10871,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           [thread?.pendingRuntimeRequest?.userOnly, memoryShell.pendingRuntimeRequest?.userOnly],
           terminal ? [undefined, undefined] : [true, true],
         );
+        // While a run is active its own start says the same.
+        for (const held of [thread?.heldWorkStartedAt, memoryShell.heldWorkStartedAt]) {
+          assert.equal(held == null ? null : DateTime.formatIso(held), terminal ? workStart : null);
+        }
       }
     }),
   );

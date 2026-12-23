@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   ThreadId,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -16,6 +17,7 @@ import {
   resolveThreadLight,
   type ThreadLightInput,
 } from "./threadLight.ts";
+import { resolveThreadTimes } from "./threadTimes.ts";
 
 const environmentId = EnvironmentId.make("env");
 
@@ -70,6 +72,61 @@ describe("resolveThreadLight", () => {
     expect(resolveThreadLight(asks({ blocking: true }), managed)).toBe("working");
     expect(resolveThreadLight(asks({ blocking: true, userOnly: true }), managed)).toBe("blocked");
     expect(resolveThreadLight(thread({ hasPendingApprovals: true }), managed)).toBe("blocked");
+  });
+});
+
+describe("resolveThreadTimes", () => {
+  const [began, asked, stopped] = [
+    "2026-01-01T10:00:00.000Z",
+    "2026-01-01T10:20:00.000Z",
+    "2026-01-01T10:30:00.000Z",
+  ] as const;
+  const at = (value: string) => DateTime.makeUnsafe(value);
+  const running = { status: "running", activityStartedAt: began };
+  const ended = {
+    runtime: { status: "idle", activityStartedAt: null },
+    latestRun: { completedAt: stopped },
+  };
+  const question = (blocking: boolean) => ({
+    hasPendingUserInput: true,
+    source: {
+      heldWorkStartedAt: at(began),
+      pendingRuntimeRequest: { kind: "user_input", blocking, createdAt: at(asked) },
+    },
+  });
+
+  it("keeps the start of the work apart from the start of the wait", () => {
+    const times = (overrides: Record<string, unknown>) => resolveThreadTimes(thread(overrides));
+    expect(times({ runtime: running })).toEqual({ workingSince: began, waitingSince: null });
+    expect(
+      times({
+        runtime: running,
+        blockedOnThreadWait: true,
+        source: { threadWaitStartedAt: at(asked) },
+      }),
+    ).toEqual({ workingSince: began, waitingSince: asked });
+    expect(times({ ...ended, source: { heldWorkStartedAt: at(began) } })).toEqual({
+      workingSince: began,
+      waitingSince: stopped,
+    });
+    expect(times({ runtime: running, ...question(true) })).toEqual({
+      workingSince: began,
+      waitingSince: asked,
+    });
+    // The agent works past an async question, so its wait starts when the agent stops.
+    expect(times({ runtime: running, ...question(false) }).waitingSince).toBeNull();
+    expect(times({ ...ended, ...question(false) }).waitingSince).toBe(stopped);
+  });
+
+  it("gives an older server's waiting thread no start, and a finished one no times", () => {
+    expect(resolveThreadTimes(thread(ended))).toEqual({
+      workingSince: null,
+      waitingSince: stopped,
+    });
+    expect(resolveThreadTimes(thread({ ...ended, runtime: { status: "completed" } }))).toEqual({
+      workingSince: null,
+      waitingSince: null,
+    });
   });
 });
 

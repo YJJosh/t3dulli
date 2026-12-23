@@ -21898,6 +21898,24 @@
   "4fca00950ff1db87": "Regenerando título",
   "467c8192b9726ba6": "Reabrir thread",
   "9e8470dfcf1004d6": "Concluir thread",
+  "c32f90f1c7bcd9d5": ["Trabalhando ", ["duration"]],
+  "7e14a638032e77a4": ["Aguardando ", ["duration"]],
+  "55ad7016a3d244ba": [
+    "Trabalhando há",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a5325afc72b1cfc7": [
+    "Aguardando há",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a50ebf873ed7e8af": [
     [
       "count",

@@ -8,6 +8,7 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { isOrchestrationV2WorkActive, RunId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
@@ -54,12 +55,21 @@ export function turnItemUpdateCanEndBackgroundWork(
   return BACKGROUND_TURN_ITEM_TYPES.has(item.type) && !isOrchestrationV2WorkActive(item.status);
 }
 
-export function deriveBlockedOnThreadWait(input: {
+/** A run that does nothing but wait for another thread. */
+export interface ThreadWait {
+  readonly ordinal: number;
+  /** Null for a blocking delegate, which starts the thread it waits for. */
+  readonly waitsFor: string | null;
+  readonly startedAt: DateTime.Utc | null;
+}
+
+/** The active run's wait, or null while it does anything else. */
+export function deriveThreadWait(input: {
   readonly activeRun: Pick<OrchestrationV2Run, "id" | "status"> | null;
   readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
-}): boolean {
-  if (input.activeRun?.status !== "running") return false;
-  let hasWait = false;
+}): ThreadWait | null {
+  if (input.activeRun?.status !== "running") return null;
+  let wait: ThreadWait | null = null;
   for (const item of input.turnItems) {
     if (
       item.runId !== input.activeRun.id ||
@@ -70,7 +80,7 @@ export function deriveBlockedOnThreadWait(input: {
     ) {
       continue;
     }
-    if (item.type !== "dynamic_tool") return false;
+    if (item.type !== "dynamic_tool") return null;
     const tool = resolveT3McpToolId(item.toolName);
     if (
       tool !== "t3_thread_wait" &&
@@ -80,11 +90,64 @@ export function deriveBlockedOnThreadWait(input: {
         Reflect.get(item.input, "mode") === "wait"
       )
     ) {
-      return false;
+      return null;
     }
-    hasWait = true;
+    if (wait === null || item.ordinal > wait.ordinal) {
+      wait = {
+        ordinal: item.ordinal,
+        waitsFor: waitedThreadId(item.toolName, item.input),
+        startedAt: item.startedAt,
+      };
+    }
   }
-  return hasWait;
+  return wait;
+}
+
+const waitedThreadId = (toolName: string | null, input: unknown): string | null => {
+  if (resolveT3McpToolId(toolName) !== "t3_thread_wait" || !Predicate.isObject(input)) return null;
+  const threadId = Reflect.get(input, "threadId");
+  return typeof threadId === "string" ? threadId : null;
+};
+
+export interface EarlierRunItem {
+  readonly type: OrchestrationV2TurnItem["type"];
+  readonly toolName: string | null;
+  readonly input: unknown;
+  readonly startedAt: DateTime.Utc | null;
+}
+
+/** Item types `extendThreadWait` reads; the rest, such as text, never ends a wait. */
+export const THREAD_WAIT_ITEM_TYPES = [
+  "approval_request",
+  "command_execution",
+  "compaction",
+  "dynamic_tool",
+  "file_change",
+  "file_search",
+  "subagent",
+  "user_input_request",
+  "web_search",
+] as const satisfies ReadonlyArray<OrchestrationV2TurnItem["type"]>;
+
+/**
+ * Agents wait in short calls and repeat them, sometimes taking turns between threads, so one wait
+ * spans back to the first call for the same thread with nothing but waits in between. `earlier`
+ * holds the run's items before the wait, newest first; `ended` says one of them was other work, so
+ * nothing before it counts.
+ */
+export function extendThreadWait(
+  wait: ThreadWait,
+  earlier: Iterable<EarlierRunItem>,
+): { readonly startedAt: DateTime.Utc | null; readonly ended: boolean } {
+  let startedAt = wait.startedAt;
+  if (wait.waitsFor === null) return { startedAt, ended: true };
+  for (const item of earlier) {
+    if (!THREAD_WAIT_ITEM_TYPES.some((type) => type === item.type)) continue;
+    const waitedFor = waitedThreadId(item.toolName, item.input);
+    if (waitedFor === null) return { startedAt, ended: true };
+    if (waitedFor === wait.waitsFor) startedAt = item.startedAt ?? startedAt;
+  }
+  return { startedAt, ended: false };
 }
 
 /** A provider instance's background subagent outlives its run and still calls tools. */

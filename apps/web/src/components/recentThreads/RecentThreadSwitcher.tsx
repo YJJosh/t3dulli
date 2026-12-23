@@ -362,7 +362,7 @@ function RecentThreadRow(props: {
   const projectKey = `${thread.environmentId}:${thread.projectId}`;
   const project = props.projectLookups.projectByKey.get(projectKey) ?? null;
   const environmentLabel = props.environmentLabelById.get(thread.environmentId) ?? null;
-  const { status, topStatus } = resolveSidebarThreadStatus(
+  const { topStatus } = resolveSidebarThreadStatus(
     thread,
     resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
     threadWokeAt(thread, { now: view.now }),
@@ -401,12 +401,12 @@ function RecentThreadRow(props: {
           className="size-4 shrink-0"
         />
       ) : null}
-      <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col">
+      <span aria-hidden="true" className="@container flex min-w-0 flex-1 flex-col">
         <span className="flex h-5 min-w-0 items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate font-medium">{thread.title}</span>
           <span className="flex shrink-0 items-center text-muted-foreground text-xs tabular-nums">
             {topStatus ? (
-              <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+              <ThreadTopStatusLabel topStatus={topStatus} thread={thread} />
             ) : current ? (
               gt({ context: "the thread you are on now" })`Current`
             ) : (

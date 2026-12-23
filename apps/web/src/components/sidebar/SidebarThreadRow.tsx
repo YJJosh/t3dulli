@@ -25,13 +25,9 @@ import {
   resolveThreadActivityTimestamp,
 } from "@t3tools/client-runtime/state/thread-sort";
 import { type EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
-import {
-  formatWorkingDurationLabel,
-  resolveThreadProviderStack,
-  workingDurationShownMs,
-} from "@t3tools/client-runtime/state/models";
+import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
+import { resolveThreadTimes } from "@t3tools/client-runtime/state/thread-times";
 import {
   AuthOrchestrationOperateScope,
   type ContextMenuSource,
@@ -69,7 +65,6 @@ import {
   Fragment,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -123,13 +118,13 @@ import {
   threadWaitingCount,
 } from "@t3tools/client-runtime/state/thread-light";
 import { ThreadColorTint, ThreadLightIndicator, useThreadLightLabel } from "../ThreadLight";
+import { SidebarThreadTimes, ThreadTimesLines, type ThreadTimesPlace } from "./SidebarThreadTimes";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
   type SidebarDropVerb,
   type SidebarSection,
   resolveThreadLastVisitedAt,
-  resolveWorkingStartedAt,
   useRetainedValue,
   withoutRemovedCheckout,
   useSidebarRowSubscriptionLease,
@@ -246,23 +241,6 @@ export function JumpHintBadge(props: { label: string }) {
 // does not shift under the pointer when the hint is narrower (⌘N on macOS).
 export const JUMP_HINT_SLOT_CLASS_NAME =
   "grid justify-items-end [&>*]:col-start-1 [&>*]:row-start-1 [&>:not([data-jump-hint])]:invisible";
-
-function WorkingDuration(props: { environmentId: EnvironmentId; startedAt: string | null }) {
-  const startedMs = props.startedAt !== null ? Date.parse(props.startedAt) : Number.NaN;
-  if (Number.isNaN(startedMs)) return null;
-  return <WorkingDurationLabel environmentId={props.environmentId} startedMs={startedMs} />;
-}
-
-// Self-ticking on the shared clock, keeping the snapshot stable until the displayed duration changes.
-function WorkingDurationLabel(props: { environmentId: EnvironmentId; startedMs: number }) {
-  const readShownMs = () =>
-    workingDurationShownMs(
-      toServerClock(props.environmentId, secondTick.getSnapshot()) - props.startedMs,
-    );
-  const shownMs = useSyncExternalStore(secondTick.subscribe, readShownMs, readShownMs);
-  const messages = useMessages();
-  return <span className="tabular-nums">{formatWorkingDurationLabel(shownMs, messages)}</span>;
-}
 
 function terminalProcessLabel(count: number, resolve: MessageResolver): string {
   return resolve(
@@ -434,6 +412,7 @@ function SidebarThreadTooltip({
             <MiddleTruncate value={formatWorktreePathForDisplay(worktreePath)} className="flex" />
           </div>
         ) : null}
+        <ThreadTimesLines environmentId={thread.environmentId} times={resolveThreadTimes(thread)} />
         <SidebarThreadHostPressureLine environmentId={thread.environmentId} threadId={thread.id} />
         {branchMismatch ? (
           <div className="flex min-w-0 items-start gap-2 text-warning">
@@ -757,12 +736,15 @@ function resolveThreadStatusPresentation(
               : gt({ context: "thread status" })`Working`,
         icon: "working" as const,
         className: "text-info-foreground",
+        // The times name this status themselves.
+        timesSayIt: input.status === "working" && !input.goal,
       }
     : input.status === "waiting"
       ? {
           label: gt({ context: "thread status" })`Waiting`,
           icon: "waiting" as const,
           className: "text-muted-foreground",
+          timesSayIt: true,
         }
       : input.status === "approval"
         ? {
@@ -860,36 +842,37 @@ export function resolveSidebarThreadStatus(
   return { status, topStatus, isWoke, isUnread };
 }
 
-/** When the shown stretch of work or waiting began, or null for a thread at rest. */
-function statusStartedAt(
-  status: ThreadListStatus,
-  thread: Pick<SidebarThreadSummary, "latestRun" | "runtime">,
-): string | null {
-  return status === "preparing" || status === "working"
-    ? resolveWorkingStartedAt(thread)
-    : status === "waiting"
-      ? (thread.latestRun?.completedAt ?? null)
-      : null;
-}
-
 export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
-  status: ThreadListStatus;
-  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
+  thread: SidebarThreadSummary;
+  place?: ThreadTimesPlace | undefined;
+  /** False when the layout hides the time: the status is still named. */
+  showsTimes?: boolean | undefined;
 }) {
-  const { topStatus, status, thread } = props;
-  const durationStart = statusStartedAt(status, thread);
+  const { topStatus, thread } = props;
+  const times = resolveThreadTimes(thread);
+  const timed =
+    props.showsTimes !== false && (times.workingSince !== null || times.waitingSince !== null);
+  const label = timed && "timesSayIt" in topStatus && topStatus.timesSayIt ? null : topStatus.label;
   return (
-    <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
+    <span
+      className={cn(
+        "inline-flex max-w-full min-w-0 items-center gap-1 font-medium",
+        topStatus.className,
+      )}
+    >
       <TopStatusIcon icon={topStatus.icon} />
       {/* Not a live region: a collapsed sidebar is inert, so
           BackgroundThreadAnnouncer and the open thread's
           timeline speak status changes instead. */}
-      {topStatus.label}
-      {durationStart !== null ? (
-        <span aria-hidden>
-          <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
-        </span>
+      {label === null ? null : <span className="min-w-0 truncate">{label}</span>}
+      {timed ? (
+        <SidebarThreadTimes
+          environmentId={thread.environmentId}
+          times={times}
+          place={props.place ?? "card"}
+          label={label ?? undefined}
+        />
       ) : null}
     </span>
   );
@@ -1355,7 +1338,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
 
   const rowSurfaceClassName = cn(
-    "group/sidebar-row relative isolate w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "group/sidebar-row @container relative isolate w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
@@ -1701,13 +1684,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
   ) : namesStatus && topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+    <ThreadTopStatusLabel
+      topStatus={topStatus}
+      thread={thread}
+      showsTimes={!props.layout.hidden.some((token) => token.id === "time")}
+    />
   ) : null;
-  const startedAt = statusStartedAt(status, thread);
-  const elapsedNode =
-    startedAt === null ? null : (
-      <span aria-hidden>
-        <WorkingDuration environmentId={thread.environmentId} startedAt={startedAt} />
+  const times = resolveThreadTimes(thread);
+  const timesAt = (place: ThreadTimesPlace) =>
+    isParked || (times.workingSince === null && times.waitingSince === null) ? null : (
+      <span className="inline-flex shrink-0 align-top text-sidebar-foreground/85">
+        <SidebarThreadTimes environmentId={thread.environmentId} times={times} place={place} />
       </span>
     );
   const itemNode = (token: SidebarRowToken): ReactNode => {
@@ -1740,8 +1727,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {props.environmentLabel !== null ? (
               <>
                 {environmentIcon}
-                <span className="min-w-0 truncate" dir={textDirection(props.environmentLabel)}>
-                  {props.environmentLabel}
+                {/* Beside the empty first item, a name without room for a few letters wraps out of
+                    sight instead of leaving a sliver of its first one. */}
+                <span className="flex h-4 min-w-0 flex-wrap overflow-hidden">
+                  <span className="h-4 w-0" />
+                  <span
+                    className="max-w-max min-w-0 shrink grow basis-7 truncate"
+                    dir={textDirection(props.environmentLabel)}
+                  >
+                    {props.environmentLabel}
+                  </span>
                 </span>
               </>
             ) : null}
@@ -1795,8 +1790,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "time":
         return (
           // Inline, the status shrinks last rather than spilling, and its icon matches the line's text.
-          <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg]:size-3.5">
-            {statusNode ?? elapsedNode ?? activityTime}
+          <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg:not([data-thread-times]_*)]:size-3.5">
+            {statusNode ?? timesAt("card") ?? activityTime}
           </span>
         );
       case "title":
@@ -1918,21 +1913,42 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const topTokens = tokensFor("top").filter((token) => token !== slotTime);
   // The pin sits after a leading project icon, where it sat before the line could be arranged.
   const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
-  const metaLine = bottomFolds ? null : (
-    <div
-      className={cn(
-        // A kept line holds its height with nothing on it.
-        "mt-0.5 flex min-h-4 min-w-0 items-center gap-1.5 overflow-x-clip text-secondary-label text-xs",
-        // Clipped across only: the line can be shorter than the badge's reach below the icon.
-        LINE_BADGE_ROOM_CLASS_NAME,
-        titleLine === "bottom" &&
-          !inFolderVariant &&
-          (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
-      )}
-    >
-      {renderLine("bottom", tokensFor("bottom"))}
-    </div>
-  );
+  const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
+  // In folders and groups the title line is short, so the times go under it where there is a line.
+  const timesUnderTitle = variant === "outline" || (variant === "folder-multiline" && !bottomFolds);
+  const detailTimes = timesUnderTitle && shows("time") ? timesAt("detail") : null;
+  const titleTimes = timesUnderTitle || !shows("time") ? null : timesAt("title");
+  const metaLine =
+    bottomFolds && detailTimes === null ? null : (
+      <div
+        className={cn(
+          // A kept line holds its height with nothing on it.
+          "mt-0.5 flex min-h-4 min-w-0 items-center gap-1.5 overflow-x-clip text-secondary-label text-xs",
+          // Clipped across only: the line can be shorter than the badge's reach below the icon.
+          LINE_BADGE_ROOM_CLASS_NAME,
+          titleLine === "bottom" &&
+            !inFolderVariant &&
+            (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
+        )}
+      >
+        {detailTimes === null ? (
+          renderLine("bottom", tokensFor("bottom"))
+        ) : (
+          <>
+            {/* The rest of the line gives way first, so a narrow row never cuts a time off. */}
+            <span
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip",
+                LINE_BADGE_ROOM_CLASS_NAME,
+              )}
+            >
+              {renderLine("bottom", tokensFor("bottom"))}
+            </span>
+            {detailTimes}
+          </>
+        )}
+      </div>
+    );
   const titleLineItems = renderLine("middle", tokensFor("middle"));
   // Matches the rendered height so content-visibility reserves the right space before a row paints.
   // A growing title is hinted at one line: a card that has not painted yet can be one line short.
@@ -1944,8 +1960,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     titleLine,
     reservesWrappedTitle: titleWraps && !titleGrows,
   })}rem`;
-  const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
-
   if (variant !== "card") {
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
@@ -1963,8 +1977,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "[contain-intrinsic-size:auto_--spacing(6)]"
           : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
-    // Outline rows show no time, so the hover controls take their own room instead of covering
-    // the traits at the end of the line.
+    // Outline rows show no time on this line, so the hover controls take their own room instead of
+    // covering the traits at the end of it.
     const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
     // The label only steps aside for a control that takes its place.
     const hoverControlRenders =
@@ -2128,11 +2142,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
                   ) : inFolder && lightNode ? (
-                    // Outline rows keep the room for the title and show the light alone.
                     <span className="inline-flex items-center gap-1.5 text-xs">
-                      {outline
+                      {outline || detailTimes !== null || !shows("time")
                         ? null
-                        : (elapsedNode ?? (
+                        : (titleTimes ?? (
                             <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
                           ))}
                       {lightNode}
@@ -2145,17 +2158,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
+                      {outline ||
+                      titleTimes !== null ||
+                      (detailTimes !== null && "timesSayIt" in topStatus && topStatus.timesSayIt)
+                        ? null
+                        : topStatus.label}
+                      {titleTimes}
                     </span>
-                  ) : outline ? null : (
+                  ) : outline || detailTimes !== null || (inFolder && !shows("time")) ? null : (
                     <span className="text-xs">
-                      <RelativeTimeLabel
-                        timestamp={
-                          variantAction === "unsettle"
-                            ? resolveSettledThreadTimestamp(thread)
-                            : resolveThreadActivityTimestamp(thread)
-                        }
-                      />
+                      {titleTimes ?? (
+                        <RelativeTimeLabel
+                          timestamp={
+                            variantAction === "unsettle"
+                              ? resolveSettledThreadTimestamp(thread)
+                              : resolveThreadActivityTimestamp(thread)
+                          }
+                        />
+                      )}
                     </span>
                   )}
                 </span>
@@ -2330,7 +2350,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : (
               <span
                 className={cn(
-                  "group/sidebar-status-slot relative ml-auto flex h-5 shrink-0 items-stretch justify-end text-xs",
+                  "group/sidebar-status-slot relative ml-auto flex h-5 max-w-[calc(100%-0.375rem)] shrink-0 items-stretch justify-end text-xs",
                   props.sweepAction !== null && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
@@ -2346,13 +2366,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                           // put it.
                           snoozeMenuOpen && "absolute right-0 opacity-0",
                         ),
-                    "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
+                    "flex min-w-0 items-center self-center justify-self-end tabular-nums text-secondary-label",
                   )}
                 >
                   {statusInSlot && statusNode !== null
                     ? statusNode
                     : timeInStatusSlot
-                      ? (elapsedNode ?? (
+                      ? (timesAt("card") ?? (
                           <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
                         ))
                       : null}

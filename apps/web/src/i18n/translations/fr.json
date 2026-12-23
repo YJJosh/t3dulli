@@ -21990,6 +21990,24 @@
   "4fca00950ff1db87": "Régénération du titre",
   "467c8192b9726ba6": "Rouvrir le fil",
   "9e8470dfcf1004d6": "Clore le fil",
+  "c32f90f1c7bcd9d5": ["En cours ", ["duration"]],
+  "7e14a638032e77a4": ["En attente ", ["duration"]],
+  "55ad7016a3d244ba": [
+    "En cours depuis",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a5325afc72b1cfc7": [
+    "En attente depuis",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a50ebf873ed7e8af": [
     [
       "count",
