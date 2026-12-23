@@ -1720,8 +1720,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {props.environmentLabel !== null ? (
               <>
                 {environmentIcon}
-                <span className="min-w-0 truncate" dir={textDirection(props.environmentLabel)}>
-                  {props.environmentLabel}
+                {/* Beside the empty first item, a name without room for a few letters wraps out of
+                    sight instead of leaving a sliver of its first one. */}
+                <span className="flex h-4 min-w-0 flex-wrap overflow-hidden">
+                  <span className="h-4 w-0" />
+                  <span
+                    className="min-w-0 shrink grow basis-7 truncate"
+                    dir={textDirection(props.environmentLabel)}
+                  >
+                    {props.environmentLabel}
+                  </span>
                 </span>
               </>
             ) : null}
