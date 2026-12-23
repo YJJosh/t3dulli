@@ -42,6 +42,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2RuntimeRequest,
+  orchestrationV2RunWorkStartedAt,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -1933,10 +1934,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const second = yield* send("second");
       assert.equal(second.status, "queued");
       assert.deepEqual(second.workStartedAt, second.requestedAt);
-      // Behind the second message, this one goes on with its work.
+      // It shares the clock, so it keeps it when it runs first or alone.
       const third = yield* send("third");
       assert.equal(third.status, "queued");
-      assert.isUndefined(third.workStartedAt);
+      assert.deepEqual(third.workStartedAt, second.workStartedAt);
       yield* outbox.cancelUnsettled({
         threadId,
         effectTypes: ["checkpoint.capture"],
@@ -5827,7 +5828,10 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       assert.lengthOf(after.runs, before.runs.length + (resumes ? 1 : 0));
       if (resumes) {
         assert.equal(after.runs.at(-1)?.status, "starting");
-        assert.deepEqual(after.runs.at(-1)?.workStartedAt, before.runs.at(-1)?.workStartedAt);
+        assert.deepEqual(
+          after.runs.at(-1)?.workStartedAt,
+          orchestrationV2RunWorkStartedAt(before.runs.at(-1)!),
+        );
       }
     }),
   );

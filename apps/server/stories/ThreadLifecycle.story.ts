@@ -567,6 +567,24 @@ describe("Spec: How long a thread has been working", () => {
     );
   });
 
+  it.effect("starts again for a message a server restart parked before the agent had it", () => {
+    const t1 = Thread.ref("work-clock-restart");
+    const since = clock(t1);
+    return story(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "first")),
+      Story.call(Provider.startTurn, { threadId: t1, text: "first" }),
+      ...since(0),
+      Story.reconcile("startup"),
+      Story.runs(t1, ["queued:held"]),
+      Story.advance("1 hour"),
+      Story.when(Thread.resumeQueue(t1)),
+      Story.turnStarts(t1, "first"),
+      ...since(60 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+    );
+  });
+
   it.effect("starts again for a message to a thread that had finished or was stopped", () => {
     const t1 = Thread.ref("work-clock-rest");
     const since = clock(t1);
@@ -580,12 +598,27 @@ describe("Spec: How long a thread has been working", () => {
       Story.when(Thread.send(t1, "second")),
       Story.turnStarts(t1, "second"),
       ...since(20 * 60),
+      // A notice goes on with the work before it, but not with work that was stopped.
+      Story.when(
+        Thread.queue(t1, "notice", {
+          createdBy: "agent",
+          creationSource: "server",
+          notification: {
+            source: { kind: "background_task" },
+            outcome: "completed",
+            summary: "Background activity completed",
+          },
+        }),
+      ),
       Story.when(Thread.queue(t1, "third")),
       Story.advance("10 minutes"),
       Story.when(Thread.stop(t1)),
       Story.turnInterrupts(t1),
       Story.advance("10 minutes"),
       Story.when(Thread.resumeQueue(t1)),
+      Story.turnStarts(t1),
+      ...since(40 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
       Story.turnStarts(t1, "third"),
       ...since(40 * 60),
       Story.emit(Provider.turnCompleted(t1)),
