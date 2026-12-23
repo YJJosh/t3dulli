@@ -213,11 +213,9 @@ export function withReplacedChoice<Change extends ThreadRoleChange>(
   role: OrchestrationV2ThreadRole | undefined,
   change: Change,
 ): Change {
-  if (change.color !== undefined)
-    return role?.quickQuestion === true && change.quickQuestion === undefined
-      ? { ...change, quickQuestion: false }
-      : change;
   const setsKind = change.takenOver !== undefined || change.quickQuestion !== undefined;
+  if (change.color !== undefined)
+    return role?.quickQuestion === true && !setsKind ? { ...change, quickQuestion: false } : change;
   const replacesColor =
     role?.color !== undefined &&
     (change.quickQuestion === true || (setsKind && isThreadKind(role.color.id)));
