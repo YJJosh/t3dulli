@@ -2165,7 +2165,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         : topStatus.label}
                       {titleTimes}
                     </span>
-                  ) : outline || detailTimes !== null ? null : (
+                  ) : outline || detailTimes !== null || (inFolder && !shows("time")) ? null : (
                     <span className="text-xs">
                       {titleTimes ?? (
                         <RelativeTimeLabel
