@@ -6,7 +6,11 @@ import type {
   ThreadMarkSetting,
   ThreadRoleChange,
 } from "@t3tools/contracts";
-import { isThreadLight, resolveThreadLightMark } from "@t3tools/client-runtime/state/thread-light";
+import {
+  chosenThreadKind,
+  isThreadLight,
+  resolveThreadLightMark,
+} from "@t3tools/client-runtime/state/thread-light";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
@@ -142,13 +146,15 @@ export function resolveThreadMarkChoices(
     chosen: options.some((mark) => mark.id === id) ? (id ?? null) : null,
   });
   const settings = config && keepsThreadMarks(config.environment) ? config.settings : undefined;
+  const color = choice(
+    settings?.threadColorsEnabled
+      ? settings.threadColors.filter((mark) => mark.id !== "quick")
+      : [],
+    thread.source?.role?.color?.id,
+  );
+  const isQuick = chosenThreadKind(thread.source ?? {}) === "quick";
   return {
-    color: choice(
-      settings?.threadColorsEnabled
-        ? settings.threadColors.filter((mark) => mark.id !== "quick")
-        : [],
-      thread.source?.role?.color?.id,
-    ),
+    color: { ...color, chosen: color.chosen ?? (isQuick ? "quick" : null) },
     light: choice(
       settings?.threadLightsEnabled
         ? settings.threadLights.filter((mark) => !isThreadLight(mark.id))
