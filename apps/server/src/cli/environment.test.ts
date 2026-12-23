@@ -15,6 +15,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import { runCliWith } from "../binCli.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
 import { descriptorOf, servePeer } from "../peer/PeerLinks.testkit.ts";
 
 const layerCliRuntime = Layer.mergeAll(
@@ -22,6 +23,8 @@ const layerCliRuntime = Layer.mergeAll(
   NodeCrypto.layer,
   NetService.layer,
   FetchHttpClient.layer,
+  // Not this machine's Tailscale: TestClock would never time out a hung `tailscale`.
+  Layer.succeed(PeerLinks.TailnetPeerHosts, Effect.succeed(new Set())),
 );
 
 const runCli = (args: ReadonlyArray<string>) => runCliWith(args, { version: "0.0.0" });

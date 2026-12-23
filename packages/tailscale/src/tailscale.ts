@@ -361,7 +361,51 @@ export const readTailscaleExitNode = readTailscaleOutput("status", ["status", "-
   Effect.flatMap(parseTailscaleExitNode),
 );
 
+const TailscaleNodeJson = Schema.Struct({
+  DNSName: Schema.optional(Schema.Unknown),
+  TailscaleIPs: Schema.optional(Schema.Unknown),
+});
+
+const TailscalePeersJson = Schema.Struct({
+  BackendState: Schema.optional(Schema.Unknown),
+  TUN: Schema.optional(Schema.Unknown),
+  Self: Schema.optional(Schema.NullOr(TailscaleNodeJson)),
+  CurrentTailnet: Schema.optional(
+    Schema.NullOr(Schema.Struct({ MagicDNSEnabled: Schema.optional(Schema.Unknown) })),
+  ),
+  Peer: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, TailscaleNodeJson))),
+});
+
+const decodeTailscalePeersJson = Schema.decodeEffect(Schema.fromJsonString(TailscalePeersJson));
+
+/**
+ * Addresses and MagicDNS names of this tailnet's nodes, this one included, in any address range or DNS suffix.
+ * Names need MagicDNS answering here: with `--accept-dns=false` another resolver may send them off the tailnet.
+ * Empty without a TUN device, since userspace mode leaves the OS routing these addresses elsewhere.
+ */
+export const parseTailscalePeerHosts = (
+  rawStatusJson: string,
+  usesMagicDns: boolean,
+): Effect.Effect<ReadonlySet<string>, TailscaleStatusParseError> =>
+  decodeTailscalePeersJson(rawStatusJson).pipe(
+    Effect.mapError((cause) => new TailscaleStatusParseError({ cause })),
+    Effect.map((parsed) => {
+      const hosts = new Set<string>();
+      if (parsed.BackendState !== "Running" || parsed.TUN !== true) return hosts;
+      const magicDns = usesMagicDns && parsed.CurrentTailnet?.MagicDNSEnabled === true;
+      for (const peer of [parsed.Self ?? {}, ...Object.values(parsed.Peer ?? {})]) {
+        for (const address of Array.isArray(peer.TailscaleIPs) ? peer.TailscaleIPs : []) {
+          if (typeof address === "string") hosts.add(normalizeHostname(address));
+        }
+        const name = typeof peer.DNSName === "string" ? normalizeHostname(peer.DNSName.trim()) : "";
+        if (magicDns && name.length > 0) hosts.add(name);
+      }
+      return hosts;
+    }),
+  );
+
 const TailscalePrefsJson = Schema.Struct({
+  CorpDNS: Schema.optional(Schema.Unknown),
   RunSSH: Schema.optional(Schema.Unknown),
   WantRunning: Schema.optional(Schema.Unknown),
 });
@@ -382,6 +426,22 @@ const parseTailscaleSshEnabled = (
 
 export const readTailscaleSshEnabled = readTailscaleOutput("debug", ["debug", "prefs"]).pipe(
   Effect.flatMap(parseTailscaleSshEnabled),
+);
+
+export const readTailscalePeerHosts = Effect.all(
+  [
+    readTailscaleOutput("status", ["status", "--json"]),
+    readTailscaleOutput("debug", ["debug", "prefs"]).pipe(
+      Effect.flatMap(decodeTailscalePrefsJson),
+      Effect.map((prefs) => prefs.CorpDNS === true),
+      Effect.orElseSucceed(() => false),
+    ),
+  ],
+  { concurrency: "unbounded" },
+).pipe(
+  Effect.flatMap(([rawStatusJson, usesMagicDns]) =>
+    parseTailscalePeerHosts(rawStatusJson, usesMagicDns),
+  ),
 );
 
 export function buildTailscaleHttpsBaseUrl(input: {

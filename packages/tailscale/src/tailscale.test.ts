@@ -18,6 +18,7 @@ import {
   manageTailscaleServe,
   parseTailscaleServeRootHolders,
   parseTailscaleServeRoutesTo,
+  parseTailscalePeerHosts,
   parseTailscaleStatus,
   probeTailscaleHttpsEndpoint,
   readTailscaleStatus,
@@ -271,6 +272,42 @@ describe("tailscale", () => {
     }),
   );
 
+  it.effect("lists tailnet peers by address, and by name only while MagicDNS answers here", () =>
+    Effect.gen(function* () {
+      const peer = `"Peer":{"k":{"DNSName":"ras1.tail.example.net.","TailscaleIPs":["100.64.0.9","fd7a:115c:a1e0::9"]}}`;
+      assert.deepEqual(
+        [
+          ...(yield* parseTailscalePeerHosts(
+            `{"BackendState":"Running","TUN":true,"CurrentTailnet":{"MagicDNSEnabled":true},${peer}}`,
+            true,
+          )),
+        ],
+        ["100.64.0.9", "fd7a:115c:a1e0::9", "ras1.tail.example.net"],
+      );
+      assert.deepEqual(
+        [
+          ...(yield* parseTailscalePeerHosts(
+            `{"BackendState":"Running","TUN":true,${peer}}`,
+            true,
+          )),
+        ],
+        ["100.64.0.9", "fd7a:115c:a1e0::9"],
+      );
+      assert.deepEqual(
+        [
+          ...(yield* parseTailscalePeerHosts(
+            `{"BackendState":"Running","TUN":true,"CurrentTailnet":{"MagicDNSEnabled":true},${peer}}`,
+            false,
+          )),
+        ],
+        ["100.64.0.9", "fd7a:115c:a1e0::9"],
+      );
+      for (const state of [`"BackendState":"Stopped","TUN":true`, `"BackendState":"Running"`]) {
+        assert.equal((yield* parseTailscalePeerHosts(`{${state},${peer}}`, true)).size, 0);
+      }
+    }),
+  );
+
   it.effect("reads the HTTPS serve capability from the status capability map", () =>
     Effect.gen(function* () {
       const enabled = yield* parseTailscaleStatus(
@@ -315,7 +352,7 @@ describe("tailscale", () => {
       if (args[0] === "status") {
         return {
           stdout:
-            '{"BackendState":"Running","Self":{"DNSName":"desktop.tail.ts.net.","CapMap":{}}}',
+            '{"BackendState":"Running","TUN":true,"Self":{"DNSName":"desktop.tail.ts.net.","CapMap":{}}}',
         };
       }
       if (args[1] === "status") return { stdout: "{}\n" };

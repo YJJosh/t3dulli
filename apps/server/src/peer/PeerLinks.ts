@@ -22,6 +22,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
@@ -37,8 +38,15 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import {
+  isLocalLoopbackHost,
+  isSharedAddressSpaceHost,
+  isTailnetHost,
+  normalizeHostname,
+} from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { readTailscalePeerHosts } from "@t3tools/tailscale";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -171,35 +179,37 @@ const failStorage = (cause: unknown) =>
   );
 
 /**
- * The base URL a peer is reached at, normalised to its origin. The pairing
- * code and then the link's token travel to it, so plain http is accepted only
- * where the network already encrypts: this machine, or a Tailscale address.
+ * A peer's origin. Its pairing code and token travel there, so plain http is
+ * accepted only on this machine or Tailscale. A 100.64.0.0/10 address or custom
+ * MagicDNS name needs this machine's tailnet to list it: WARP shares that range.
  */
-const peerOrigin = (url: string) => {
+const peerOrigin = Effect.fnUntraced(function* (
+  url: string,
+  tailnetPeerHosts: Effect.Effect<ReadonlySet<string>>,
+) {
   const parsed = URL.parse(url);
   if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        // Never the address as given: it may hold a username, password or query.
-        message: "That address is not an http or https address.",
-      }),
-    );
+    return yield* new PeerLinkError({
+      reason: "unreachable",
+      // Never the address as given: it may hold a username, password or query.
+      message: "That address is not an http or https address.",
+    });
   }
   if (
     parsed.protocol === "http:" &&
     !isLocalLoopbackHost(parsed.hostname) &&
-    !isTailnetHost(parsed.hostname)
+    !isTailnetHost(parsed.hostname) &&
+    !(yield* tailnetPeerHosts).has(normalizeHostname(parsed.hostname))
   ) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
-      }),
-    );
+    return yield* new PeerLinkError({
+      reason: "unreachable",
+      message: isSharedAddressSpaceHost(parsed.hostname)
+        ? `${parsed.origin} is plain http, and this machine's Tailscale does not list it. Start Tailscale here, or use its https address.`
+        : `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
+    });
   }
-  return Effect.succeed(parsed.origin);
-};
+  return parsed.origin;
+});
 
 /** The system error under a failed connection, such as ECONNREFUSED or ENOTFOUND. */
 const connectionCode = (cause: unknown) =>
@@ -239,6 +249,12 @@ export const LoopbackHost = Context.Reference<(host: string) => boolean>(
   { defaultValue: () => isLocalLoopbackHost },
 );
 
+/** The nodes of this machine's tailnet, by address and MagicDNS name. Tests fix them. */
+export const TailnetPeerHosts = Context.Reference<typeof readTailscalePeerHosts>(
+  "t3/peer/PeerLinks/TailnetPeerHosts",
+  { defaultValue: () => readTailscalePeerHosts },
+);
+
 /** Whether a peer holds a linked agent to its limits and keeps its work within its link. */
 const linkLimitsHold = (peer: { readonly capabilities: ExecutionEnvironmentCapabilities }) =>
   peer.capabilities.mcpModeLimitHeader === true && peer.capabilities.linkFence === true;
@@ -252,6 +268,16 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
+  // One read serves a link's addresses and a burst of calls through it; a failed one is not kept.
+  const tailnetPeerHosts = (yield* Effect.cachedWithTTL(
+    (yield* TailnetPeerHosts).pipe(
+      Effect.provideService(
+        ChildProcessSpawner.ChildProcessSpawner,
+        yield* ChildProcessSpawner.ChildProcessSpawner,
+      ),
+    ),
+    (exit) => (Exit.isSuccess(exit) ? Duration.seconds(10) : Duration.zero),
+  )).pipe(Effect.orElseSucceed((): ReadonlySet<string> => new Set()));
   const disabled = managedCapabilityDenial(serverSettings.managedPolicy, "linkedEnvironments");
 
   /** A fresh name for one link's token; the row records it. */
@@ -318,6 +344,12 @@ const make = Effect.gen(function* () {
     const found = yield* probe(url).pipe(Effect.option);
     return Option.filter(found, (peer) => peer.environmentId === environmentId);
   });
+
+  /** A stored tailnet address can change hands once that peer leaves the tailnet, so each use checks again. */
+  const credentialUrls = (urls: ReadonlyArray<string>) =>
+    Effect.forEach(urls, (url) => peerOrigin(url, tailnetPeerHosts).pipe(Effect.option)).pipe(
+      Effect.map((origins) => urls.filter((_, index) => Option.isSome(origins[index]!))),
+    );
 
   const toLink = Effect.fn("PeerLinks.toLink")(function* (row: PeerLinkRow) {
     return {
@@ -480,7 +512,7 @@ const make = Effect.gen(function* () {
       urls,
       (url) =>
         Effect.gen(function* () {
-          const origin = yield* peerOrigin(url);
+          const origin = yield* peerOrigin(url, tailnetPeerHosts);
           // Loopback is this machine, where anything may answer as the one picked.
           if (isOwnLoopback(new URL(origin).hostname)) {
             return yield* new PeerLinkError({
@@ -522,7 +554,7 @@ const make = Effect.gen(function* () {
 
   /** The peer at `url`, with every address checked for credentials first. */
   const answeringAt = Effect.fn("PeerLinks.answeringAt")(function* (urls: ReadonlyArray<string>) {
-    const origins = yield* Effect.forEach(urls, peerOrigin);
+    const origins = yield* Effect.forEach(urls, (url) => peerOrigin(url, tailnetPeerHosts));
     const primary = origins[0]!;
     return { primary, peer: yield* probe(primary), origins };
   });
@@ -707,7 +739,7 @@ const make = Effect.gen(function* () {
   /** Best effort: a peer that is gone or too old to revoke lets its session expire instead. */
   const revokeAtPeer = Effect.fn("PeerLinks.revokeAtPeer")(
     function* (environmentId: EnvironmentId, urlsJson: string, token: string) {
-      const urls = yield* decodeUrls(urlsJson);
+      const urls = yield* credentialUrls(yield* decodeUrls(urlsJson));
       // A race over no addresses never settles.
       if (urls.length === 0) return false;
       yield* Effect.raceAll(
@@ -809,11 +841,18 @@ const make = Effect.gen(function* () {
       // The token goes only to an address that still answers as this peer,
       // so one that now answers as another machine never receives it. The
       // addresses race, so a silent one never delays one that answers.
+      const urls = yield* credentialUrls(link.urls);
+      if (urls.length === 0 && link.urls.length > 0) {
+        return yield* new PeerLinkError({
+          reason: "unreachable",
+          message: `${link.label} is linked only over plain http, at addresses this machine's Tailscale does not list now.`,
+        });
+      }
       const answered =
-        link.urls.length === 0
+        urls.length === 0
           ? Option.none()
           : yield* Effect.raceAll(
-              link.urls.map((url) =>
+              urls.map((url) =>
                 answersAs(url, environmentId).pipe(
                   Effect.flatMap(Effect.fromOption),
                   Effect.map((peer) => ({ url, peer })),
