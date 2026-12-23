@@ -9530,6 +9530,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.steerFollowUpOfRunId === undefined &&
         !continuesWorkByItself(projection, command) &&
         !hasLiveRun(projection) &&
+        // Behind another message, it joins the work that one starts or goes on with.
+        !projection.runs.some(
+          (candidate) => candidate.status === "queued" && !candidate.queueHeld,
+        ) &&
         !(yield* projectionStore.getThreadShell(command.threadId).pipe(
           mapDispatchError(command),
           Effect.map((shell) => shell !== null && threadHoldsWork(shell)),

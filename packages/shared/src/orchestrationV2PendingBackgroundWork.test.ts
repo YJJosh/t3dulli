@@ -43,7 +43,12 @@ it("counts repeated wait calls for one thread as one wait, until other work", ()
     at(20),
   );
   expect(extendThreadWait(wait, [waitFor("other", 25)]).startedAt).toEqual(at(30));
-  for (const type of ["subagent", "user_input_request", "approval_request"] as const) {
+  for (const type of [
+    "subagent",
+    "user_input_request",
+    "approval_request",
+    "compaction",
+  ] as const) {
     expect(
       extendThreadWait(wait, [{ ...command, type, startedAt: at(25) }, waitFor("child", 20)]),
     ).toEqual({ startedAt: at(30), ended: true });

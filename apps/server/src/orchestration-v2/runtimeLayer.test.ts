@@ -1860,6 +1860,91 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     }),
   );
 
+  it.effect("starts Working again for messages sent while finished work saves its checkpoint", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("runtime-capture-work-start");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make(`${threadId}:create`),
+        threadId,
+        projectId: ProjectId.make("runtime-capture-work-start-project"),
+        title: "Message during capture",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      const send = Effect.fnUntraced(function* (name: string) {
+        const messageId = MessageId.make(`${threadId}:${name}`);
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`${threadId}:${name}`),
+          threadId,
+          messageId,
+          text: name,
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        const { runs } = yield* orchestrator.getThreadProjection(threadId);
+        return runs.find((run) => run.userMessageId === messageId)!;
+      });
+      const run = yield* send("first");
+      const { checkpointScopes } = yield* orchestrator.getThreadProjection(threadId);
+      yield* outbox.cancelUnsettled({
+        threadId,
+        effectTypes: ["provider-turn.start"],
+        reason: "provider start not under test",
+      });
+      const now = yield* DateTime.now;
+      yield* eventSink.writeWithEffects({
+        commandId: CommandId.make(`${threadId}:completed`),
+        events: [
+          {
+            id: EventId.make(`${threadId}:completed-event`),
+            type: "run.updated",
+            threadId,
+            runId: run.id,
+            occurredAt: now,
+            payload: { ...run, status: "completed", startedAt: now, completedAt: now },
+          },
+        ],
+        effects: [
+          {
+            id: `effect:checkpoint.capture:${run.id}`,
+            commandId: CommandId.make(`${threadId}:capture`),
+            threadId,
+            request: {
+              type: "checkpoint.capture",
+              runId: run.id,
+              scopeId: checkpointScopes[0]!.id,
+            },
+            availableAt: DateTime.makeUnsafe(0),
+          },
+        ],
+      });
+      const second = yield* send("second");
+      assert.equal(second.status, "queued");
+      assert.deepEqual(second.workStartedAt, second.requestedAt);
+      // Behind the second message, this one goes on with its work.
+      const third = yield* send("third");
+      assert.equal(third.status, "queued");
+      assert.isUndefined(third.workStartedAt);
+      yield* outbox.cancelUnsettled({
+        threadId,
+        effectTypes: ["checkpoint.capture"],
+        reason: "test finished",
+      });
+    }),
+  );
+
   it.effect("starts a queued run once its predecessor's checkpoint capture gives up", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -1967,24 +2052,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         ],
       });
       yield* Deferred.await(captureSeenInFlight);
-      // The work is over once only its checkpoint is left, so this message starts new work.
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        createdBy: "user",
-        creationSource: "web",
-        commandId: CommandId.make(`${threadId}:late`),
-        threadId,
-        messageId: MessageId.make(`${threadId}:late`),
-        text: "Something else.",
-        attachments: [],
-        dispatchMode: { type: "start_immediately" },
-      });
-      const lateRun = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
-        (candidate) => candidate.userMessageId === MessageId.make(`${threadId}:late`),
-      );
-      assert.equal(lateRun?.status, "queued");
-      assert.deepEqual(lateRun?.workStartedAt, lateRun?.requestedAt);
-      assert.isUndefined(queuedRun.workStartedAt);
       const workerId = "runtime-capture-failure-worker";
       const claimed = yield* outbox.claimNext({ workerId });
       assert.equal(Option.getOrThrow(claimed).id, captureEffectId);
@@ -5760,6 +5827,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       assert.lengthOf(after.runs, before.runs.length + (resumes ? 1 : 0));
       if (resumes) {
         assert.equal(after.runs.at(-1)?.status, "starting");
+        assert.deepEqual(after.runs.at(-1)?.workStartedAt, before.runs.at(-1)?.workStartedAt);
       }
     }),
   );
