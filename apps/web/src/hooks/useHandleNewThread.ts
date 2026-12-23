@@ -9,6 +9,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   type ScopedProjectRef,
   type T3ProjectFile,
+  type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
@@ -20,6 +21,7 @@ import {
   type DraftThreadState,
   useComposerDraftStore,
 } from "../composerDraftStore";
+import { hasPendingKeys } from "../components/chat/pendingKeys";
 import { newDraftId, newThreadId } from "../lib/utils";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import {
@@ -115,6 +117,11 @@ export function createNewThreadHandler(router: AnyRouter) {
       replace?: boolean;
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
+      /**
+       * Opens the project's draft for this thread group, which joins the group when sent. It is
+       * never the project's ordinary draft, and an ordinary call never opens or changes it.
+       */
+      group?: ThreadGroup;
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -134,10 +141,12 @@ export function createNewThreadHandler(router: AnyRouter) {
       setModelSelection,
       setPrompt,
     } = useComposerDraftStore.getState();
+    const hasContent = (id: DraftId) =>
+      hasPendingKeys(id) || composerDraftHasUserContent(getComposerDraft(id));
     // Never over text the user wrote: a draft can gain some while this awaits.
     const seedPrompt = (draftId: DraftId) => {
       if (options?.prompt === undefined) return;
-      if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
+      if (hasContent(draftId)) return;
       setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
@@ -288,7 +297,8 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasWorktreePathOption = options?.worktreePath !== undefined;
     const hasEnvModeOption = options?.envMode !== undefined;
     const hasStartFromOriginOption = options?.startFromOrigin !== undefined;
-    const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey);
+    const group = options?.group;
+    const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
@@ -303,8 +313,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       markPromotedDraftThreadByRef(storedDraftThreadRef);
     }
     const emptyStoredDraftThread =
-      reusableStoredDraftThread &&
-      !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
+      reusableStoredDraftThread && !hasContent(reusableStoredDraftThread.draftId)
         ? reusableStoredDraftThread
         : null;
     const latestActiveDraftThread: DraftThreadState | null = currentRouteTarget
@@ -365,6 +374,8 @@ export function createNewThreadHandler(router: AnyRouter) {
             ...workspaceContext,
             ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
+            // Also takes the group's current name.
+            ...(group ? { group } : {}),
           },
         );
         const opened = {
@@ -393,8 +404,10 @@ export function createNewThreadHandler(router: AnyRouter) {
       latestActiveDraftThread &&
       currentRouteTarget?.kind === "draft" &&
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
+      // An open group draft stays that group's draft; an ordinary draft does not become one.
+      latestActiveDraftThread.group?.id === group?.id &&
       latestActiveDraftThread.promotedTo == null &&
-      !composerDraftHasUserContent(getComposerDraft(currentRouteTarget.draftId))
+      !hasContent(currentRouteTarget.draftId)
     ) {
       if (
         hasBranchOption ||
@@ -436,6 +449,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           : {}),
         runtimeMode: defaultRuntimeMode,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
+        ...(group ? { group } : {}),
       });
       applyStickyState(draftId);
       const modelSelectionOverride = resolveModelSelectionOverride(draftId);

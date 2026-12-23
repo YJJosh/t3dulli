@@ -13,6 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal object PhoneConnectionStore {
   private const val ALIAS = "t3-phone-connections"
+
   fun preferences(
     context: Context
   ) = context.getSharedPreferences("t3-phone-connection", Context.MODE_PRIVATE)

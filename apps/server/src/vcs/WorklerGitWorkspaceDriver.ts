@@ -11,16 +11,18 @@ import {
   type VcsListRefsInput,
   type VcsListRefsResult,
   type VcsRef,
-  type VcsRemoveWorktreeInput,
 } from "@t3tools/contracts";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import { parseRemoteNames, parseRemoteRefWithRemoteNames } from "../git/remoteRefs.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
+import type * as Portler from "../portler/Portler.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as WorklerWorkspaceService from "./WorklerWorkspaceService.ts";
 import { WORKLER_WORKSPACES_DIRS } from "../worktreesDirectory.ts";
 import { chooseIsolatedCheckoutKind } from "./isolatedCheckoutKind.ts";
 import { removeEmptyDirectory } from "./removeEmptyDirectory.ts";
+
+type WorktreeRemoval = Parameters<GitVcsDriver.GitVcsDriver["Service"]["removeWorktree"]>[0];
 
 const CHECKPOINT_REFSPECS = [
   "+refs/t3/checkpoints/*:refs/t3/checkpoints/*",
@@ -102,6 +104,40 @@ export function mapWorklerError(
     cause: error,
   });
 }
+
+/** What Portler runs in a checkout would keep its ports from a folder that is gone. */
+const stopServices = (portler: Portler.Portler["Service"], checkout: string) =>
+  portler.stopIn(checkout).pipe(
+    Effect.mapError(
+      (cause) =>
+        new GitCommandError({
+          operation: "GitVcsDriver.removeWorktree",
+          command: "portler down",
+          cwd: checkout,
+          detail: `Could not stop what Portler runs in this checkout: ${cause.message}`,
+          cause,
+        }),
+    ),
+  );
+
+/** Stops a clone's services, unless Workler is about to keep it for its uncommitted work. */
+export const stopCloneServices = Effect.fn("WorklerGitWorkspaceDriver.stopCloneServices")(
+  function* (
+    git: Pick<GitVcsDriver.GitVcsDriver["Service"], "execute">,
+    portler: Portler.Portler["Service"],
+    { clone, force }: { readonly clone: string; readonly force: boolean },
+  ) {
+    if (!force) {
+      const status = yield* git.execute({
+        operation: "WorklerGitWorkspaceDriver.stopCloneServices",
+        cwd: clone,
+        args: ["status", "--porcelain", "--untracked-files=normal"],
+      });
+      if (status.stdout !== "") return;
+    }
+    yield* stopServices(portler, clone);
+  },
+);
 
 /**
  * Before deleting a clone, preserve branches, tags and checkpoints in its source;
@@ -475,6 +511,7 @@ export const withWorklerWorkspaceSupport = (input: {
   readonly path: Path.Path;
   readonly fileSystem?: FileSystem.FileSystem;
   readonly settings?: ServerSettingsService["Service"] | undefined;
+  readonly portler?: Portler.Portler["Service"] | undefined;
 }): GitVcsDriver.GitVcsDriver["Service"] => {
   const resolveRoot = Effect.fn("WorklerGitWorkspaceDriver.resolveRoot")(function* (cwd: string) {
     const result = yield* input.git.execute({
@@ -837,9 +874,22 @@ export const withWorklerWorkspaceSupport = (input: {
   });
 
   const removeWorktree = Effect.fn("WorklerGitWorkspaceDriver.removeWorktree")(function* (
-    removeInput: VcsRemoveWorktreeInput,
+    removeInput: WorktreeRemoval,
   ): Effect.fn.Return<void, GitCommandError> {
-    const gitRemoval = yield* input.git.removeWorktree(removeInput).pipe(Effect.result);
+    const { portler } = input;
+    const gitRemoval = yield* input.git
+      .removeWorktree(
+        portler === undefined
+          ? removeInput
+          : {
+              ...removeInput,
+              beforeDelete: stopServices(
+                portler,
+                input.path.resolve(removeInput.cwd, removeInput.path),
+              ),
+            },
+      )
+      .pipe(Effect.result);
     if (Result.isSuccess(gitRemoval)) return;
 
     const root = yield* resolveRoot(removeInput.cwd).pipe(Effect.orElseSucceed(() => null));
@@ -864,6 +914,11 @@ export const withWorklerWorkspaceSupport = (input: {
     if (!workspace) return yield* gitRemoval.failure;
 
     yield* keepWorklerCloneRefs(input.git, { source: root, clone: requestedPath });
+    if (portler !== undefined)
+      yield* stopCloneServices(input.git, portler, {
+        clone: requestedPath,
+        force: removeInput.force === true,
+      });
     return yield* input.workler
       .removeWorkspace({
         root,

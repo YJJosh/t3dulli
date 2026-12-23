@@ -4,11 +4,13 @@ import { createStackNavigator } from "nitro-ui-navigation";
 import { BrowserPreviewScreen } from "../features/browser/BrowserPreviewScreen.tsx";
 import { LocalPreviewScreen } from "../features/browser/LocalPreviewScreen.tsx";
 import { DevicePreviewScreen } from "../features/devices/DevicePreviewScreen.tsx";
+import { ThreadGroupEditSheet } from "../features/home/ThreadGroupEditSheet.tsx";
 import { ThreadArrangementSheet } from "../features/home/ThreadArrangementSheet.tsx";
 import { ThreadAttachmentScreen } from "../features/files/AttachmentScreen.tsx";
 import { ImagePreviewScreen } from "../features/files/FilePreviews.tsx";
 import { ThreadFileScreen } from "../features/files/FileScreen.tsx";
 import { ThreadFilesScreen } from "../features/files/FilesScreen.tsx";
+import { VideoPreviewScreen } from "../features/files/VideoFilePreview.tsx";
 import { IssueEditScreen } from "../features/issues/IssueEditScreen.tsx";
 import { IssueFilterSearchScreen } from "../features/issues/IssueFilterSearchScreen.tsx";
 import { IssueAssigneesScreen, IssueLabelsScreen } from "../features/issues/IssuePickerScreens.tsx";
@@ -39,6 +41,8 @@ import { GitBranchesScreen } from "../features/thread/git/GitBranchesScreen.tsx"
 import { GitCommitScreen } from "../features/thread/git/GitCommitScreen.tsx";
 import { GitConfirmScreen } from "../features/thread/git/GitConfirmScreen.tsx";
 import { GitOverviewScreen } from "../features/thread/git/GitOverviewScreen.tsx";
+import { ServiceLogsScreen } from "../features/services/ServiceLogsScreen.tsx";
+import { ThreadServicesScreen } from "../features/services/ServicesScreen.tsx";
 import { HtmlRenderScreen } from "../features/thread/HtmlRender.tsx";
 import { LinkedThreadScreen } from "../features/thread/LinkedThreadScreen.tsx";
 import { McpAppScreen } from "../features/thread/McpApp.tsx";
@@ -105,7 +109,9 @@ export function detailScreens(m: MessageResolver) {
         name="PullRequest"
         component={PullRequestScreen}
         getId={({ params }) =>
-          `${params.environmentId}:${params.projectId}:${params.host ?? ""}:${params.repository}:${params.number}`
+          params.fromLinkedList
+            ? undefined
+            : `${params.environmentId}:${params.projectId}:${params.host ?? ""}:${params.repository}:${params.number}`
         }
         options={({ route }) => ({ title: route.params.title })}
       />
@@ -210,6 +216,18 @@ export function detailScreens(m: MessageResolver) {
         options={{ title: m(msg({ context: "screen title" })`Browser`), headerShown: false }}
       />
       <DetailStack.Screen
+        name="ThreadServices"
+        component={ThreadServicesScreen}
+        options={{
+          title: m(msg({ context: "page listing the dev services on every machine" })`Services`),
+        }}
+      />
+      <DetailStack.Screen
+        name="ServiceLogs"
+        component={ServiceLogsScreen}
+        options={({ route }) => ({ title: m(msg`${{ service: route.params.service }} logs`) })}
+      />
+      <DetailStack.Screen
         name="ThreadReviewComment"
         component={ReviewCommentScreen}
         options={{ title: m(msg("Add comment")) }}
@@ -230,6 +248,11 @@ export function detailScreens(m: MessageResolver) {
         name="ThreadAttachment"
         component={ThreadAttachmentScreen}
         options={({ route }) => ({ title: route.params.attachment.name })}
+      />
+      <DetailStack.Screen
+        name="VideoPreview"
+        component={VideoPreviewScreen}
+        options={({ route }) => ({ title: route.params.name })}
       />
       <DetailStack.Screen
         name="ImagePreview"
@@ -323,6 +346,11 @@ export function detailScreens(m: MessageResolver) {
         name="NativeChildWork"
         component={NativeChildWorkSheet}
         options={{ title: m(msg("Subagent work")) }}
+      />
+      <DetailStack.Screen
+        name="ThreadGroupEdit"
+        component={ThreadGroupEditSheet}
+        options={{ title: m(msg("Edit group")) }}
       />
       <DetailStack.Screen
         name="ThreadArrangement"

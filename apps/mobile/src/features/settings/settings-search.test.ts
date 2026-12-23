@@ -51,6 +51,7 @@ describe("filterSettingsSections", () => {
     { query: "dark mode", expected: [["Interface", ["Appearance"]]] },
     { query: "vibration", expected: [["Interface", ["Chat"]]] },
     { query: "haptics", expected: [["Interface", ["Chat"]]] },
+    { query: "read aloud", expected: [["Interface", ["Voice"]]] },
     {
       query: "server settings",
       expected: [["Server settings", ["Provider accounts", "Source control & issues", "Profiles"]]],
@@ -62,7 +63,13 @@ describe("filterSettingsSections", () => {
     { query: "skills", expected: [["Server settings", ["Profiles"]]] },
     { query: "sync now", expected: [["Server settings", ["Profiles"]]] },
     { query: "prompt text", expected: [["Server settings", ["Profiles"]]] },
-    { query: "usage", expected: [[null, ["Usage"]]] },
+    {
+      query: "usage",
+      expected: [
+        [null, ["Usage"]],
+        ["Interface", ["Appearance"]],
+      ],
+    },
     { query: "zzzz", expected: [] },
   ])("$query", ({ query, expected }) => {
     expect(visible(query)).toEqual(expected);

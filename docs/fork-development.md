@@ -1,6 +1,6 @@
 # T3 Dulli development
 
-T3 Dulli is the `YJJosh/t3dulli` community fork of **T3 Code v0.1.15** (`4a68c84103`). It uses T3's native provider, subagent, schedule, usage, and MCP infrastructure. T3 itself is the harness.
+T3 Dulli is the `YJJosh/t3dulli` community fork of **T3 Code v0.1.17** (`7d83e0cad9`). It uses T3's native provider, subagent, schedule, usage, and MCP infrastructure. T3 itself is the harness.
 
 ## Identity and coexistence
 
@@ -34,21 +34,21 @@ Sources and generated icons live in `assets/dulli`. `logo.svg` is the full tile;
 Use the Node version pinned in root `package.json` (26.14.0 for this baseline), then `vp i`. See [development](operations/development.md) for the upstream toolchain and native prerequisites.
 
 ```sh
-vp run dist:dulli:desktop --platform mac --target dmg --arch arm64 --build-version 0.1.15-dulli.1
-vp run dist:dulli:desktop --platform linux --target AppImage --arch x64 --build-version 0.1.15-dulli.1
-vp run dist:dulli:desktop --platform win --target nsis --arch x64 --build-version 0.1.15-dulli.1
+vp run dist:dulli:desktop --platform mac --target dmg --arch arm64 --build-version 0.1.17-dulli.1
+vp run dist:dulli:desktop --platform linux --target AppImage --arch x64 --build-version 0.1.17-dulli.1
+vp run dist:dulli:desktop --platform win --target nsis --arch x64 --build-version 0.1.17-dulli.1
 ```
 
 Without `--signed`, macOS builds do not need Apple signing secrets. For a local ad-hoc build, set `T3CODE_MACOS_COMMUNITY_SIGNING_IDENTITY=-`; `CSC_IDENTITY_AUTO_DISCOVERY=false` leaves only Electron's linker signature, which fails `codesign --verify`. The same variable selects a persistent community certificate; it signs without Apple's restricted passkey entitlements or notarization. Do not change an installed release's signing identity casually: macOS validates the next update against it.
 
-Build the CLI's web client with `VITE_DESKTOP_BUILD_BRAND=dulli`, then run `node apps/server/scripts/cli.ts build --brand dulli`. Build native executables with `node apps/server/scripts/cli.ts build-exe`; assemble their runtime dependencies with `scripts/build-cli-archive.ts`. The upstream archive builder preserves executable permissions and stages only runtime externals. Use `node scripts/build-npm-launcher.ts --version 0.1.15-dulli.1 --output-dir npm-packages` to generate `yjosh-t3.tgz`. This launcher downloads and checksum-verifies the matching GitHub archive; it is not the old JavaScript-only npm bundle.
+Build the CLI's web client with `VITE_DESKTOP_BUILD_BRAND=dulli`, then run `node apps/server/scripts/cli.ts build --brand dulli`. Build native executables with `node apps/server/scripts/cli.ts build-exe`; assemble their runtime dependencies with `scripts/build-cli-archive.ts`. The upstream archive builder preserves executable permissions and stages only runtime externals. Use `node scripts/build-npm-launcher.ts --version 0.1.17-dulli.1 --output-dir npm-packages` to generate `yjosh-t3.tgz`. This launcher downloads and checksum-verifies the matching GitHub archive; it is not the old JavaScript-only npm bundle.
 
 ## Releases and channels
 
 Dispatch **T3 Dulli Release** (`.github/workflows/fork-desktop-release.yml`) with an explicit `0.<minor>.<patch>-dulli.<build>` version. No scheduled or tag-triggered fork publication occurs. The workflow:
 
 - validates the version and Android versionCode bounds, and generates notes since the previous Dulli tag rather than an upstream tag;
-- runs typecheck and release integration tests, including the server GitVcsDriver and packaged Workler suites, before any artifact build or publication;
+- runs the repo check (format, lint, types) and release integration tests, including the server GitVcsDriver and packaged Workler suites, before any artifact build or publication;
 - builds desktop installers, a signed Android APK, and native CLI archives on runners of each supported CLI architecture;
 - publishes a GitHub **prerelease** with updater manifests and `SHA256SUMS`, then publishes the `@yjosh/t3` npm launcher with the `latest` npm tag using OIDC provenance.
 
@@ -58,7 +58,7 @@ Repository setup required before publication:
 
 - npm trusted publisher for **`@yjosh/t3`**, repository `YJJosh/t3dulli`, workflow `fork-desktop-release.yml`. The repository was renamed from `YJJosh/t3code`; the trusted publisher must name the new repository, or the npm publish step fails.
 - Secrets `DULLI_MACOS_CERTIFICATE_P12_BASE64` and `DULLI_MACOS_CERTIFICATE_PASSWORD`, plus variable `DULLI_MACOS_CERTIFICATE_SHA1`, for the persistent macOS community identity. The workflow handles RC2 PKCS#12 files on OpenSSL 3 and imports trust noninteractively on the ephemeral runner.
-- Java 21 and the Android SDK/NDK selected by Expo SDK 58 / React Native 0.88.1 for APK builds. Both clean Expo prebuild and Gradle inherit all four `T3CODE_ANDROID_RELEASE_*` settings through the job environment; for v0.1.15, Android versionCode is `10,150,000 + build`.
+- Java 21 and the Android SDK/NDK selected by Expo SDK 58 / React Native 0.88.1 for APK builds. Both clean Expo prebuild and Gradle inherit all four `T3CODE_ANDROID_RELEASE_*` settings through the job environment; for v0.1.17, Android versionCode is `10,170,000 + build`.
 - Secrets `DULLI_ANDROID_KEYSTORE_BASE64`, `DULLI_ANDROID_KEYSTORE_PASSWORD`, `DULLI_ANDROID_KEY_ALIAS`, and `DULLI_ANDROID_KEY_PASSWORD`, plus variable `DULLI_ANDROID_CERT_SHA256`. Keep the same Android key to upgrade existing installs. APK identity and signer fingerprint are verified before publication.
 
 The repository was called `YJJosh/t3code` up to v0.1.9-dulli.3. GitHub redirects the old name, so installs from those releases still find updates and downloads under `YJJosh/t3dulli`. Never create a new repository named `YJJosh/t3code`: that breaks the redirect for every older install.
@@ -76,7 +76,10 @@ Fork migrations belong in `apps/server/src/persistence/Migrations/dulli/` and th
 ## Fork features
 
 - **Workler workspaces and multi-repo setup:** fork workspace selection, and cloning a multi-repo project from Git URLs or onto another machine (workstream C). Which repositories a project covers is upstream's multi-repo model.
+- **Workler and Portler as installed tools:** the server runs the `workler` CLI found on PATH through `workler api` and falls back to the bundled package when the CLI is missing or has no `api` command. A Workler fix therefore ships with a Workler release alone. Keep the fallback: a server without npm or GitHub access must still create workspaces.
+- **Portler services:** the server only wraps the `portler` CLI ([user guide](user/services.md)). Portler owns processes, ports and sharing, and T3 stores no copy of that state.
 - **Agent terminals:** grouped thread terminals that the user and agent take turns controlling (workstream D).
 - **1Password agent vaults:** per-vault allowed or denied agent access, with no approval mode (workstream E).
 - **Profiles:** reusable prompt parts, skills and provider settings from a folder the app copies between environments (workstream F).
+- **Thread lights and colors:** one light per sidebar row, a row color for who runs the thread, and a **Needs you** box for its questions and approvals. A thread records the manager that started it (`role` on the thread), and only an explicit take-over changes that. Claude's questions on the user's own threads do not block: the adapter answers "later" at once and the real answer arrives as a message. They still block in managed and delegated threads and in plan mode, where work without the answer is wasted. Users can edit both lists in Settings; agents set the user's own entries with `t3_thread_mark`. Its description repeats the rules from the session instructions, because a resumed Claude session keeps the instructions it started with. On request the tool also sets a built-in color. That is only a look: `threadIsManaged` reads the recorded manager, never the color, so a color cannot send the user's questions to another thread. Built-in lights stay out of reach, because they show real state.
 - **Guest links over the public T3 Connect:** releases embed upstream's public relay URL, Clerk publishable key and CLI OAuth client ID (from `.env.example`) in the bundle and CLI builds. Upstream's Clerk does not allow the fork's `t3dulli://` or Android callbacks, so the JWT template stays out of the build, which keeps the web, desktop and mobile Connect sign-in hidden; the CLI links a machine with `t3 connect link`. A request through the tunnel (it carries Cloudflare's `cf-connecting-ip` or `cf-ray`) reaches only the guest page, its built files, `/api/guest/*` and the relay's signed health check ([`connectGuestOnly.ts`](../apps/server/src/guest/connectGuestOnly.ts)); everything else answers 404, so no session starts over T3 Connect, and scheduled tasks offer no T3 Connect webhook URL. A Cloudflare proxy or tunnel of your own in front of the server adds the same headers, so it would get only these routes too. The guest stream leaves out the profile, branch and local paths ([`guestRedaction.ts`](../apps/server/src/guest/guestRedaction.ts)).

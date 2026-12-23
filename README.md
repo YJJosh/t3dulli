@@ -1,6 +1,6 @@
 # T3 Dulli
 
-T3 Dulli is the community fork of [T3 Code](https://github.com/pingdotgg/t3code), rebuilt on **stable v0.1.15**. It is an open-source desktop, web, and mobile control surface for coding agents, using your existing provider subscriptions.
+T3 Dulli is the community fork of [T3 Code](https://github.com/pingdotgg/t3code), rebuilt on **stable v0.1.17**. It is an open-source desktop, web, and mobile control surface for coding agents, using your existing provider subscriptions.
 
 The fork keeps upstream's native providers, subagents, schedules, and usage features. It is built around Claude, Muse, and Codex through T3's own integrations. T3 itself is the harness.
 
@@ -10,13 +10,14 @@ The fork keeps upstream's native providers, subagents, schedules, and usage feat
 - **Multi-repo setup.** Clone a [multi-repo project](docs/user/source-control.md#multi-repository-projects) from Git URLs, or set one up on another connected machine, on web and mobile.
 - **Profiles.** Reusable [prompt parts, skills, MCP servers, and per-provider settings](docs/user/profiles.md) kept in a plain folder, picked beside the composer, and synced to every connected environment. Threads an agent starts keep their parent thread's profile.
 - **Terminals shared with agents.** Agents can [open and use terminals in their thread](docs/user/terminal.md#sharing-terminals-with-agents); you and the agent take turns controlling them, and busy or finished terminals group above the composer.
+- **Dev services.** Start a project's [Portler](docs/user/services.md) services, open them on any machine, and share them on Tailscale. Portler and Workler update from T3 Dulli without a new release.
 - **1Password agent vaults.** Agents can [run commands with secrets from shared vaults](docs/user/secrets.md#share-a-vault-with-agents), with one read-only service account per vault. Access is per vault, either allowed or not, with no approval prompts, and secret values are masked in output.
 - **Android background notifications.** The Dulli Android app can [stay connected in the background](docs/user/mobile-notifications.md#t3-dulli-on-android) and alert for approvals, questions, and finished turns, without Google Play services, Firebase, or T3 Connect.
 - **Fork-safe upgrades.** Fork database changes live in their own migration ledger, and [upgrading an older T3 Dulli](docs/user/updating.md#upgrading-an-older-t3-dulli-installation) keeps every thread and takes a backup first.
 
 ## Install
 
-Download desktop installers and the Android APK from [T3 Dulli releases](https://github.com/YJJosh/t3dulli/releases). Fork releases use versions such as `0.1.15-dulli.1` and are marked as prereleases on GitHub.
+Download desktop installers and the Android APK from [T3 Dulli releases](https://github.com/YJJosh/t3dulli/releases). Fork releases use versions such as `0.1.17-dulli.1` and are marked as prereleases on GitHub.
 
 For the CLI:
 

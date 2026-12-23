@@ -1,9 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isPortlerServiceUp } from "@t3tools/client-runtime/state/portler";
 import {
   AuthPreviewOperateScope,
-  AuthTerminalOperateScope,
   type DiscoveredLocalServer,
   type EnvironmentId,
   type ThreadId,
@@ -12,35 +11,27 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { isLoopbackHost } from "@t3tools/shared/preview";
-import { T, useGT, Var } from "gt-react";
-import { m } from "~/i18n/messages";
+import { useMessages, T, useGT, Var } from "gt-react";
+
 import { CableIcon, GlobeIcon, SquareIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 
-import {
-  resolveExternalServerUrl,
-  tunnelsEnvironmentLoopback,
-} from "../../browser/browserTargetResolver";
-import { readLocalApi } from "../../localApi";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { useThreadDiscoveredPorts } from "../../portDiscoveryState";
 import { useEnvironment } from "../../state/environments";
 import {
-  canForwardPorts,
   findPortForward,
-  forwardedUrl,
   forwardPort,
   stopPortForward,
-  useForwardLocality,
   usePortForwards,
 } from "../../state/portForwards";
+import { useCheckoutPortlerProjects } from "../../state/portler";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { openDiscoveredPort } from "../preview/openDiscoveredPort";
+import { useOpenServerExternally } from "../preview/useOpenServerExternally";
 import { Spinner } from "../ui/spinner";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -54,6 +45,7 @@ const serverKey = (server: DiscoveredLocalServer) => `${server.pid}:${server.por
 interface ThreadServersPanelProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly cwd: string | null;
 }
 
 /** Local servers the thread's terminals and agent started. Hidden while none run. */
@@ -67,8 +59,15 @@ export function ThreadServersPanel(props: ThreadServersPanelProps) {
 }
 
 function ThreadServersList(props: ThreadServersPanelProps) {
+  const m = useMessages();
   const gt = useGT();
-  const servers = useThreadDiscoveredPorts(props);
+  // Portler's own section already lists what it started for this checkout.
+  const portlerPorts = useCheckoutPortlerProjects(props.environmentId, props.cwd).flatMap(
+    (project) => project.services.filter(isPortlerServiceUp).map((service) => service.port),
+  );
+  const servers = useThreadDiscoveredPorts(props).filter(
+    (server) => !portlerPorts.includes(server.port),
+  );
   const canOpen = useEnvironmentScope(props.environmentId, AuthPreviewOperateScope);
   const canStop = useAtomValue(
     previewEnvironment.stopLocalServer.permissionAtom(props.environmentId),
@@ -76,11 +75,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const environment = useEnvironment(props.environmentId);
   const supportsStop = environment?.serverConfig?.environment.capabilities.localServerStop === true;
   const forwards = usePortForwards();
-  const forwardable =
-    useEnvironmentScope(props.environmentId, AuthTerminalOperateScope) &&
-    environment?.connection.phase === "connected" &&
-    canForwardPorts(environment);
-  const locality = useForwardLocality(forwardable ? props.environmentId : null);
+  const { openExternally, locality, reportFailure } = useOpenServerExternally(props.environmentId);
   const canForward = locality === "remote";
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const stopServer = useAtomCommand(previewEnvironment.stopLocalServer, {
@@ -95,52 +90,12 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const threadRef = scopeThreadRef(props.environmentId, props.threadId);
   const hiddenCount = Math.max(0, servers.length - visibleCount);
 
-  const reportFailure = (title: string, error: unknown) => {
-    toastManager.add(
-      stackedThreadToast({
-        type: "error",
-        title,
-        description: thrownErrorMessage(error, m) ?? String(error),
-      }),
-    );
-  };
-
   const open = async (server: DiscoveredLocalServer, event: MouseEvent<HTMLElement>) => {
     if (event.button > 1) return;
     // Like links: modified and middle clicks go to the system browser.
     if (event.metaKey || event.ctrlKey || event.button === 1) {
       event.preventDefault();
-      // This machine's browser reaches another environment's loopback only through a forward.
-      // Starting a forward runs the probe; only a confirmed local environment opens directly.
-      const forwarding = forwardable && locality !== "local";
-      const url = forwarding
-        ? await forwardPort(props.environmentId, server.port).then(
-            (forward) => forwardedUrl(forward, server.url),
-            (error: unknown) => {
-              reportFailure(gt`Could not forward port ${{ port: server.port }}`, error);
-              return null;
-            },
-          )
-        : resolveExternalServerUrl(props.environmentId, server.url);
-      if (url === null) return;
-      // Without a forward, a remote environment's localhost would open this machine's instead.
-      if (
-        !forwarding &&
-        locality !== "local" &&
-        tunnelsEnvironmentLoopback(environment?.entry.target) &&
-        isLoopbackHost(new URL(url).hostname)
-      ) {
-        reportFailure(
-          gt`Unable to open in browser`,
-          new Error(
-            gt`localhost:${{ port: server.port }} runs on another machine, and port forwarding isn't available for it right now.`,
-          ),
-        );
-        return;
-      }
-      await readLocalApi()
-        ?.shell.openExternal(url)
-        .catch((error: unknown) => reportFailure(gt`Unable to open in browser`, error));
+      await openExternally(server);
       return;
     }
     const result = await openDiscoveredPort({ threadRef, port: server, openPreview });
@@ -168,7 +123,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
     await (
       forwarded
         ? stopPortForward(props.environmentId, server.port)
-        : forwardPort(props.environmentId, server.port)
+        : forwardPort(props.environmentId, server.port, m)
     ).catch((error: unknown) =>
       reportFailure(gt`Could not forward port ${{ port: server.port }}`, error),
     );

@@ -69,7 +69,7 @@ vi.mock("../../state/session", () => ({
   environmentSession: { sessionStateAtom: mocks.session },
 }));
 vi.mock("../../state/presentation", () => ({
-  useEnvironmentPresentation: mocks.presentation,
+  useEnvironmentConnection: mocks.presentation,
 }));
 vi.mock("../../state/orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../../state/threads", () => ({ olderSettledThreads: {}, threadFamilies: {} }));
@@ -96,6 +96,7 @@ vi.mock("../../state/use-composer-drafts", () => ({
   getComposerDraftSnapshot: mocks.snapshot,
   createNewTaskDraft: mocks.createDraft,
   retargetNewTaskDraft: mocks.retargetDraft,
+  newWorktreeBase: () => null,
   updateComposerDraftSettings: mocks.writeSettings,
   setComposerDraftText: mocks.writeText,
   useStickyComposerModelSelection: () => null,
@@ -165,7 +166,7 @@ function setup() {
   mocks.projects.mockReturnValue(projects);
   mocks.presentation.mockReturnValue({
     isReady: true,
-    presentation: { connection: { phase: "connected", error: null } },
+    connection: { phase: "connected", error: null },
   });
   const events: string[] = [];
   let checkout = "main";
@@ -265,7 +266,7 @@ function setup() {
     offline() {
       mocks.presentation.mockReturnValue({
         isReady: true,
-        presentation: { connection: { phase: "offline", error: null } },
+        connection: { phase: "offline", error: null },
       });
       holdStatus = true;
     },

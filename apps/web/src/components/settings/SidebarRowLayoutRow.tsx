@@ -59,6 +59,7 @@ import {
 } from "@t3tools/client-runtime/thread-row-preview-threads";
 
 import { cn } from "~/lib/utils";
+import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -106,9 +107,13 @@ import {
 } from "../ui/dialog";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { useScopedSettings } from "./useScopedSettings";
 
 function saveLayout(layout: SidebarRowLayout) {
-  updateClientSettings({ sidebarRowLayout: storedSidebarRowLayout(layout) });
+  updateClientSettings({
+    sidebarRowLayout: storedSidebarRowLayout(layout),
+    sidebarRowLayoutSetAt: localSidebarRowLayoutSetAt(),
+  });
 }
 
 function useItemLabel() {
@@ -693,6 +698,7 @@ function PreviewWidthHandle(props: {
 function PreviewSidebar(props: { layout: SidebarRowLayout }) {
   const gt = useGT();
   const m = useMessages();
+  const marks = useScopedSettings();
   const environmentId = usePrimaryEnvironmentId();
   const multiplePullRequestsSupported = useSupportsMultiplePullRequests(environmentId);
   const environments = useEnvironmentIdentities();
@@ -783,6 +789,13 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 preview
                 thread={sample.thread}
                 variant="card"
+                color={
+                  marks.threadColorsEnabled
+                    ? (marks.threadColors.find((color) => color.id === "own") ?? null)
+                    : null
+                }
+                lights={marks.threadLightsEnabled ? marks.threadLights : null}
+                managerCanAnswer={false}
                 layout={layout}
                 variantAction="settle"
                 settlementSupported
@@ -793,7 +806,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 dropVerb={null}
                 dragOverPinned={false}
                 sweepAction={null}
-                snoozeWakeLabelText={null}
+                snoozedUntil={null}
                 wokeAt={sample.wokeAt}
                 isActive={sample.thread.id === selectedId}
                 isRouteThread={false}

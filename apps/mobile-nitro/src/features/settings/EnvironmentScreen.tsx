@@ -16,6 +16,7 @@ import { GroupedSection } from "../../ui/Grouped.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
 import { ProvidersSection, RoutesSection, ServerUpdateSection } from "./EnvironmentSections.tsx";
+import { CliToolsSection } from "./CliToolsSection.tsx";
 import { ConnectionEnvironmentRow, setEnvironmentPinned } from "./EnvironmentRows.tsx";
 
 /** apps/mobile's environment detail page: connection, routes, T3 Code updates and providers. */
@@ -90,6 +91,11 @@ export function EnvironmentScreen() {
       ) : null}
       {presentation.serverConfig !== null && !outdated ? (
         <ProvidersSection environmentId={environmentId} />
+      ) : null}
+      {connected &&
+      !outdated &&
+      presentation.serverConfig?.environment.capabilities.portler === true ? (
+        <CliToolsSection environmentId={environmentId} />
       ) : null}
     </SettingsPage>
   );

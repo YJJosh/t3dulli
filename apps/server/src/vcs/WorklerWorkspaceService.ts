@@ -1,12 +1,22 @@
 import * as NodeModule from "node:module";
 import * as NodeWorkerThreads from "node:worker_threads";
 
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { compareSemverVersions } from "@t3tools/shared/semver";
 
+import packageJson from "../../package.json" with { type: "json" };
+import { locateCliTool } from "../cliTools/locateCliTool.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import { workerThreadEnvironment } from "../process/workerThreadEnvironment.ts";
 
 type WorklerMethod =
@@ -436,8 +446,7 @@ export const runInWorker = (
 // reads the real filesystem.
 const requireForWorkler = NodeModule.createRequire(import.meta.url);
 
-/** @public */
-export const make = Effect.gen(function* () {
+const makeBundledRunner = Effect.gen(function* () {
   const library = yield* Effect.cached(
     Effect.try({
       try: () => requireForWorkler("workler") as WorklerLibrary,
@@ -463,7 +472,163 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((path) => runInWorker(path, method, args)),
       Effect.catchTags({ WorklerWorkerUnavailable: () => inProcess(method, args) }),
     ) as Effect.Effect<ReturnType<WorklerLibrary[typeof method]>, WorklerCallFailure>;
-  return makeFromRunner(run);
+  return run;
 });
 
-export const layer = Layer.effect(WorklerWorkspaceService, make);
+/**
+ * The bundled library alone, whatever this machine has installed.
+ * @public
+ */
+export const make = Effect.map(makeBundledRunner, makeFromRunner);
+
+const WORKLER_API_VERSION = 1;
+const UNUSABLE_CLI_TTL = Duration.toMillis("5 minutes");
+const decodeCliVersion = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Struct({ version: Schema.String, api: Schema.Int })),
+);
+const decodeCliReply = Schema.decodeEffect(
+  Schema.fromJsonString(
+    Schema.Union([
+      Schema.Struct({ ok: Schema.Literal(true), value: Schema.Unknown }),
+      Schema.Struct({
+        ok: Schema.Literal(false),
+        code: Schema.NullOr(Schema.String),
+        message: Schema.String,
+      }),
+    ]),
+  ),
+);
+const OptionalText = Schema.optionalKey(Schema.NullOr(Schema.String));
+/** What T3 reads of each reply. Another shape is an error here, not a crash where it is read. */
+const decodeCliValue = {
+  createWorkspace: Schema.decodeUnknownEffect(
+    Schema.Struct({
+      name: Schema.String,
+      path: Schema.String,
+      branch: OptionalText,
+      head: OptionalText,
+      detached: Schema.Boolean,
+    }),
+  ),
+  listWorkspaces: Schema.decodeUnknownEffect(
+    Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        path: Schema.String,
+        isMain: Schema.Boolean,
+        isClone: Schema.Boolean,
+        broken: OptionalText,
+        branch: OptionalText,
+      }),
+    ),
+  ),
+  removeWorkspace: Schema.decodeUnknownEffect(
+    Schema.Struct({ name: Schema.String, path: Schema.String }),
+  ),
+  identifyWorkspace: Schema.decodeUnknownEffect(
+    Schema.NullOr(Schema.Struct({ root: Schema.String, name: Schema.String, path: Schema.String })),
+  ),
+  inspectProject: Schema.decodeUnknownEffect(
+    Schema.Struct({
+      isGroup: Schema.Boolean,
+      projects: Schema.Array(Schema.String),
+    }),
+  ),
+} satisfies Record<WorklerMethod, unknown>;
+const encodeCliRequest = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+/**
+ * Runs calls through the Workler installed on this machine, so its fixes arrive without a T3
+ * release. The bundled library stays the fallback for machines without one, or with one that has
+ * no `workler api` or is older than the library.
+ */
+const makeCliRunner = Effect.fn("WorklerWorkspaceService.makeCliRunner")(function* (
+  bundled: WorklerRunner,
+) {
+  const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const fileSystem = yield* FileSystem.FileSystem;
+  const processes = yield* ProcessRunner.ProcessRunner;
+  const environment = yield* HostProcess.Environment;
+  // Read for each call: installing a tool adds its folder to PATH.
+  const cliEnv = () => ({ ...environment, WORKLER_NO_UPDATE_CHECK: "1" });
+  let probed: { readonly key: string; readonly usable: boolean; readonly at: number } | null = null;
+
+  /**
+   * The installed Workler to run, checked again whenever an update replaced its file. An unusable
+   * one is asked again after a while: the check can hit an update halfway, and the file of a
+   * version manager's shim never changes.
+   */
+  const usableCli = Effect.gen(function* () {
+    const command = yield* locateCliTool("workler").pipe(Effect.provide(services));
+    if (command === null) return null;
+    const file = yield* fileSystem.realPath(command);
+    const { mtime, size } = yield* fileSystem.stat(file);
+    const key = `${file}:${Option.getOrUndefined(mtime)?.getTime()}:${size}`;
+    const now = yield* Clock.currentTimeMillis;
+    if (probed?.key !== key || (!probed.usable && now - probed.at > UNUSABLE_CLI_TTL)) {
+      const usable = yield* processes
+        .run({ command, args: ["version", "--json"], env: cliEnv(), timeout: "10 seconds" })
+        .pipe(
+          Effect.flatMap((result) => decodeCliVersion(result.stdout)),
+          Effect.map(
+            ({ version, api }) =>
+              api === WORKLER_API_VERSION &&
+              compareSemverVersions(version, packageJson.dependencies.workler) >= 0,
+          ),
+          Effect.orElseSucceed(() => false),
+        );
+      probed = { key, usable, at: now };
+    }
+    return probed.usable ? command : null;
+  }).pipe(Effect.orElseSucceed(() => null));
+
+  const unexpected = (cause: unknown) =>
+    new WorklerCallFailure({ code: "UNEXPECTED", detail: UNEXPECTED_DETAIL, cause });
+
+  const run = Effect.fnUntraced(function* (method: WorklerMethod, args: ReadonlyArray<unknown>) {
+    const command = yield* usableCli;
+    const callBundled = bundled(method, args as never) as Effect.Effect<
+      unknown,
+      WorklerCallFailure
+    >;
+    if (command === null) return yield* callBundled;
+    const output = yield* processes
+      .run({
+        command,
+        args: ["api"],
+        stdin: encodeCliRequest({ method, args }),
+        env: cliEnv(),
+        // Cloning a large group takes minutes. A write is not interruptible, so this bounds reads.
+        timeout: "30 minutes",
+      })
+      .pipe(
+        Effect.asSome,
+        Effect.catchTags({
+          // Nothing ran: an update may be replacing the file right now.
+          ProcessSpawnError: () => Effect.succeedNone,
+        }),
+        Effect.mapError(unexpected),
+      );
+    if (Option.isNone(output)) return yield* callBundled;
+    const reply = yield* decodeCliReply(output.value.stdout).pipe(Effect.mapError(unexpected));
+    if (reply.ok) {
+      const decoded: Effect.Effect<unknown, Schema.SchemaError> = decodeCliValue[method](
+        reply.value,
+      );
+      return yield* decoded.pipe(Effect.mapError(unexpected));
+    }
+    return yield* reply.code === null
+      ? new WorklerCallFailure({
+          code: "UNEXPECTED",
+          detail: UNEXPECTED_DETAIL,
+          cause: reply.message,
+        })
+      : new WorklerCallFailure({ code: reply.code, detail: reply.message });
+  });
+  return run as WorklerRunner;
+});
+
+export const layer = Layer.effect(
+  WorklerWorkspaceService,
+  makeBundledRunner.pipe(Effect.flatMap(makeCliRunner), Effect.map(makeFromRunner)),
+).pipe(Layer.provide(ProcessRunner.layer));

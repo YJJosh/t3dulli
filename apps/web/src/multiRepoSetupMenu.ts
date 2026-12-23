@@ -12,9 +12,9 @@ import {
   listMultiRepoProjectsToSetUp,
   type MultiRepoProjectSetup,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 import type { CommandPaletteMultiRepoSetup } from "./commandPaletteBus";
-import { m } from "./i18n/messages";
+import type { MessageResolver } from "./i18n/messages";
 
 /** Whether an environment can clone a multi-repo project from another machine. */
 export function canSetUpMultiRepoProjects(
@@ -98,6 +98,7 @@ export function listMultiRepoSetupTargets<Environment extends MultiRepoSetupEnvi
 /** "Set up on <machine>" items for a project's menu; built only when the menu opens. */
 export function buildMultiRepoProjectSetupMenu(
   input: MultiRepoSetupInput<MultiRepoSetupEnvironment>,
+  resolve: MessageResolver = mSource,
 ) {
   const setupsByAction = new Map<MultiRepoSetupMenuId, CommandPaletteMultiRepoSetup>();
   const items: Array<ContextMenuItem<MultiRepoSetupMenuId>> = [];
@@ -106,7 +107,7 @@ export function buildMultiRepoProjectSetupMenu(
     setupsByAction.set(id, { environmentId: environment.environmentId, setup });
     items.push({
       id,
-      label: m(msg`Set up on ${{ environment: environment.label }}`),
+      label: resolve(msg`Set up on ${{ environment: environment.label }}`),
       icon: "folder",
     });
   }
@@ -115,7 +116,7 @@ export function buildMultiRepoProjectSetupMenu(
       ? [
           {
             id: "multi-repo-setup:submenu",
-            label: m(msg("Set up on...")),
+            label: resolve(msg("Set up on...")),
             icon: "folder",
             children: items,
           },

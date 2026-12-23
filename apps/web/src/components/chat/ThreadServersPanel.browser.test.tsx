@@ -55,6 +55,7 @@ import { ThreadServersPanel } from "./ThreadServersPanel";
 const panel = (threadId: string) => (
   <ThreadServersPanel
     environmentId={EnvironmentId.make("env")}
+    cwd={null}
     threadId={ThreadId.make(threadId)}
   />
 );

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "T3 Dulli version (0.<minor>.<patch>-dulli.<build>, e.g. 0.1.15-dulli.1)"
+        description: "T3 Dulli version (0.<minor>.<patch>-dulli.<build>, e.g. 0.1.17-dulli.1)"
         required: true
         type: string
 
@@ -97,8 +97,9 @@ jobs:
           )"
           echo "previous_tag=$previous_tag" >> "$GITHUB_OUTPUT"
 
-      - name: Typecheck
-        run: vp run typecheck
+      # Format, lint and type errors in one pass, as in CI.
+      - name: Check
+        run: vp run check
 
       - name: Test release integrations
         run: |

@@ -323,6 +323,7 @@ class PhoneConnectionServiceTest {
       }
       val thread = JSONObject().put("id", "thread").put("title", "Question")
         .put("pendingRuntimeRequest", JSONObject().put("id", "request").put("kind", "user_input"))
+
       fun update() {
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
         receive.invoke(connection, JSONObject().put("kind", "thread.updated").put("thread", thread))

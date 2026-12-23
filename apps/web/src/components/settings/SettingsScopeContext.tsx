@@ -6,11 +6,8 @@ import { useMessages } from "gt-react";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
-import {
-  type EnvironmentPresentation,
-  useEnvironments,
-  usePrimaryEnvironmentId,
-} from "../../state/environments";
+import { type EnvironmentPresentation, useEnvironments } from "../../state/environments";
+import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import {
@@ -81,14 +78,14 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
     catalogOrderedEnvironments.length === orderedEnvironments.length
       ? catalogOrderedEnvironments
       : orderedEnvironments;
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const localEnvironmentId = useAtomValue(localEnvironmentIdAtom);
   const m = useMessages();
   const search = singleEnvironment
     ? selectSingleEnvironmentScope(
         rawSearch,
         resolveSettingsScope(rawSearch, groups, availableEnvironments, m),
         availableEnvironments,
-        primaryEnvironmentId,
+        localEnvironmentId,
       )
     : rawSearch;
   const scope = resolveSettingsScope(search, groups, availableEnvironments, m);
@@ -97,7 +94,7 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
   const selected = selectScopedSettingsEnvironments(
     scope,
     availableEnvironments,
-    primaryEnvironmentId,
+    localEnvironmentId,
   );
   const targets = resolveScopedSettingsTargets(
     scope,
@@ -137,6 +134,32 @@ export function SettingsScopeProvider({
 }) {
   const resolved = useResolvedSettingsScope(search, singleEnvironment);
   const value = { ...resolved, singleEnvironment, deviceOnly, selectScope: onChange };
+  return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
+}
+
+/** Leaves environments out of the page's scope, so its controls neither compare nor save there. */
+export function SettingsScopeWithout({
+  excluded,
+  children,
+}: {
+  excluded: ReadonlySet<EnvironmentId>;
+  children: ReactNode;
+}) {
+  const scope = useSettingsScope();
+  const kept = (entry: { readonly environmentId: EnvironmentId }) =>
+    !excluded.has(entry.environmentId);
+  const connectedEnvironments = scope.connectedEnvironments.filter(kept);
+  const targets = scope.targets.filter(kept);
+  const keeps = <Entry extends { readonly environmentId: EnvironmentId }>(entry: Entry | null) =>
+    entry !== null && kept(entry) ? entry : null;
+  const value = {
+    ...scope,
+    environments: scope.environments.filter(kept),
+    connectedEnvironments,
+    environment: keeps(scope.environment) ?? connectedEnvironments[0] ?? null,
+    targets,
+    target: keeps(scope.target) ?? targets[0] ?? null,
+  };
   return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
 }
 

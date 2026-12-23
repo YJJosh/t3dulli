@@ -39,6 +39,8 @@ export function SettingsRow(props: {
       if (inList) openSettings(navigation, props.target);
       // Profiles takes optional params, so React Navigation cannot type it within the union.
       else if (props.target === "SettingsProfiles") navigation.navigate("SettingsProfiles");
+      // TypeScript matches a call against at most 25 union members.
+      else if (props.target === "SettingsServices") navigation.navigate("SettingsServices");
       else navigation.navigate(props.target);
     } else if (props.fullScreenTarget) {
       navigation.navigate(props.fullScreenTarget);

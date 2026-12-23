@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - verifies real packaged modules and Git repositories on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- verifies real packaged modules and Git repositories on disk.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

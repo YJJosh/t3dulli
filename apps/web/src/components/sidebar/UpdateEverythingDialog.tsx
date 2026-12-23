@@ -47,6 +47,8 @@ interface UpdateEverythingDialogProps {
   /** `version` is where servers move to; this app has no update in this run. */
   readonly serversOnly?: boolean;
   readonly providerCount: number;
+  /** The names of the other tools to update, as one list. */
+  readonly cliTools?: string | null;
   readonly rows: ReadonlyArray<UpdateEverythingRow>;
   readonly restarts: ReadonlyArray<RestartingMachine>;
   readonly onConfirm: () => void;
@@ -99,6 +101,7 @@ function UpdateEverythingDialogContent({
   version,
   serversOnly = false,
   providerCount,
+  cliTools = null,
   rows,
   restarts,
   onConfirm,
@@ -130,7 +133,9 @@ function UpdateEverythingDialogContent({
   );
   const running = stopped + continuing;
   const restarting = new Set(restarts.map((machine) => machine.environmentId));
-  const updating = rows.filter((row) => row.app !== null || row.providers.length > 0);
+  const updating = rows.filter(
+    (row) => row.app !== null || row.providers.length > 0 || row.cliTools !== undefined,
+  );
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
   const hasBody = notes.length > 0 || updating.length > 0 || skipped.length > 0;
@@ -179,8 +184,11 @@ function UpdateEverythingDialogContent({
                   },
                 )}`
               : null}
+            {cliTools !== null
+              ? `${version !== null || providerCount > 0 ? " · " : ""}${cliTools}`
+              : null}
             {checking
-              ? `${version !== null || providerCount > 0 ? " · " : ""}${gt`Checking for more…`}`
+              ? `${version !== null || providerCount > 0 || cliTools !== null ? " · " : ""}${gt`Checking for more…`}`
               : null}
           </AlertDialogDescription>
         ) : null}
@@ -208,7 +216,7 @@ function UpdateEverythingDialogContent({
                   </span>
                   <span role="columnheader">T3 Code</span>
                   <span role="columnheader">
-                    <T>Providers</T>
+                    {cliTools === null ? <T>Providers</T> : <T>Providers and tools</T>}
                   </span>
                   <span role="columnheader" />
                 </div>
@@ -236,10 +244,10 @@ function UpdateEverythingDialogContent({
                       ) : null}
                     </span>
                     <span role="cell">
-                      {row.providers.map((provider, index) => (
-                        <Fragment key={provider}>
-                          <span className="whitespace-nowrap">{provider}</span>
-                          {index < row.providers.length - 1 ? ", " : null}
+                      {[...row.providers, ...(row.cliTools ?? [])].map((tool, index, tools) => (
+                        <Fragment key={tool}>
+                          <span className="whitespace-nowrap">{tool}</span>
+                          {index < tools.length - 1 ? ", " : null}
                         </Fragment>
                       ))}
                     </span>

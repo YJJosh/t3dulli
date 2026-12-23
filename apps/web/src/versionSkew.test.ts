@@ -47,16 +47,18 @@ describe("versionSkew", () => {
     expect(resolveVersionMismatch("9.9.9")).toBeNull();
   });
 
-  it.each(["0.0.34-nightly.20260823.1124"])(
-    "warns when nightly server %s is behind a nightly client on the same release",
-    (serverVersion) => {
-      branding.APP_VERSION = "0.0.34-nightly.20260824.1125";
-
-      expect(resolveVersionMismatch(serverVersion)).toEqual({
-        clientVersion: "0.0.34-nightly.20260824.1125",
-        serverVersion,
-        hint: MISMATCH_HINT,
-      });
-    },
-  );
+  it.each([
+    ["0.0.34-nightly.20260823.1124", "0.0.34-nightly.20260824.1125"],
+    ["0.0.34-dulli.9", "0.0.34-dulli.10"],
+  ])("warns when server %s is behind client %s on the same release", (server, client) => {
+    branding.APP_VERSION = client;
+    expect(resolveVersionMismatch(server)).toEqual({
+      clientVersion: client,
+      serverVersion: server,
+      hint: MISMATCH_HINT,
+    });
+    expect(resolveVersionMismatch(client)).toBeNull();
+    expect(resolveVersionMismatch(client, server)).toBeNull();
+    expect(resolveVersionMismatch("0.0.34")).toBeNull();
+  });
 });

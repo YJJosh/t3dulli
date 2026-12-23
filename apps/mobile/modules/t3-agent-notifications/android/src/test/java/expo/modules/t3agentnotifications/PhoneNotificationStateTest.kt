@@ -24,6 +24,7 @@ class PhoneNotificationStateTest {
     PhoneConnectionStore.preferences(context).edit().clear().commit()
     state = PhoneNotificationState(PhoneConnectionStore.preferences(context))
   }
+
   private fun thread(
     request: String? = null,
     run: String? = null,

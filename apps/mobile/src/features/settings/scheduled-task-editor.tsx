@@ -4,10 +4,21 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useMemo, useCallback, type Dispatch, type SetStateAction } from "react";
 
-import { useProjects, useServerConfigs, useThreadShell } from "../../state/entities";
+import { scheduledTaskProfile } from "@t3tools/shared/profiles";
+import {
+  useEnvironmentServerConfig,
+  useProjects,
+  useQuietThreadShell,
+  useServerConfigs,
+} from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
-import { createDraft, scheduledTaskDefaultModel } from "./scheduledTaskDraft";
+import {
+  createDraft,
+  scheduledTaskDefaultModel,
+  type ScheduledTaskDraft,
+} from "./scheduledTaskDraft";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { settingsTargetsForProject } from "./settings-environment-filter.logic";
 
@@ -21,15 +32,13 @@ import {
   type ScheduledTaskEditor,
 } from "./scheduled-task-editor-state";
 
-export const NEW_THREAD_DESTINATION_LABEL = msg("New thread each run");
-
 export function useScheduledTaskThread(
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
 ) {
   const ref =
     environmentId === null || threadId === null ? null : scopeThreadRef(environmentId, threadId);
-  const shell = useThreadShell(ref);
+  const shell = useQuietThreadShell(ref);
   // The shell can omit older settled threads; their family read still carries the row.
   const family = useEnvironmentQuery(
     ref !== null && shell === null
@@ -39,13 +48,43 @@ export function useScheduledTaskThread(
   return shell ?? family.data?.threads.find((row) => row.id === threadId) ?? null;
 }
 
+/** The draft's profile; null where the environment has none. */
+export function useScheduledTaskProfile(
+  environmentId: EnvironmentId | null,
+  draft: ScheduledTaskDraft | null,
+) {
+  const config = useEnvironmentServerConfig(environmentId);
+  // Settings and opening the menu refresh this query, not the connection's config copy.
+  const fresh = useEnvironmentQuery(
+    environmentId === null ? null : serverEnvironment.profileConfig({ environmentId, input: {} }),
+  );
+  const catalog = fresh.data?.profiles ?? config?.profiles;
+  if (!catalog || !config) return null;
+  const defaultId = config.settings.defaultProfile ?? catalog.default;
+  return {
+    profiles: catalog.profiles,
+    defaultId,
+    refresh: fresh.refresh,
+    view: draft?.modelSelection
+      ? scheduledTaskProfile({
+          selection: draft.modelSelection,
+          profileId: draft.profileId,
+          createdByAgent: draft.task?.createdBy === "agent",
+          profiles: catalog.profiles,
+          defaultId,
+          providers: config.providers,
+        })
+      : null,
+  };
+}
+
 export function useScheduledTaskDestinationLabel(
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
 ): string {
   const m = useMessages();
   const thread = useScheduledTaskThread(environmentId, threadId);
-  if (environmentId === null || threadId === null) return m(NEW_THREAD_DESTINATION_LABEL);
+  if (environmentId === null || threadId === null) return m(msg("Started by the first run"));
   return thread?.title.trim() || m(msg`Thread ${{ id: threadId }}`);
 }
 

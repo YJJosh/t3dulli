@@ -105,6 +105,17 @@ it.effect.each(["darwin", "linux", "win32"] as const)(
         }),
         path.join("/profiles", "t3-dulli"),
       );
+      // A development run given its own folder must not open the installed app's profile.
+      assert.equal(
+        yield* resolveUserDataPath({
+          appDataDirectory: "/profiles",
+          userDataDirectoryOverride: "/isolated",
+          isDevelopment: true,
+          isDulli: true,
+          platform,
+        }),
+        path.resolve("/isolated"),
+      );
     }).pipe(
       // All file operations fail in the noop filesystem: selecting a Dulli
       // profile must not read V1/V2 profiles, including Windows safeStorage keys.

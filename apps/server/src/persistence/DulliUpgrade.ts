@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeSqlite from "node:sqlite";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
