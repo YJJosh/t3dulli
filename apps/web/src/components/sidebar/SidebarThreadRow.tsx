@@ -2143,7 +2143,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline || titleTimes !== null ? null : topStatus.label}
+                      {outline ||
+                      titleTimes !== null ||
+                      (detailTimes !== null && "timesSayIt" in topStatus && topStatus.timesSayIt)
+                        ? null
+                        : topStatus.label}
                       {titleTimes}
                     </span>
                   ) : outline ? null : (
