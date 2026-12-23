@@ -120,6 +120,7 @@ export interface EarlierRunItem {
 export const THREAD_WAIT_ITEM_TYPES = [
   "approval_request",
   "command_execution",
+  "compaction",
   "dynamic_tool",
   "file_change",
   "file_search",

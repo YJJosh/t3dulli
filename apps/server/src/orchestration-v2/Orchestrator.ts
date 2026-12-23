@@ -704,14 +704,27 @@ function nextRunOrdinal(projection: Pick<OrchestrationV2ThreadProjection, "runs"
 
 type WorkStart = Pick<OrchestrationV2Run, "workStartedAt">;
 
-/** The work of the run that ran last, which a turn starting right after it continues. */
-function previousWorkStart(projection: Pick<OrchestrationV2ThreadProjection, "runs">): WorkStart {
-  const previous = projection.runs
-    .flatMap((run) => (run.startedAt === null ? [] : [{ run, startedAt: run.startedAt }]))
-    .toSorted(
-      (left, right) =>
-        DateTime.Order(right.startedAt, left.startedAt) || right.run.ordinal - left.run.ordinal,
-    )[0]?.run;
+/**
+ * The work a turn goes on with: that of the run it continues, which may have failed before it
+ * started, or of the run that ran last.
+ */
+function previousWorkStart(
+  projection: Pick<OrchestrationV2ThreadProjection, "runs">,
+  continuation: Pick<
+    OrchestrationV2Run,
+    "restartContinuationOfRunId" | "usageLimitContinuationOfRunId"
+  >,
+): WorkStart {
+  const continuedRunId =
+    continuation.restartContinuationOfRunId ?? continuation.usageLimitContinuationOfRunId;
+  const previous =
+    projection.runs.find((run) => run.id === continuedRunId) ??
+    projection.runs
+      .flatMap((run) => (run.startedAt === null ? [] : [{ run, startedAt: run.startedAt }]))
+      .toSorted(
+        (left, right) =>
+          DateTime.Order(right.startedAt, left.startedAt) || right.run.ordinal - left.run.ordinal,
+      )[0]?.run;
   return previous === undefined ? {} : { workStartedAt: orchestrationV2RunWorkStartedAt(previous) };
 }
 
@@ -763,10 +776,13 @@ function threadHoldsWork(shell: OrchestrationV2ThreadShell, implementsPlan = fal
 function joinedWorkStart(
   shell: OrchestrationV2ThreadShell | null,
   implementsPlan: boolean,
+  now: DateTime.Utc,
 ): WorkStart {
-  if (shell === null || !threadHoldsWork(shell, implementsPlan)) return {};
-  const startedAt = shell.activityRunStartedAt ?? shell.heldWorkStartedAt;
-  return startedAt == null ? {} : { workStartedAt: startedAt };
+  const startedAt =
+    shell !== null && threadHoldsWork(shell, implementsPlan)
+      ? (shell.activityRunStartedAt ?? shell.heldWorkStartedAt)
+      : null;
+  return { workStartedAt: startedAt ?? now };
 }
 
 const threadPullRequestLinksEqual = Schema.toEquivalence(Schema.NullOr(ThreadLinkedPullRequest));
@@ -3048,7 +3064,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               runId: run.id,
               providerInstanceId: run.providerInstanceId,
               occurredAt: now,
-              payload: { ...run, queueHeld: true },
+              payload: { ...run, queueHeld: true, workStartedAt: undefined },
             })),
         );
         return wakes.length > 0;
@@ -3257,7 +3273,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               runId: run.id,
               providerInstanceId: run.providerInstanceId,
               occurredAt: now,
-              payload: { ...run, queueHeld: true },
+              payload: { ...run, queueHeld: true, workStartedAt: undefined },
             })),
         );
       });
@@ -3577,19 +3593,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         startedAt: null,
         contextHandoffId: activeHandoff?.id ?? null,
         // Parked by Stop or started by hand, it finds the thread at rest unless that still waits.
-        ...(queueDelivery === "automatic-queue" ||
-        waitsAtExplicitStart ||
-        continuesWorkByItself(projection, {
-          createdBy: queuedMessage.createdBy,
-          creationSource: queuedMessage.creationSource,
-          senderThreadId: queuedMessage.senderThreadId,
-          notification: queuedMessage.notification,
-          delegatedCompletion: queuedMessage.delegatedCompletion,
-          restartContinuationOfRunId: queuedRun.restartContinuationOfRunId,
-          usageLimitContinuationOfRunId: queuedRun.usageLimitContinuationOfRunId,
-        })
-          ? previousWorkStart(projection)
-          : {}),
+        ...(queuedRun.workStartedAt !== undefined
+          ? {}
+          : queueDelivery === "automatic-queue" ||
+              waitsAtExplicitStart ||
+              continuesWorkByItself(projection, {
+                createdBy: queuedMessage.createdBy,
+                creationSource: queuedMessage.creationSource,
+                senderThreadId: queuedMessage.senderThreadId,
+                notification: queuedMessage.notification,
+                delegatedCompletion: queuedMessage.delegatedCompletion,
+                restartContinuationOfRunId: queuedRun.restartContinuationOfRunId,
+                usageLimitContinuationOfRunId: queuedRun.usageLimitContinuationOfRunId,
+              })
+            ? previousWorkStart(projection, queuedRun)
+            : { workStartedAt: now }),
       };
       const userTurnItem: OrchestrationV2TurnItem = {
         ...(legacyQueuedTurnItem ?? {
@@ -9499,6 +9517,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               .map((candidate) => candidate.queuePosition ?? candidate.ordinal),
           ) + 1;
       }
+      const queueStaysHeld =
+        worktreeMissingRun !== undefined ||
+        steerFollowUpSource?.status === "cancelled" ||
+        (heldRunsToRelease.length === 0 &&
+          queueIsHeld &&
+          !wakeSkipsHold &&
+          queuedRunStop?.skipsHeldQueue !== true);
+      // A message can queue behind a run that is over and only saves its checkpoint.
+      const startsWork =
+        !queueStaysHeld &&
+        command.steerFollowUpOfRunId === undefined &&
+        !continuesWorkByItself(projection, command) &&
+        !hasLiveRun(projection) &&
+        !(yield* projectionStore.getThreadShell(command.threadId).pipe(
+          mapDispatchError(command),
+          Effect.map((shell) => shell !== null && threadHoldsWork(shell)),
+        ));
       const run: OrchestrationV2Run = {
         id: runId,
         threadId: command.threadId,
@@ -9513,14 +9548,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.explicitQueue === true ? { explicitQueue: true as const } : {}),
         ...(steerWhenReadyRunId === undefined ? {} : { steerWhenReadyRunId }),
         // A restart cancels its run; nobody knows whether the provider read the steer, so a person decides.
-        ...(worktreeMissingRun !== undefined ||
-        steerFollowUpSource?.status === "cancelled" ||
-        (heldRunsToRelease.length === 0 &&
-          queueIsHeld &&
-          !wakeSkipsHold &&
-          queuedRunStop?.skipsHeldQueue !== true)
-          ? { queueHeld: true }
-          : {}),
+        ...(queueStaysHeld ? { queueHeld: true } : {}),
+        ...(startsWork ? { workStartedAt: now } : {}),
         queuePosition:
           queuedRunStop !== undefined
             ? 1
@@ -9780,10 +9809,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     // The stored shell still shows the thread as this command found it, with the question it answers.
     const workStart = continuesWorkByItself(projection, command)
-      ? previousWorkStart(projection)
+      ? previousWorkStart(projection, command)
       : joinedWorkStart(
           yield* projectionStore.getThreadShell(command.threadId).pipe(mapDispatchError(command)),
           command.sourcePlanRef?.threadId === command.threadId,
+          now,
         );
     const ordinal = nextRunOrdinal(projection);
     const runId = idAllocator.derive.run({ threadId: command.threadId, ordinal });

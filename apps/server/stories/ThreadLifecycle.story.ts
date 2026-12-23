@@ -455,6 +455,27 @@ describe("Spec: How long a thread has been working", () => {
     Story.advance("10 minutes"),
   ];
 
+  it.effect("counts from the message, however long the provider takes to start", () => {
+    const slowStory = Story.make({
+      name: "work-clock-slow-start",
+      providers: { codex: { driver: "codex", scriptOpenSession: true } },
+    });
+    const t1 = Thread.ref("work-clock-slow");
+    const since = clock(t1);
+    return slowStory(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "first")),
+      Story.call(Provider.openSession, { threadId: t1 }),
+      ...since(0),
+      Story.advance("30 seconds"),
+      Story.succeed(Provider.openSession),
+      Story.turnStarts(t1, "first"),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
   it.effect("keeps counting when the user steers or queues a message", () => {
     const t1 = Thread.ref("work-clock-steer");
     const since = clock(t1);
@@ -523,9 +544,11 @@ describe("Spec: How long a thread has been working", () => {
       Story.when(Thread.send(t1, "how is it going?")),
       Story.turnStarts(t1, "how is it going?"),
       ...since(0),
+      // The wait is over before its wake-up arrives, so only the wake-up keeps the clock.
+      Story.emit(Provider.backgroundTasks(t1, [])),
       Story.emit(Provider.turnCompleted(t1)),
       Story.advance("5 minutes"),
-      ...since(0),
+      ...since(null),
       Story.when(
         Thread.queue(t1, "wake", {
           createdBy: "agent",
@@ -540,7 +563,7 @@ describe("Spec: How long a thread has been working", () => {
       Story.turnStarts(t1),
       ...since(0),
       Story.emit(Provider.turnCompleted(t1)),
-      ...since(0),
+      ...since(null),
     );
   });
 

@@ -1967,6 +1967,24 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         ],
       });
       yield* Deferred.await(captureSeenInFlight);
+      // The work is over once only its checkpoint is left, so this message starts new work.
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make(`${threadId}:late`),
+        threadId,
+        messageId: MessageId.make(`${threadId}:late`),
+        text: "Something else.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      const lateRun = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+        (candidate) => candidate.userMessageId === MessageId.make(`${threadId}:late`),
+      );
+      assert.equal(lateRun?.status, "queued");
+      assert.deepEqual(lateRun?.workStartedAt, lateRun?.requestedAt);
+      assert.isUndefined(queuedRun.workStartedAt);
       const workerId = "runtime-capture-failure-worker";
       const claimed = yield* outbox.claimNext({ workerId });
       assert.equal(Option.getOrThrow(claimed).id, captureEffectId);
