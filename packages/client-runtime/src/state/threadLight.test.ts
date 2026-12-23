@@ -12,7 +12,6 @@ import {
   resolveShownThreadLight,
   resolveThreadColor,
   resolveThreadGroupColor,
-  resolveThreadGroupKind,
   resolveThreadKind,
   resolveThreadLight,
   type ThreadLightInput,
@@ -100,9 +99,15 @@ it("colors a closed group by its manager, else by the user's own threads", () =>
   const managed = thread({ id: ThreadId.make("managed"), source: { createdBy: "agent", role } });
   const own = thread({ id: ThreadId.make("own") });
   const managers = indexThreadManagers([manager, managed, own] as never);
-  expect(resolveThreadGroupKind([managed, own, manager], managers)).toBe("manager");
-  expect(resolveThreadGroupKind([managed, own], managers)).toBe("own");
-  expect(resolveThreadGroupKind([managed], managers)).toBe("managed");
+  expect(
+    resolveThreadGroupColor([managed, own, manager], managers, () => DEFAULT_THREAD_COLORS)?.id,
+  ).toBe("manager");
+  expect(resolveThreadGroupColor([managed, own], managers, () => DEFAULT_THREAD_COLORS)?.id).toBe(
+    "own",
+  );
+  expect(resolveThreadGroupColor([managed], managers, () => DEFAULT_THREAD_COLORS)?.id).toBe(
+    "managed",
+  );
 });
 
 it("shows a built-in color put on a thread without giving it a manager", () => {
@@ -157,6 +162,9 @@ describe("the user's own colors and lights", () => {
     // Members that share no color give the group the one for its kind.
     const quick = thread({ source: { createdBy: "user", role: { quickQuestion: true } } });
     expect(resolveThreadGroupColor([colored, quick], managers, () => colors)?.id).toBe("own");
+    expect(resolveThreadGroupColor([builtIn, quick], managers, () => withoutManaged)?.id).toBe(
+      "own",
+    );
     // A machine with colors off takes nothing from a group that others color.
     const elsewhere = thread({ environmentId: EnvironmentId.make("colors-off") });
     const colorsFor = (id: EnvironmentId) => (id === environmentId ? colors : []);

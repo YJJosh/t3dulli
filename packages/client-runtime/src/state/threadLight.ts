@@ -96,15 +96,8 @@ export function chosenThreadKind(source: {
   return source.role?.quickQuestion === true ? "quick" : null;
 }
 
-/** What a thread shows as. `threadIsManaged` alone decides who answers its questions. */
+/** What a thread is when no color was put on it. `threadIsManaged` alone decides who answers it. */
 export function resolveThreadKind(
-  thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
-  managers: ThreadManagers,
-): ThreadKind {
-  return chosenThreadKind(thread.source) ?? automaticThreadKind(thread, managers);
-}
-
-function automaticThreadKind(
   thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
   managers: ThreadManagers,
 ): ThreadKind {
@@ -117,13 +110,8 @@ function automaticThreadKind(
 const GROUP_KIND_ORDER: ReadonlyArray<ThreadKind> = ["manager", "own", "managed", "quick"];
 
 /** The kind a collapsed group shows for all its threads. */
-export function resolveThreadGroupKind(
-  members: ReadonlyArray<Pick<ManagedThreadInput, "environmentId" | "id" | "source">>,
-  managers: ThreadManagers,
-): ThreadKind {
-  const kinds = new Set(members.map((thread) => resolveThreadKind(thread, managers)));
-  return GROUP_KIND_ORDER.find((kind) => kinds.has(kind)) ?? "own";
-}
+const groupKind = (kinds: ReadonlyArray<ThreadKind>): ThreadKind =>
+  GROUP_KIND_ORDER.find((kind) => kinds.includes(kind)) ?? "own";
 
 export function managerCanAnswer(
   thread: Pick<ManagedThreadInput, "environmentId" | "source">,
@@ -192,7 +180,7 @@ export function resolveThreadColor(
   colors: ReadonlyArray<ThreadMarkSetting>,
 ): ThreadMarkSetting | null {
   const byId = (id: string | undefined) => colors.find((color) => color.id === id);
-  return byId(thread.source.role?.color?.id) ?? byId(automaticThreadKind(thread, managers)) ?? null;
+  return byId(thread.source.role?.color?.id) ?? byId(resolveThreadKind(thread, managers)) ?? null;
 }
 
 /** A collapsed group shows a color its threads share, else the one for the group's kind. */
@@ -206,10 +194,16 @@ export function resolveThreadGroupColor(
   );
   const [first] = colors;
   if (first && colors.every((color) => color?.id === first.id)) return first;
-  const kind = resolveThreadGroupKind(members, managers);
-  // A member's machine can have colors off, or no color for this kind.
-  for (const thread of members) {
-    if (resolveThreadKind(thread, managers) !== kind) continue;
+  // A member's machine can have colors off, or no color for its kind.
+  const kinds = members.map((thread) => {
+    const chosen = chosenThreadKind(thread.source);
+    return chosen && colorsFor(thread.environmentId).some((color) => color.id === chosen)
+      ? chosen
+      : resolveThreadKind(thread, managers);
+  });
+  const kind = groupKind(kinds);
+  for (const [index, thread] of members.entries()) {
+    if (kinds[index] !== kind) continue;
     const color = colorsFor(thread.environmentId).find((candidate) => candidate.id === kind);
     if (color) return color;
   }
