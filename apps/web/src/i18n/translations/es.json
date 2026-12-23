@@ -21869,8 +21869,10 @@
   "4fca00950ff1db87": "Regenerando título",
   "467c8192b9726ba6": "Quitar hilo de resueltos",
   "9e8470dfcf1004d6": "Resolver hilo",
-  "6383750c62687630": [
-    "En marcha desde hace",
+  "c32f90f1c7bcd9d5": ["Trabajando ", ["duration"]],
+  "7e14a638032e77a4": ["Esperando ", ["duration"]],
+  "55ad7016a3d244ba": [
+    "Trabajando desde hace",
     " ",
     {
       "i": 1,

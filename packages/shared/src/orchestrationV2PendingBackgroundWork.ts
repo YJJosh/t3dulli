@@ -118,17 +118,21 @@ export interface EarlierRunItem {
 
 /** Item types `extendThreadWait` reads; the rest, such as text, never ends a wait. */
 export const THREAD_WAIT_ITEM_TYPES = [
+  "approval_request",
   "command_execution",
   "dynamic_tool",
   "file_change",
   "file_search",
+  "subagent",
+  "user_input_request",
   "web_search",
 ] as const satisfies ReadonlyArray<OrchestrationV2TurnItem["type"]>;
 
 /**
- * Agents wait in short calls and repeat them, so one wait spans every call in a row for the same
- * thread. `earlier` holds the run's items before the wait, newest first; `ended` says one of them
- * was other work, so nothing before it counts.
+ * Agents wait in short calls and repeat them, sometimes taking turns between threads, so one wait
+ * spans back to the first call for the same thread with nothing but waits in between. `earlier`
+ * holds the run's items before the wait, newest first; `ended` says one of them was other work, so
+ * nothing before it counts.
  */
 export function extendThreadWait(
   wait: ThreadWait,
@@ -138,10 +142,9 @@ export function extendThreadWait(
   if (wait.waitsFor === null) return { startedAt, ended: true };
   for (const item of earlier) {
     if (!THREAD_WAIT_ITEM_TYPES.some((type) => type === item.type)) continue;
-    if (waitedThreadId(item.toolName, item.input) !== wait.waitsFor) {
-      return { startedAt, ended: true };
-    }
-    startedAt = item.startedAt ?? startedAt;
+    const waitedFor = waitedThreadId(item.toolName, item.input);
+    if (waitedFor === null) return { startedAt, ended: true };
+    if (waitedFor === wait.waitsFor) startedAt = item.startedAt ?? startedAt;
   }
   return { startedAt, ended: false };
 }

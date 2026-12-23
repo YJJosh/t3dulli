@@ -2305,6 +2305,7 @@ const runlessWorkActivityStatus = (
   status === "pending" ? "starting" : status === "running" || status === "waiting" ? status : null;
 
 const THREAD_WAIT_PAGE_SIZE = 20;
+const THREAD_WAIT_TOOL_NAME = /t3_thread_wait|delegate_task/;
 
 /** A thread at rest has no work to time, so its shell leaves the start out. */
 const holdsWorkForShell = (input: {
@@ -2316,7 +2317,7 @@ const holdsWorkForShell = (input: {
 }): boolean =>
   input.latestRunStatus !== "failed" &&
   input.activityRunStatus == null &&
-  (input.pendingRuntimeRequest !== null ||
+  ((input.pendingRuntimeRequest !== null && input.pendingRuntimeRequest.kind !== "auth_refresh") ||
     input.hasActionableProposedPlan ||
     input.pendingBackgroundTasks.length > 0);
 
@@ -12653,8 +12654,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           readonly started_at: string | null;
         }>`
           SELECT ordinal, type,
-            json_extract(payload_json, '$.toolName') AS tool_name,
-            json_extract(payload_json, '$.input.threadId') AS waits_for,
+            CASE WHEN type = 'dynamic_tool'
+              THEN json_extract(payload_json, '$.toolName') END AS tool_name,
+            CASE WHEN type = 'dynamic_tool'
+              THEN json_extract(payload_json, '$.input.threadId') END AS waits_for,
             json_extract(payload_json, '$.startedAt') AS started_at
           FROM orchestration_v2_projection_turn_items
             INDEXED BY orchestration_v2_projection_turn_items_run_ordinal_idx
@@ -12679,6 +12682,28 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       return startedAt;
     });
 
+    const threadWaitStarts = Effect.fnUntraced(function* (
+      threadRows: ReadonlyArray<ShellThreadRow>,
+      pendingTurnItemRows: ReadonlyArray<ShellPendingTurnItemRow>,
+    ) {
+      const starts = new Map<string, DateTime.Utc | null>();
+      const itemRows = Map.groupBy(pendingTurnItemRows, (row) => row.thread_id);
+      for (const row of threadRows) {
+        if (row.active_run_id === null || row.active_run_status !== "running") continue;
+        const own = itemRows.get(row.thread_id) ?? [];
+        // Few threads wait, so the rest are not decoded a second time.
+        if (!own.some((item) => THREAD_WAIT_TOOL_NAME.test(item.payload_json))) continue;
+        const wait = deriveThreadWait({
+          activeRun: { id: RunId.make(row.active_run_id), status: "running" },
+          turnItems: yield* Effect.forEach(own, (item) => decodeTurnItemPayload(item.payload_json)),
+        });
+        if (wait !== null) {
+          starts.set(row.active_run_id, yield* threadWaitStart(row.active_run_id, wait));
+        }
+      }
+      return starts;
+    });
+
     const shellThreadStateFromRow =
       /* Runs once per shell row; the enclosing snapshot or thread read owns the span. */
       Effect.fnUntraced(function* (input: {
@@ -12692,6 +12717,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ThreadId,
           ReadonlyArray<ShellPendingTurnItem>
         >;
+        /** By active run; left out where nothing shows how long a thread waits. */
+        readonly threadWaitStarts?: ReadonlyMap<string, DateTime.Utc | null>;
       }) {
         const { row, itemCount, providerThreadsByThreadId, pendingTurnItemsByThreadId } = input;
         const thread = yield* decodeThreadPayload(row.payload_json);
@@ -12822,7 +12849,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           threadWaitStartedAt:
             threadWait === null || row.active_run_id === null
               ? null
-              : yield* threadWaitStart(row.active_run_id, threadWait),
+              : (input.threadWaitStarts?.get(row.active_run_id) ?? null),
           heldWorkStartedAt:
             row.latest_run_work_started_at !== null &&
             holdsWorkForShell({
@@ -12916,13 +12943,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         }
       }
       const forkRows = forkIds.length === 0 ? [] : yield* selectShellForkRows(forkIds);
+      const pendingTurnItemRows = yield* selectShellPendingTurnItemRows(threadIds, activeRunIds);
       return {
         threadRows,
         forkRows,
         runRows: forkRows.length === 0 ? [] : yield* selectShellForkRuns(forkRows),
         shellItemCountRows: yield* selectShellItemCounts(threadIds),
         providerThreadRows: yield* selectShellProviderThreadRows(threadIds),
-        pendingTurnItemRows: yield* selectShellPendingTurnItemRows(threadIds, activeRunIds),
+        pendingTurnItemRows,
+        threadWaitStarts: yield* threadWaitStarts(threadRows, pendingTurnItemRows),
       };
     });
 
@@ -12941,6 +12970,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           row,
           itemCount: itemCounts.get(row.thread_id) ?? 0,
           ...background,
+          threadWaitStarts: rows.threadWaitStarts,
         });
         let visibleItemCount = state.itemCount;
         if (row.inherits_history === 1) {

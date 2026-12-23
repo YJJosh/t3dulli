@@ -38,7 +38,16 @@ it("counts repeated wait calls for one thread as one wait, until other work", ()
       waitFor("child", 10),
     ]),
   ).toEqual({ startedAt: at(20), ended: true });
+  // Taking turns between threads is still waiting, but a wait for a new thread starts afresh.
+  expect(extendThreadWait(wait, [waitFor("other", 25), waitFor("child", 20)]).startedAt).toEqual(
+    at(20),
+  );
   expect(extendThreadWait(wait, [waitFor("other", 25)]).startedAt).toEqual(at(30));
+  for (const type of ["subagent", "user_input_request", "approval_request"] as const) {
+    expect(
+      extendThreadWait(wait, [{ ...command, type, startedAt: at(25) }, waitFor("child", 20)]),
+    ).toEqual({ startedAt: at(30), ended: true });
+  }
 });
 
 describe("derivePendingBackgroundWork", () => {

@@ -67,6 +67,8 @@ const SHELL_SNAPSHOT: OrchestrationV2ShellSnapshot = {
       latestVisibleMessage: null,
       latestUserMessageAt: NOW,
       activityRunStartedAt: NOW,
+      heldWorkStartedAt: NOW,
+      threadWaitStartedAt: NOW,
       activityRunStatus: "running",
       hasActionableProposedPlan: false,
       itemCount: 0,
@@ -93,6 +95,9 @@ describe("cooperative shell cache encoding", () => {
   const encodeStoredShellSnapshot = (stored: typeof StoredOrchestrationShellSnapshot.Type) =>
     makeStoredShellSnapshotEncoder()(stored);
   const encodeOriginal = Schema.encodeEffect(
+    Schema.fromJsonString(StoredOrchestrationShellSnapshot),
+  );
+  const decodeOriginal = Schema.decodeEffect(
     Schema.fromJsonString(StoredOrchestrationShellSnapshot),
   );
   const stored = {
@@ -129,6 +134,12 @@ describe("cooperative shell cache encoding", () => {
       const expected = yield* encodeOriginal(stored);
       const actual = yield* encodeStoredShellSnapshot(stored);
       expect(actual).toBe(expected);
+      // A date the stored schema misses encodes fine, but then no client can read its cache back.
+      const readBack = yield* decodeOriginal(actual);
+      expect(readBack.snapshot.threads[0]).toMatchObject({
+        heldWorkStartedAt: NOW,
+        threadWaitStartedAt: NOW,
+      });
       const parsed = JSON.parse(actual);
       expect(parsed).not.toHaveProperty("unexpected");
       expect(parsed.snapshot).not.toHaveProperty("unexpected");

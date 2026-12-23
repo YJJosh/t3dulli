@@ -21761,8 +21761,10 @@
   "4fca00950ff1db87": "Genererar om titeln",
   "467c8192b9726ba6": "Markera tråden som ej klar",
   "9e8470dfcf1004d6": "Markera tråden som klar",
-  "6383750c62687630": [
-    "Har pågått i",
+  "c32f90f1c7bcd9d5": ["Arbetar ", ["duration"]],
+  "7e14a638032e77a4": ["Väntar ", ["duration"]],
+  "55ad7016a3d244ba": [
+    "Har arbetat i",
     " ",
     {
       "i": 1,

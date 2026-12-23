@@ -23489,8 +23489,10 @@
   "4fca00950ff1db87": "Ponowne generowanie tytułu",
   "467c8192b9726ba6": "Cofnij dokończenie wątku",
   "9e8470dfcf1004d6": "Dokończ wątek",
-  "6383750c62687630": [
-    "Trwa od",
+  "c32f90f1c7bcd9d5": ["Pracuje ", ["duration"]],
+  "7e14a638032e77a4": ["Czeka ", ["duration"]],
+  "55ad7016a3d244ba": [
+    "Pracuje od",
     " ",
     {
       "i": 1,

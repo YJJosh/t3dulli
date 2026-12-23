@@ -702,40 +702,10 @@ function nextRunOrdinal(projection: Pick<OrchestrationV2ThreadProjection, "runs"
   return projection.runs.reduce((max, run) => Math.max(max, run.ordinal), 0) + 1;
 }
 
-/**
- * Stamp at wake start; queued prompts lack start times and delegated results jump the queue.
- * Auto-drained agent messages continue active work; explicit queue starts reset it.
- */
-function wakeWorkStartedAt(
-  projection: Pick<OrchestrationV2ThreadProjection, "runs" | "subagents">,
-  trigger: Pick<
-    OrchestrationV2ConversationMessage,
-    "createdBy" | "creationSource" | "senderThreadId"
-  > & {
-    readonly notification?: unknown;
-    readonly delegatedCompletion?: unknown;
-    readonly restartContinuationOfRunId?: RunId | undefined;
-  },
-  delivery: "immediate" | "automatic-queue" | "explicit-queue" = "immediate",
-): Pick<OrchestrationV2Run, "workStartedAt"> {
-  if (
-    trigger.notification === undefined &&
-    trigger.delegatedCompletion === undefined &&
-    trigger.restartContinuationOfRunId === undefined &&
-    !(
-      trigger.createdBy === "agent" &&
-      trigger.creationSource === "mcp" &&
-      trigger.senderThreadId !== undefined &&
-      (delivery === "automatic-queue" ||
-        (delivery === "immediate" &&
-          projection.subagents.some(
-            (subagent) =>
-              subagent.origin === "app_owned" && subagent.childThreadId === trigger.senderThreadId,
-          )))
-    )
-  ) {
-    return {};
-  }
+type WorkStart = Pick<OrchestrationV2Run, "workStartedAt">;
+
+/** The work of the run that ran last, which a turn starting right after it continues. */
+function previousWorkStart(projection: Pick<OrchestrationV2ThreadProjection, "runs">): WorkStart {
   const previous = projection.runs
     .flatMap((run) => (run.startedAt === null ? [] : [{ run, startedAt: run.startedAt }]))
     .toSorted(
@@ -743,6 +713,56 @@ function wakeWorkStartedAt(
         DateTime.Order(right.startedAt, left.startedAt) || right.run.ordinal - left.run.ordinal,
     )[0]?.run;
   return previous === undefined ? {} : { workStartedAt: orchestrationV2RunWorkStartedAt(previous) };
+}
+
+/** Turns no one asked for anew; they belong to the work before them however long ago it ended. */
+function continuesWorkByItself(
+  projection: Pick<OrchestrationV2ThreadProjection, "subagents">,
+  trigger: Pick<
+    OrchestrationV2ConversationMessage,
+    "createdBy" | "creationSource" | "senderThreadId"
+  > & {
+    readonly notification?: unknown;
+    readonly delegatedCompletion?: unknown;
+    readonly restartContinuationOfRunId?: RunId | undefined;
+    readonly usageLimitContinuationOfRunId?: RunId | undefined;
+  },
+): boolean {
+  return (
+    trigger.notification !== undefined ||
+    trigger.delegatedCompletion !== undefined ||
+    trigger.restartContinuationOfRunId !== undefined ||
+    trigger.usageLimitContinuationOfRunId !== undefined ||
+    (trigger.createdBy === "agent" &&
+      trigger.creationSource === "mcp" &&
+      trigger.senderThreadId !== undefined &&
+      projection.subagents.some(
+        (subagent) =>
+          subagent.origin === "app_owned" && subagent.childThreadId === trigger.senderThreadId,
+      ))
+  );
+}
+
+/**
+ * The work a new message joins: a thread that works or waits keeps its clock, and one at rest
+ * starts again. Follows what thread rows show as working or waiting.
+ */
+function joinedWorkStart(
+  shell: OrchestrationV2ThreadShell | null,
+  implementsPlan: boolean,
+): WorkStart {
+  if (shell === null) return {};
+  // A run that only drains its checkpoints is over for the user.
+  const working = shell.activityRunStatus != null && shell.activityRunStatus !== "waiting";
+  const waiting =
+    shell.status !== "failed" &&
+    ((shell.pendingRuntimeRequest !== null &&
+      shell.pendingRuntimeRequest.kind !== "auth_refresh") ||
+      (shell.hasActionableProposedPlan && (implementsPlan || shell.interactionMode === "plan")) ||
+      backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? []));
+  const startedAt =
+    working || waiting ? (shell.activityRunStartedAt ?? shell.heldWorkStartedAt) : null;
+  return startedAt == null ? {} : { workStartedAt: startedAt };
 }
 
 const threadPullRequestLinksEqual = Schema.toEquivalence(Schema.NullOr(ThreadLinkedPullRequest));
@@ -3543,18 +3563,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         queuePosition: null,
         startedAt: null,
         contextHandoffId: activeHandoff?.id ?? null,
-        ...wakeWorkStartedAt(
-          projection,
-          {
-            createdBy: queuedMessage.createdBy,
-            creationSource: queuedMessage.creationSource,
-            senderThreadId: queuedMessage.senderThreadId,
-            notification: queuedMessage.notification,
-            delegatedCompletion: queuedMessage.delegatedCompletion,
-            restartContinuationOfRunId: queuedRun.restartContinuationOfRunId,
-          },
-          queueDelivery,
-        ),
+        ...(queueDelivery === "automatic-queue" ||
+        continuesWorkByItself(projection, {
+          createdBy: queuedMessage.createdBy,
+          creationSource: queuedMessage.creationSource,
+          senderThreadId: queuedMessage.senderThreadId,
+          notification: queuedMessage.notification,
+          delegatedCompletion: queuedMessage.delegatedCompletion,
+          restartContinuationOfRunId: queuedRun.restartContinuationOfRunId,
+          usageLimitContinuationOfRunId: queuedRun.usageLimitContinuationOfRunId,
+        })
+          ? previousWorkStart(projection)
+          : {}),
       };
       const userTurnItem: OrchestrationV2TurnItem = {
         ...(legacyQueuedTurnItem ?? {
@@ -9743,6 +9763,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             : "A fresh session can't start while a fork or merge is still being applied.",
       });
     }
+    // The stored shell still shows the thread as this command found it, with the question it answers.
+    const workStart = continuesWorkByItself(projection, command)
+      ? previousWorkStart(projection)
+      : joinedWorkStart(
+          yield* projectionStore.getThreadShell(command.threadId).pipe(mapDispatchError(command)),
+          command.sourcePlanRef?.threadId === command.threadId,
+        );
     const ordinal = nextRunOrdinal(projection);
     const runId = idAllocator.derive.run({ threadId: command.threadId, ordinal });
     const attemptId = idAllocator.derive.runAttempt({ runId, attemptOrdinal: 1 });
@@ -9955,7 +9982,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? { workspacePreparation: dispatchMode.workspaceStrategy }
           : {}),
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
-        ...wakeWorkStartedAt(projection, command),
+        ...workStart,
         ...(freshContext ? { freshContext: true } : {}),
         ...output,
       };
@@ -10829,7 +10856,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? {}
         : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
       ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
-      ...wakeWorkStartedAt(projection, command),
+      ...workStart,
       ...output,
     };
     const attempt: OrchestrationV2RunAttempt = {

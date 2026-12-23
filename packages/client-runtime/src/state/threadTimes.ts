@@ -9,7 +9,7 @@ import { planAwaitsUser } from "./threadLight.ts";
 import { resolveThreadListStatus, type ThreadListStatusInput } from "./threadStatus.ts";
 
 export interface ThreadTimes {
-  /** Start of the message that began this work; waits and automatic wake-ups do not reset it. */
+  /** When the message to a thread at rest started; nothing after it resets this until it rests. */
   readonly workingSince: string | null;
   /** Start of the current wait, or null while the agent works. */
   readonly waitingSince: string | null;
@@ -34,7 +34,11 @@ function threadWaitingSince(thread: ThreadTimesInput): string | null {
   const request = thread.source?.pendingRuntimeRequest;
   const stoppedAt = thread.latestRun?.completedAt ?? null;
   const active = threadRuntimeIsActive(thread.runtime);
-  if (request != null && (request.blocking !== false || !active)) {
+  if (
+    request != null &&
+    request.kind !== "auth_refresh" &&
+    (request.blocking !== false || !active)
+  ) {
     const askedAt = DateTime.formatIso(request.createdAt);
     // An async question waits only once the agent has nothing else to do.
     return request.blocking === false && stoppedAt !== null && stoppedAt > askedAt
@@ -52,7 +56,7 @@ function threadWaitingSince(thread: ThreadTimesInput): string | null {
 }
 
 /**
- * How long a thread has been going and, apart from that, how long it has been waiting. Null where
+ * How long a thread has been working and, apart from that, how long it has been waiting. Null where
  * the thread is at rest or its server is too old to say.
  */
 export function resolveThreadTimes(thread: ThreadTimesInput): ThreadTimes {
