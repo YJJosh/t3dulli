@@ -1552,12 +1552,13 @@ const addThreadMarkTool = Effect.fn("McpHttpServer.addThreadMarkTool")(function*
   const { _meta, ...withoutMeta } = tool;
   const rulesOf = (current: Parameters<typeof resolveAgentThreadMarks>[0]) => {
     const marks = resolveAgentThreadMarks(current);
-    return marks && hasThreadMarkRules(marks) ? threadMarkRules(marks) : null;
+    // Undefined hides the tool, which clients that keep their tool list need to hear about too.
+    return marks && (hasThreadMarkRules(marks) ? threadMarkRules(marks) : null);
   };
-  const register = (rules: string | null) =>
+  const register = (rules: string | null | undefined) =>
     add(
       new McpSchema.Tool(
-        rules === null
+        rules == null
           ? // Without rules an agent needs the tool only when asked, so it is not loaded up front.
             { ...withoutMeta, description: THREAD_MARK_ON_REQUEST_DESCRIPTION }
           : { ...tool, description: `${tool.description}\n${rules}` },

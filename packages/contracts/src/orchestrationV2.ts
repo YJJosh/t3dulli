@@ -203,6 +203,8 @@ export interface ThreadRoleChange {
   readonly color?: string | null | undefined;
   readonly light?: string | null | undefined;
   readonly markedBy?: "agent" | undefined;
+  /** Marks the user has deleted since, which an agent may replace although the user put them there. */
+  readonly deletedMarks?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -233,12 +235,16 @@ export function applyThreadRoleChange(
     current: OrchestrationV2ThreadMark | undefined,
     id: string | null | undefined,
   ): OrchestrationV2ThreadMark | undefined => {
-    if (id === undefined || (by === "agent" && current?.by === "user")) return current;
+    const isUsers = current?.by === "user" && change.deletedMarks?.includes(current.id) !== true;
+    if (id === undefined || (by === "agent" && isUsers)) return current;
     return id === null ? undefined : { id, by, at };
   };
-  // "Quick question" is a color the user chose by hand, so no agent puts another over it.
-  const keepsQuick = by === "agent" && role?.quickQuestion === true && change.color !== null;
-  const color = keepsQuick ? role.color : mark(role?.color, change.color);
+  // "Quick question" and "Take over" are the user's word on the color too, so no agent contradicts it.
+  const contradictsUser =
+    by === "agent" &&
+    ((role?.quickQuestion === true && change.color !== null) ||
+      (role?.takenOver === true && change.color === "managed"));
+  const color = contradictsUser ? role?.color : mark(role?.color, change.color);
   const light = mark(role?.light, change.light);
   const takenOver = change.takenOver ?? role?.takenOver === true;
   const quickQuestion = change.quickQuestion ?? role?.quickQuestion === true;
@@ -3812,6 +3818,7 @@ export const OrchestrationV2Command = Schema.Union([
     color: Schema.optional(Schema.NullOr(ThreadMarkId)),
     light: Schema.optional(Schema.NullOr(ThreadMarkId)),
     markedBy: Schema.optional(Schema.Literal("agent")),
+    deletedMarks: Schema.optional(Schema.Array(ThreadMarkId)),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin"),

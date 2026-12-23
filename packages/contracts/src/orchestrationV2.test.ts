@@ -648,9 +648,16 @@ describe("applyThreadRoleChange", () => {
     },
   );
 
-  it("lets no agent put a color over Quick question", () => {
-    const change = { color: "bug", markedBy: "agent" } as const;
-    expect(applyThreadRoleChange({ quickQuestion }, change, at)).toEqual({ quickQuestion });
+  it("lets no agent contradict what the user chose before the command arrived", () => {
+    const change = { color: "managed", markedBy: "agent", deletedMarks: ["gone"] } as const;
+    const gone = { id: "gone", by: "user", at } as const;
+    for (const role of [
+      { quickQuestion },
+      { takenOver: true },
+      { color: { ...gone, id: "mine" } },
+    ] as const)
+      expect(applyThreadRoleChange(role, change, at)).toEqual(role);
+    expect(applyThreadRoleChange({ color: gone }, change, at)).toEqual({ color: managed });
   });
 });
 
