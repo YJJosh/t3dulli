@@ -705,8 +705,8 @@ function nextRunOrdinal(projection: Pick<OrchestrationV2ThreadProjection, "runs"
 type WorkStart = Pick<OrchestrationV2Run, "workStartedAt">;
 
 /**
- * The work a turn goes on with: that of the run it continues, which may have failed before it
- * started, or of the run that ran last.
+ * The work a turn goes on with: that of the run it continues or follows, which may have failed
+ * before it started, or of the run that ran last.
  */
 function previousWorkStart(
   projection: Pick<OrchestrationV2ThreadProjection, "runs">,
@@ -714,11 +714,13 @@ function previousWorkStart(
     OrchestrationV2Run,
     "restartContinuationOfRunId" | "usageLimitContinuationOfRunId"
   >,
+  followedRunId?: RunId,
 ): WorkStart {
   const continuedRunId =
     continuation.restartContinuationOfRunId ?? continuation.usageLimitContinuationOfRunId;
   const previous =
     projection.runs.find((run) => run.id === continuedRunId) ??
+    projection.runs.find((run) => run.id === followedRunId && run.workStartedAt !== undefined) ??
     projection.runs
       .flatMap((run) => (run.startedAt === null ? [] : [{ run, startedAt: run.startedAt }]))
       .toSorted(
@@ -3616,7 +3618,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 restartContinuationOfRunId: queuedRun.restartContinuationOfRunId,
                 usageLimitContinuationOfRunId: queuedRun.usageLimitContinuationOfRunId,
               })
-            ? previousWorkStart(projection, queuedRun)
+            ? previousWorkStart(projection, queuedRun, endedRunId)
             : { workStartedAt: now }),
       };
       const userTurnItem: OrchestrationV2TurnItem = {

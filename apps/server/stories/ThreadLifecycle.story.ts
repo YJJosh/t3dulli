@@ -567,6 +567,38 @@ describe("Spec: How long a thread has been working", () => {
     );
   });
 
+  it.effect("keeps counting behind a message whose agent never started", () => {
+    const claude = { instanceId: ProviderInstanceId.make("claude"), model: "claude-work-clock" };
+    const codex = { instanceId: ProviderInstanceId.make("codex"), model: "codex-work-clock" };
+    const twoAgents = Story.make({
+      name: "work-clock-failed-start",
+      defaultModel: claude,
+      providers: {
+        claude: { driver: "claudeAgent" },
+        codex: { driver: "codex", scriptOpenSession: true },
+      },
+    });
+    const t1 = Thread.ref("work-clock-failed-start");
+    const since = clock(t1);
+    const failToOpen = [
+      Story.call(Provider.openSession, { threadId: t1 }),
+      Story.fail(Provider.openSession, Provider.openSessionError("agent is missing")),
+      Story.advance("1 minute"),
+    ];
+    return twoAgents(
+      ...longTurn(t1, since),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("1 hour"),
+      Story.when(Thread.send(t1, "second", { modelSelection: codex })),
+      Story.when(Thread.queue(t1, "third", { modelSelection: claude })),
+      ...since(70 * 60),
+      ...Array.from({ length: 5 }, () => failToOpen).flat(),
+      Story.turnStarts(t1, /third/),
+      ...since(70 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+    );
+  });
+
   it.effect("starts again for a message a server restart parked before the agent had it", () => {
     const t1 = Thread.ref("work-clock-restart");
     const since = clock(t1);
