@@ -21629,11 +21629,22 @@
   "96874cab2755a7e6": "Ny lampa",
   "ea3b806161df5a9b": "Lägg till lampa",
   "2b7ac08f40d9ae32": "Återställ trådlampor till standard",
-  "0fce064e4320d24a": "Dina miljöer har olika listor. Välj en miljö ovan för att redigera dess lista, eller återställ för att använda standardvärdena överallt.",
+  "e30216308218f01e": "Uppdatering krävs",
+  "9a3fe90e7b7405b3": "Dina miljöer har olika listor. Använd en av dem överallt, välj en miljö ovan för att redigera bara dess lista, eller återställ för att använda standardvärdena överallt.",
+  "00e1b41512ec3e2d": ["Använd listan från ", ["environment"]],
   "0fe4183c1a55a46c": ["Färg för ", ["name"]],
   "1cc41f17ded822c8": ["Namn på ", ["name"]],
   "bb82d61fbe2b391e": ["När ", ["name"], " ska användas"],
   "59ab639e45a77715": "När ska en tråd få detta? Till exempel: den rättar en bugg",
+  "897e0a016121ee4d": [
+    "T3 Code är för gammalt för färger och lampor på",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Ändringar här sparas inte där förrän du uppdaterar det."
+  ],
   "d20c4cd1ea746120": "Agenter sätter detta när beskrivningen passar. Du kan också sätta det i en tråds meny.",
   "db4e858c80c4223a": "Utan beskrivning sätter bara du detta, i en tråds meny.",
   "98657de393ecb81b": "Filtrera efter lampa",

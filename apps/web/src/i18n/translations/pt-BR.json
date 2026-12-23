@@ -21766,11 +21766,22 @@
   "96874cab2755a7e6": "Nova luz",
   "ea3b806161df5a9b": "Adicionar luz",
   "2b7ac08f40d9ae32": "Redefinir as luzes das threads",
-  "0fce064e4320d24a": "Seus ambientes têm listas diferentes. Escolha um ambiente acima para editar a lista dele ou redefina para usar os padrões em todos.",
+  "e30216308218f01e": "Atualização necessária",
+  "9a3fe90e7b7405b3": "Seus ambientes têm listas diferentes. Use uma delas em todos, escolha um ambiente acima para editar só a lista dele ou redefina para usar os padrões em todos.",
+  "00e1b41512ec3e2d": ["Usar a lista de ", ["environment"]],
   "0fe4183c1a55a46c": ["Cor de ", ["name"]],
   "1cc41f17ded822c8": ["Nome de ", ["name"]],
   "bb82d61fbe2b391e": ["Quando usar ", ["name"]],
   "59ab639e45a77715": "Quando uma thread deve receber isto? Por exemplo: ela corrige um bug",
+  "897e0a016121ee4d": [
+    "O T3 Code é antigo demais para cores e luzes em",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". As alterações feitas aqui não serão salvas lá até você atualizá-lo."
+  ],
   "d20c4cd1ea746120": "Os agentes definem isto quando a descrição se encaixa. Você também pode definir no menu de uma thread.",
   "db4e858c80c4223a": "Sem descrição, só você define isto, no menu de uma thread.",
   "98657de393ecb81b": "Filtrar por luz",

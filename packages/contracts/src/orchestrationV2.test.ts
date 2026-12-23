@@ -15,6 +15,7 @@ import {
   TurnItemId,
 } from "./index.ts";
 import {
+  applyThreadRoleChange,
   latestProviderTurnForAttempt,
   repositoryRewindCheckpoint,
   OrchestrationV2ProviderCapabilities,
@@ -27,6 +28,7 @@ import {
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
   withMessageSenderNote,
+  withReplacedChoice,
 } from "./orchestrationV2.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
@@ -608,6 +610,54 @@ describe("repositoryRewindCheckpoint", () => {
     expect(repositoryRewindCheckpoint(checkpoints, target)?.ordinalWithinScope ?? null).toBe(
       restores,
     );
+  });
+});
+
+describe("applyThreadRoleChange", () => {
+  const at = "2026-04-20T00:00:00.000Z";
+  const managed = { id: "managed", by: "agent", at } as const;
+  const bug = { id: "bug", by: "agent", at } as const;
+  const quickQuestion = true;
+  it.each([
+    ["Quick question replaces any color", { color: bug }, { quickQuestion }, { quickQuestion }],
+    [
+      "Take over replaces a built-in color",
+      { color: managed },
+      { takenOver: true },
+      { takenOver: true },
+    ],
+    [
+      "Take over keeps the user's own color",
+      { color: bug },
+      { takenOver: true },
+      { takenOver: true, color: bug },
+    ],
+    ["Automatic ends Quick question", { quickQuestion }, { color: null }, {}],
+    // 0.1.17-dulli.2 could store both.
+    [
+      "Take over keeps Quick question",
+      { quickQuestion, color: managed },
+      { takenOver: true },
+      { takenOver: true, quickQuestion },
+    ],
+  ] as const)(
+    "%s, also when the client applied the rule first",
+    (_name, role, change, expected) => {
+      expect(applyThreadRoleChange(role, change, at)).toEqual(expected);
+      expect(applyThreadRoleChange(role, withReplacedChoice(role, change), at)).toEqual(expected);
+    },
+  );
+
+  it("lets no agent contradict what the user chose before the command arrived", () => {
+    const change = { color: "managed", markedBy: "agent", deletedMarks: ["gone"] } as const;
+    const gone = { id: "gone", by: "user", at } as const;
+    for (const role of [
+      { quickQuestion },
+      { takenOver: true },
+      { color: { ...gone, id: "mine" } },
+    ] as const)
+      expect(applyThreadRoleChange(role, change, at)).toEqual(role);
+    expect(applyThreadRoleChange({ color: gone }, change, at)).toEqual({ color: managed });
   });
 });
 

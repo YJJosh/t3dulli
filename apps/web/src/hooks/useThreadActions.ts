@@ -21,6 +21,7 @@ import {
   ThreadId,
   sessionGrantsScope,
   type ThreadRoleChange,
+  withReplacedChoice,
 } from "@t3tools/contracts";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
@@ -1268,7 +1269,10 @@ export function useThreadActions() {
     setThreadRole: (target: ScopedThreadRef, change: ThreadRoleChange) =>
       setThreadRoleMutation({
         environmentId: target.environmentId,
-        input: { threadId: target.threadId, ...change },
+        input: {
+          threadId: target.threadId,
+          ...withReplacedChoice(readThreadShell(target)?.source.role, change),
+        },
       }),
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({

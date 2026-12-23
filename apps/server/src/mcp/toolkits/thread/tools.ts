@@ -100,10 +100,13 @@ const threadMark = Schema.optional(Schema.NullOr(Schema.String)).annotateKey({
   advertiseNull: true,
 });
 export const THREAD_MARK_TOOL_NAME = "t3_thread_mark";
+/** What `t3_thread_mark` says while the user has no rules, so no agent recolors a thread unasked. */
+export const THREAD_MARK_ON_REQUEST_DESCRIPTION =
+  "Sets a thread's sidebar color. Call it only when the user asks for that. `color` is Manager, Managed, Own or Quick question, or `null` for the automatic one. It changes how the thread looks, not who answers its questions. Omit `threadId` for this thread. The user's own choice stays.";
 const ThreadMarkTool = Tool.make(THREAD_MARK_TOOL_NAME, {
   ...commandTool,
   description:
-    "Sets the user's own sidebar colors and lights on a thread. The user counts on you for this: in every turn, before your final reply, check the thread against each rule listed here and call this once with the color and light that fit. When no rule fits, do not call it. `null` goes back to the automatic one: a color stays until cleared, a light ends with your turn. Omit `threadId` for this thread. Do not mention it in your reply. One the user chose by hand stays as it is.",
+    "Sets a thread's sidebar color or light. The user counts on you: in every turn, before your final reply, check the thread against each rule here and call this once with the color and light that fit. When no rule fits, do not call it. `null` is the automatic one: a color stays until cleared, a light ends with your turn. Omit `threadId` for this thread. Do not mention it. User choices stay. Set Manager, Managed, Own or Quick question only when asked; it is only a look.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),

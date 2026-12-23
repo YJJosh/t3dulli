@@ -21821,11 +21821,22 @@
   "96874cab2755a7e6": "Neues Licht",
   "ea3b806161df5a9b": "Licht hinzufügen",
   "2b7ac08f40d9ae32": "Thread-Lichter auf Standard zurücksetzen",
-  "0fce064e4320d24a": "Deine Umgebungen haben unterschiedliche Listen. Wähle oben eine Umgebung aus, um ihre Liste zu bearbeiten, oder setze sie zurück, um überall die Standardwerte zu verwenden.",
+  "e30216308218f01e": "Update nötig",
+  "9a3fe90e7b7405b3": "Deine Umgebungen haben unterschiedliche Listen. Verwende eine davon überall, wähle oben eine Umgebung aus, um nur ihre Liste zu bearbeiten, oder setze sie zurück, um überall die Standardwerte zu verwenden.",
+  "00e1b41512ec3e2d": ["Liste von ", ["environment"], " verwenden"],
   "0fe4183c1a55a46c": ["Farbe von ", ["name"]],
   "1cc41f17ded822c8": ["Name von ", ["name"]],
   "bb82d61fbe2b391e": ["Wann ", ["name"], " gilt"],
   "59ab639e45a77715": "Wann soll ein Thread das bekommen? Zum Beispiel: Er behebt einen Fehler",
+  "897e0a016121ee4d": [
+    "T3 Code ist zu alt für Farben und Lichter auf",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Änderungen hier werden dort erst gespeichert, wenn du es aktualisierst."
+  ],
   "d20c4cd1ea746120": "Agenten setzen das, wenn die Beschreibung passt. Du kannst es auch im Menü eines Threads setzen.",
   "db4e858c80c4223a": "Ohne Beschreibung setzt nur du das, im Menü eines Threads.",
   "98657de393ecb81b": "Nach Licht filtern",

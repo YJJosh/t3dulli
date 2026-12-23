@@ -14,6 +14,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { chosenThreadKind } from "@t3tools/client-runtime/state/thread-light";
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   AuthOrchestrationOperateScope,
@@ -52,7 +53,7 @@ import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orc
 import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
-  readThreadMarkSettings,
+  readEnvironmentServerConfig,
   readEnvironmentSupportsAutoSettleOptOut,
   readProjects,
   readThreadShell,
@@ -173,8 +174,11 @@ export function useThreadActionMenu(input: {
         isSettled: supports.settlement && thread.settledOverride === "settled",
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
         managed: threadHasManager(thread.source) ? threadIsManaged(thread.source) : null,
-        quickQuestion: thread.source.role?.quickQuestion === true,
-        marks: resolveThreadMarkChoices(readThreadMarkSettings(threadRef.environmentId), thread),
+        quickQuestion: chosenThreadKind(thread.source) === "quick",
+        marks: resolveThreadMarkChoices(
+          readEnvironmentServerConfig(threadRef.environmentId),
+          thread,
+        ),
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
@@ -338,7 +342,7 @@ export function useThreadActionMenu(input: {
         case "quick-question":
           await reportFailure(m(msg("Failed to update thread")), () =>
             setThreadRole(threadRef, {
-              quickQuestion: thread.source.role?.quickQuestion !== true,
+              quickQuestion: chosenThreadKind(thread.source) !== "quick",
             }),
           );
           return;

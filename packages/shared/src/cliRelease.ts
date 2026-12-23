@@ -92,6 +92,10 @@ export function cliReleaseChannelOf(version: string): CliReleaseChannel {
   return channel === "nightly" || channel === "preview" ? channel : "stable";
 }
 
+/** Whether GitHub marks this build's releases as prereleases, which its `/releases/latest` skips. */
+export const releasesArePrereleases = (version: string): boolean =>
+  cliReleaseChannelOf(version) !== "stable" || /^[^-+]+-dulli\./.test(version);
+
 /** Whether updating between these versions crosses Stable and Nightly. Preview builds cross nothing.
  * Hosts refuse a crossing outside a track switch, which checks the database first. */
 export function crossesReleaseTrack(fromVersion: string, toVersion: string): boolean {

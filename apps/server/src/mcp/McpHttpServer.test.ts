@@ -70,7 +70,10 @@ import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
-import { THREAD_MARK_TOOL_NAME } from "./toolkits/thread/tools.ts";
+import {
+  THREAD_MARK_ON_REQUEST_DESCRIPTION,
+  THREAD_MARK_TOOL_NAME,
+} from "./toolkits/thread/tools.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
 import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
@@ -1361,12 +1364,16 @@ it.effect("offers feedback and thread mark tools as the settings are now, to eve
         capabilities: new Set(["orchestration"]),
         issuedAt: 1,
       };
-      const settingsContext = yield* Layer.build(ServerSettings.layerTest());
+      const settingsContext = yield* Layer.build(
+        ServerSettings.layerTest({ threadColorsEnabled: false }),
+      );
       const MarkToolkit = Toolkit.make(
         Tool.make(THREAD_MARK_TOOL_NAME, {
           description: "Marks.",
           success: Schema.Struct({ ok: Schema.Boolean }),
-        }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutThreadMarks),
+        })
+          .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
+          .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutThreadMarks),
       );
       const settings = Context.get(settingsContext, ServerSettings.ServerSettingsService);
       const serverLayer = McpHttpServer.layerMcpTransport(
@@ -1439,7 +1446,11 @@ it.effect("offers feedback and thread mark tools as the settings are now, to eve
             : [JSON.parse(text) as { readonly id?: number }];
           return messages.find((message) => message.id === 2) as {
             readonly result?: {
-              readonly tools?: ReadonlyArray<{ readonly name: string }>;
+              readonly tools?: ReadonlyArray<{
+                readonly name: string;
+                readonly description?: string;
+                readonly _meta?: object;
+              }>;
               readonly structuredContent?: { readonly tools?: ReadonlyArray<{ name: string }> };
               readonly content?: ReadonlyArray<{ readonly text: string }>;
             };
@@ -1477,15 +1488,23 @@ it.effect("offers feedback and thread mark tools as the settings are now, to eve
       for (const token of [agentToken, "cliToken"]) {
         expect(yield* listed(token)).toEqual(["t3_feedback"]);
       }
+      const markTool = rpc(agentToken, "tools/list", {}).pipe(
+        Effect.map((body) =>
+          body.result?.tools?.find(({ name }) => name === THREAD_MARK_TOOL_NAME),
+        ),
+      );
+      // With only the built-in colors, no agent is told to color threads by itself.
+      yield* settings.updateSettings({ threadColorsEnabled: true });
+      const onRequest = yield* markTool;
+      expect(onRequest?.description).toBe(THREAD_MARK_ON_REQUEST_DESCRIPTION);
+      expect(onRequest?._meta ?? {}).toEqual({});
       yield* settings.updateSettings({
         threadColors: [{ id: "bug", name: "Bug", color: "red", description: "It fixes a bug" }],
       });
-      expect((yield* rpc(agentToken, "tools/list", {})).result?.tools).toContainEqual(
-        expect.objectContaining({
-          name: THREAD_MARK_TOOL_NAME,
-          description: 'Marks.\nColors:\n- "Bug": It fixes a bug',
-        }),
-      );
+      expect(yield* markTool).toMatchObject({
+        description: 'Marks.\nColors:\n- "Bug": It fixes a bug',
+        _meta: { "anthropic/alwaysLoad": true },
+      });
       expect(yield* listed("cliToken")).toEqual(["t3_feedback"]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),

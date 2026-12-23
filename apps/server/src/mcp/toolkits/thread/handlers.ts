@@ -205,7 +205,10 @@ const threadMarkId = Effect.fn("mcp.threadMarkId")(function* (
 ) {
   if (name === undefined || name === null) return name;
   const wanted = name.replaceAll(/\s+/g, " ").trim().toLowerCase();
-  const mark = marks.find((candidate) => candidate.name.toLowerCase() === wanted);
+  const isWanted = (known: string) => known.toLowerCase() === wanted;
+  const mark =
+    marks.find((candidate) => isWanted(candidate.name)) ??
+    marks.find((candidate) => candidate.aliases?.some(isWanted));
   if (mark) return mark.id;
   const names = marks.map((candidate) => `"${candidate.name}"`).join(", ");
   return yield* new OrchestratorMcpFailure({
@@ -572,7 +575,11 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           code: "invalid_request",
           message: "The user has no colors or lights for agents to set on this machine.",
         });
-      const color = yield* threadMarkId("color", threadMarks.colors, input.color);
+      const color = yield* threadMarkId(
+        "color",
+        [...threadMarks.colors, ...threadMarks.builtIn],
+        input.color,
+      );
       const light = yield* threadMarkId("light", threadMarks.lights, input.light);
       if (color === undefined && light === undefined)
         return yield* new OrchestratorMcpFailure({
@@ -583,10 +590,12 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const { role } = projection.thread;
       const isUsers = (mark: OrchestrationV2ThreadMark | undefined) =>
         mark?.by === "user" && threadMarks.existingIds.has(mark.id);
-      const isDeleted = (mark: OrchestrationV2ThreadMark | undefined) =>
-        mark?.by === "user" && !threadMarks.existingIds.has(mark.id);
+      // The menu's "Quick question" and "Take over" are choices about the color too.
+      const contradictsUser =
+        (role?.takenOver === true && color === "managed") ||
+        (role?.quickQuestion === true && !(color === null && role.color?.by === "agent"));
       const change = {
-        ...(color === undefined || isUsers(role?.color) ? {} : { color }),
+        ...(color === undefined || isUsers(role?.color) || contradictsUser ? {} : { color }),
         ...(light === undefined || isUsers(role?.light) ? {} : { light }),
       };
       if (Object.keys(change).length === 0)
@@ -595,19 +604,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           message: "The user chose this by hand. Nothing changed; leave it.",
         });
       // One the user has deleted since shows nowhere, so it makes way like an empty one.
-      const stale = {
-        ...("color" in change && isDeleted(role?.color) ? { color: null } : {}),
-        ...("light" in change && isDeleted(role?.light) ? { light: null } : {}),
-      };
-      if (Object.keys(stale).length > 0)
-        yield* threads
-          .dispatch({
-            commandId: yield* newCommandId(),
-            threadId: projection.thread.id,
-            type: "thread.role.set",
-            ...stale,
-          })
-          .pipe(Effect.mapError(dispatchFailure));
+      const deletedMarks = [role?.color, role?.light].flatMap((mark) =>
+        mark && !threadMarks.existingIds.has(mark.id) ? [mark.id] : [],
+      );
       const result = yield* threads
         .dispatch({
           commandId: yield* newCommandId(),
@@ -615,6 +614,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           type: "thread.role.set",
           ...change,
           markedBy: "agent",
+          ...(deletedMarks.length === 0 ? {} : { deletedMarks }),
         })
         .pipe(Effect.mapError(dispatchFailure));
       return { sequence: result.sequence };

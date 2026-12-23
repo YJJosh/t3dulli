@@ -157,9 +157,18 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
+const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
+/** What a thread is for, and the id of the built-in color that shows it. */
+export type ThreadKind = (typeof THREAD_KINDS)[number];
+export const isThreadKind = (value: string): value is ThreadKind =>
+  THREAD_KINDS.some((kind) => kind === value);
+
 const ThreadMarkId = Schema.String.check(Schema.isMaxLength(64));
 
-/** A color or light from the user's own list, by its id in the settings of the thread's machine. */
+/**
+ * A color or light from the list in the settings of the thread's machine, by its id. A built-in
+ * color changes only how the thread looks, never who answers its questions.
+ */
 export const OrchestrationV2ThreadMark = Schema.Struct({
   id: ThreadMarkId,
   /** What the user chose, an agent leaves alone. */
@@ -194,22 +203,48 @@ export interface ThreadRoleChange {
   readonly color?: string | null | undefined;
   readonly light?: string | null | undefined;
   readonly markedBy?: "agent" | undefined;
+  /** Marks the user has deleted since, which an agent may replace although the user put them there. */
+  readonly deletedMarks?: ReadonlyArray<string> | undefined;
+}
+
+/**
+ * A user's change with what it undoes: the last choice of what a thread shows as wins, so a color
+ * ends "Quick question" and the reverse. 0.1.17-dulli.2 does not do this, so clients send it too.
+ */
+export function withReplacedChoice<Change extends ThreadRoleChange>(
+  role: OrchestrationV2ThreadRole | undefined,
+  change: Change,
+): Change {
+  const setsKind = change.takenOver !== undefined || change.quickQuestion !== undefined;
+  if (change.color !== undefined)
+    return role?.quickQuestion === true && !setsKind ? { ...change, quickQuestion: false } : change;
+  const replacesColor =
+    role?.color !== undefined &&
+    (change.quickQuestion === true || (setsKind && isThreadKind(role.color.id)));
+  return replacesColor ? { ...change, color: null } : change;
 }
 
 export function applyThreadRoleChange(
   role: OrchestrationV2ThreadRole | undefined,
-  change: ThreadRoleChange,
+  requested: ThreadRoleChange,
   at: string,
 ): OrchestrationV2ThreadRole {
-  const by = change.markedBy ?? "user";
+  const by = requested.markedBy ?? "user";
+  const change = by === "user" ? withReplacedChoice(role, requested) : requested;
   const mark = (
     current: OrchestrationV2ThreadMark | undefined,
     id: string | null | undefined,
   ): OrchestrationV2ThreadMark | undefined => {
-    if (id === undefined || (by === "agent" && current?.by === "user")) return current;
+    const isUsers = current?.by === "user" && change.deletedMarks?.includes(current.id) !== true;
+    if (id === undefined || (by === "agent" && isUsers)) return current;
     return id === null ? undefined : { id, by, at };
   };
-  const color = mark(role?.color, change.color);
+  // "Quick question" and "Take over" are the user's word on the color too, so no agent contradicts it.
+  const contradictsUser =
+    by === "agent" &&
+    ((role?.quickQuestion === true && change.color !== null) ||
+      (role?.takenOver === true && change.color === "managed"));
+  const color = contradictsUser ? role?.color : mark(role?.color, change.color);
   const light = mark(role?.light, change.light);
   const takenOver = change.takenOver ?? role?.takenOver === true;
   const quickQuestion = change.quickQuestion ?? role?.quickQuestion === true;
@@ -3783,6 +3818,7 @@ export const OrchestrationV2Command = Schema.Union([
     color: Schema.optional(Schema.NullOr(ThreadMarkId)),
     light: Schema.optional(Schema.NullOr(ThreadMarkId)),
     markedBy: Schema.optional(Schema.Literal("agent")),
+    deletedMarks: Schema.optional(Schema.Array(ThreadMarkId)),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin"),

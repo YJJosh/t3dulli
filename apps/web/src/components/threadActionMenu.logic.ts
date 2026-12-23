@@ -1,12 +1,13 @@
 import type {
   ContextMenuItem,
+  ExecutionEnvironmentDescriptor,
   KeybindingCommand,
   ThreadGroup,
   ThreadMarkSetting,
   ThreadRoleChange,
 } from "@t3tools/contracts";
 import {
-  isThreadKind,
+  chosenThreadKind,
   isThreadLight,
   resolveThreadLightMark,
 } from "@t3tools/client-runtime/state/thread-light";
@@ -14,7 +15,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
-import type { ThreadMarkSettings } from "../threadMarkSettings";
+import { keepsThreadMarks, threadMarkName, type ThreadMarkSettings } from "../threadMarkSettings";
 
 export type ThreadActionMenuId =
   | "find"
@@ -121,7 +122,7 @@ export function buildDraftActionMenuItems(
 }
 
 interface ThreadMarkChoice {
-  /** The user's own entries. T3 decides when the built-in ones apply. */
+  /** T3 decides when the built-in lights apply. "Quick question" has its own menu entry. */
   readonly options: ReadonlyArray<Pick<ThreadMarkSetting, "id" | "name">>;
   readonly chosen: string | null;
 }
@@ -130,23 +131,32 @@ export interface ThreadMarkChoices {
   readonly light: ThreadMarkChoice;
 }
 
+/** Offers nothing where the thread's machine is too old to keep a choice, or has not loaded. */
 export function resolveThreadMarkChoices(
-  settings: ThreadMarkSettings,
+  config:
+    | {
+        readonly environment: ExecutionEnvironmentDescriptor;
+        readonly settings: ThreadMarkSettings;
+      }
+    | undefined,
   thread: Parameters<typeof resolveThreadLightMark>[0],
 ): ThreadMarkChoices {
   const choice = (options: ReadonlyArray<ThreadMarkSetting>, id: string | undefined) => ({
     options,
     chosen: options.some((mark) => mark.id === id) ? (id ?? null) : null,
   });
+  const settings = config && keepsThreadMarks(config.environment) ? config.settings : undefined;
+  const color = choice(
+    settings?.threadColorsEnabled
+      ? settings.threadColors.filter((mark) => mark.id !== "quick")
+      : [],
+    thread.source?.role?.color?.id,
+  );
+  const isQuick = chosenThreadKind(thread.source ?? {}) === "quick";
   return {
-    color: choice(
-      settings.threadColorsEnabled
-        ? settings.threadColors.filter((mark) => !isThreadKind(mark.id))
-        : [],
-      thread.source?.role?.color?.id,
-    ),
+    color: { ...color, chosen: color.chosen ?? (isQuick ? "quick" : null) },
     light: choice(
-      settings.threadLightsEnabled
+      settings?.threadLightsEnabled
         ? settings.threadLights.filter((mark) => !isThreadLight(mark.id))
         : [],
       resolveThreadLightMark(thread)?.id,
@@ -186,7 +196,7 @@ function buildThreadMarkItems(
               },
               ...marks[kind].options.map((mark, index) => ({
                 id: `${kind}:${mark.id}` as const,
-                label: mark.name || resolve(msg("Untitled")),
+                label: threadMarkName(mark, resolve),
                 checked: marks[kind].chosen === mark.id,
                 ...(index === 0 ? { separatorBefore: true } : {}),
               })),

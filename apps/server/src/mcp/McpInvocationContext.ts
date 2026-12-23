@@ -16,7 +16,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
-import { type resolveAgentThreadMarks, threadMarkRules } from "../orchestration-v2/threadMarks.ts";
+import { type resolveAgentThreadMarks } from "../orchestration-v2/threadMarks.ts";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
@@ -281,16 +281,6 @@ export const hiddenWithoutThreadMarks = (): boolean => {
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   const isAgent = scope?.thread !== undefined || scope?.client?.linked === true;
   return isAgent && scope?.threadMarks !== undefined;
-};
-
-/**
- * Ends the thread mark tool's description with the user's rules as they are now. A resumed Claude
- * session keeps the instructions it started with, so this is how changed rules reach it.
- */
-export const withThreadMarkRules = (description: string): string => {
-  const fiber = Fiber.getCurrent();
-  const marks = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext)?.threadMarks;
-  return marks === undefined ? description : `${description}\n${threadMarkRules(marks)}`;
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */

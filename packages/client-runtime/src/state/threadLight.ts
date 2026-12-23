@@ -1,8 +1,10 @@
 import {
   type EnvironmentId,
+  isThreadKind,
   type OrchestrationV2ThreadMark,
   type OrchestrationV2ThreadRole,
   threadIsManaged,
+  type ThreadKind,
   type ThreadMarkSetting,
 } from "@t3tools/contracts";
 
@@ -29,13 +31,8 @@ const THREAD_LIGHTS = [
 ] as const;
 export type ThreadLight = (typeof THREAD_LIGHTS)[number];
 
-const THREAD_KINDS = ["manager", "managed", "own", "quick"] as const;
-export type ThreadKind = (typeof THREAD_KINDS)[number];
-
 export const isThreadLight = (value: string): value is ThreadLight =>
   THREAD_LIGHTS.some((light) => light === value);
-export const isThreadKind = (value: string): value is ThreadKind =>
-  THREAD_KINDS.some((kind) => kind === value);
 
 type ManagedThreadInput = Pick<
   EnvironmentThreadShell,
@@ -90,6 +87,16 @@ export function indexThreadManagers(
   return { managing, busy };
 }
 
+/** The kind put on a thread by hand or by an agent, if any. */
+export function chosenThreadKind(source: {
+  readonly role?: OrchestrationV2ThreadRole | undefined;
+}): ThreadKind | null {
+  const color = source.role?.color?.id;
+  if (color !== undefined && isThreadKind(color)) return color;
+  return source.role?.quickQuestion === true ? "quick" : null;
+}
+
+/** What a thread is when no color was put on it. `threadIsManaged` alone decides who answers it. */
 export function resolveThreadKind(
   thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
   managers: ThreadManagers,
@@ -103,13 +110,8 @@ export function resolveThreadKind(
 const GROUP_KIND_ORDER: ReadonlyArray<ThreadKind> = ["manager", "own", "managed", "quick"];
 
 /** The kind a collapsed group shows for all its threads. */
-export function resolveThreadGroupKind(
-  members: ReadonlyArray<Pick<ManagedThreadInput, "environmentId" | "id" | "source">>,
-  managers: ThreadManagers,
-): ThreadKind {
-  const kinds = new Set(members.map((thread) => resolveThreadKind(thread, managers)));
-  return GROUP_KIND_ORDER.find((kind) => kinds.has(kind)) ?? "own";
-}
+const groupKind = (kinds: ReadonlyArray<ThreadKind>): ThreadKind =>
+  GROUP_KIND_ORDER.find((kind) => kinds.includes(kind)) ?? "own";
 
 export function managerCanAnswer(
   thread: Pick<ManagedThreadInput, "environmentId" | "source">,
@@ -171,16 +173,14 @@ export function resolveThreadLight(
 export const threadWaitingCount = (thread: Pick<ThreadListRowStatusInput, "source">): number =>
   thread.source?.pendingRuntimeRequest?.waitingCount ?? 1;
 
-/** The user's color for a thread: the one put on it, else the one for its kind. */
+/** The user's color for a thread: the one put on it while it is in the list, else the automatic one. */
 export function resolveThreadColor(
   thread: Pick<ManagedThreadInput, "environmentId" | "id" | "source">,
   managers: ThreadManagers,
   colors: ReadonlyArray<ThreadMarkSetting>,
 ): ThreadMarkSetting | null {
-  const chosen = customMark(thread.source.role?.color?.id, colors, isThreadKind);
-  if (chosen) return chosen;
-  const kind = resolveThreadKind(thread, managers);
-  return colors.find((color) => color.id === kind) ?? null;
+  const byId = (id: string | undefined) => colors.find((color) => color.id === id);
+  return byId(thread.source.role?.color?.id) ?? byId(resolveThreadKind(thread, managers)) ?? null;
 }
 
 /** A collapsed group shows a color its threads share, else the one for the group's kind. */
@@ -194,10 +194,16 @@ export function resolveThreadGroupColor(
   );
   const [first] = colors;
   if (first && colors.every((color) => color?.id === first.id)) return first;
-  const kind = resolveThreadGroupKind(members, managers);
-  // A member's machine can have colors off, or no color for this kind.
-  for (const thread of members) {
-    if (resolveThreadKind(thread, managers) !== kind) continue;
+  // A member's machine can have colors off, or no color for its kind.
+  const kinds = members.map((thread) => {
+    const chosen = chosenThreadKind(thread.source);
+    return chosen && colorsFor(thread.environmentId).some((color) => color.id === chosen)
+      ? chosen
+      : resolveThreadKind(thread, managers);
+  });
+  const kind = groupKind(kinds);
+  for (const [index, thread] of members.entries()) {
+    if (kinds[index] !== kind) continue;
     const color = colorsFor(thread.environmentId).find((candidate) => candidate.id === kind);
     if (color) return color;
   }

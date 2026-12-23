@@ -137,6 +137,32 @@ export function SettingsScopeProvider({
   return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
 }
 
+/** Leaves environments out of the page's scope, so its controls neither compare nor save there. */
+export function SettingsScopeWithout({
+  excluded,
+  children,
+}: {
+  excluded: ReadonlySet<EnvironmentId>;
+  children: ReactNode;
+}) {
+  const scope = useSettingsScope();
+  const kept = (entry: { readonly environmentId: EnvironmentId }) =>
+    !excluded.has(entry.environmentId);
+  const connectedEnvironments = scope.connectedEnvironments.filter(kept);
+  const targets = scope.targets.filter(kept);
+  const keeps = <Entry extends { readonly environmentId: EnvironmentId }>(entry: Entry | null) =>
+    entry !== null && kept(entry) ? entry : null;
+  const value = {
+    ...scope,
+    environments: scope.environments.filter(kept),
+    connectedEnvironments,
+    environment: keeps(scope.environment) ?? connectedEnvironments[0] ?? null,
+    targets,
+    target: keeps(scope.target) ?? targets[0] ?? null,
+  };
+  return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
+}
+
 export function useOptionalSettingsScope() {
   return useContext(SettingsScopeContext);
 }
