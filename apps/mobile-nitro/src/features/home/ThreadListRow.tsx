@@ -43,6 +43,7 @@ import {
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadTimes } from "@t3tools/client-runtime/state/thread-times";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import {
   isDefaultSidebarRowLayout,
@@ -568,6 +569,7 @@ function preloadRowIcons(theme: Theme, tone: ThreadRowTone) {
 }
 
 type StatusThread = Parameters<typeof resolveThreadListRowStatus>[0] &
+  Parameters<typeof resolveThreadTimes>[0] &
   Pick<EnvironmentThreadShell, "goal" | "runtime" | "titleRegeneration">;
 
 /** What a card shows of its thread's state; the list row and the Thread rows preview share it. */
@@ -599,7 +601,7 @@ function threadCardStatus(
     timerStartedAt: !busy
       ? null
       : status === "waiting"
-        ? (thread.latestRun?.completedAt ?? null)
+        ? resolveThreadTimes(thread).waitingSince
         : resolveThreadWorkingStartedAt(thread),
     showsTimer: busy,
     recede,

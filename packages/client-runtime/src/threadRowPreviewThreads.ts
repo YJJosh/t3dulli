@@ -271,6 +271,9 @@ function previewThread(
     spec.status === "waiting" ||
     spec.status === "input" ||
     spec.status === "approval";
+  // A thread waits for part of the time it has been going.
+  const startedMinutesAgo =
+    running && spec.status !== "working" ? spec.minutesAgo * 4 : spec.minutesAgo;
   // Seen after the run ended, except where the status needs the run to be unseen.
   const unseen = spec.status === "done" || spec.status === "failed" || spec.status === "woke";
   const shell: OrchestrationV2ThreadShell = {
@@ -292,14 +295,14 @@ function previewThread(
     activeRunId: running ? RunId.make(`preview-run-${index}`) : null,
     // A finished run is "completed"; "idle" would read as a live session waiting for its next turn.
     status: running ? "running" : spec.status === "failed" ? "failed" : "completed",
-    latestRunStartedAt: at(spec.minutesAgo),
+    latestRunStartedAt: at(startedMinutesAgo),
     // Waiting counts from when the agent's own turn ended, while its subagents work on.
     latestRunCompletedAt: running && spec.status !== "waiting" ? null : at(spec.minutesAgo),
     pendingBackgroundTasks: Array.from({ length: spec.subagents }, (_, task) => ({
       taskId: `preview-task-${index}-${task}`,
       kind: "subagent" as const,
     })),
-    activityRunStartedAt: running ? at(spec.minutesAgo) : undefined,
+    activityRunStartedAt: running ? at(startedMinutesAgo) : undefined,
     lastError: spec.status === "failed" ? "The build cache could not be restored." : null,
     pendingRuntimeRequest:
       spec.status === "input" || spec.status === "approval"

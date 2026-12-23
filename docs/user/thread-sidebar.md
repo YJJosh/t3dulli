@@ -59,6 +59,8 @@ Each thread shows one light next to its title:
 | Empty ring           | The machine is offline.                              |
 | No light             | Finished and read.                                   |
 
+A thread that is not finished also shows two times. The stopwatch counts how long it has been going since the message that started the work; waits and automatic wake-ups do not reset it. The hourglass appears only while the thread waits and counts that wait. A number without an icon is when the thread was last active. A machine with an older T3 Dulli may show only the hourglass while a thread waits.
+
 The color of the row shows whose thread it is: **purple** for your own threads, **blue** for a thread that manages others, **teal** for a thread another one manages, and **gray** for a quick question.
 
 - **Answer in one place**: Open a yellow or red thread. The **Needs you** box above the message field holds every question and approval of that thread. A request for a secret or a sign-in link stays in the chat, and **Show in chat** takes you there. Approvals from subagents have their own card above the message field.

@@ -21990,6 +21990,22 @@
   "4fca00950ff1db87": "Régénération du titre",
   "467c8192b9726ba6": "Rouvrir le fil",
   "9e8470dfcf1004d6": "Clore le fil",
+  "6383750c62687630": [
+    "En cours depuis",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a5325afc72b1cfc7": [
+    "En attente depuis",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a50ebf873ed7e8af": [
     [
       "count",

@@ -2883,7 +2883,11 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   activityRunStatus: Schema.optional(
     Schema.NullOr(Schema.Literals(["preparing", "starting", "running", "waiting"])),
   ),
+  /** Start of the work a thread without an active run still waits on. Absent from older servers. */
+  heldWorkStartedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   blockedOnThreadWait: Schema.optional(Schema.Boolean),
+  /** When the wait behind `blockedOnThreadWait` began. Absent from older servers. */
+  threadWaitStartedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   /** Set only while some run blocks a user-started move, a queued one held after Stop included. */
   handoffBlocked: Schema.optional(Schema.Literal(true)),
   status: OrchestrationV2ShellThreadStatus,
@@ -2980,7 +2984,9 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeRunId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.activeRunId),
   activityRunStartedAt: OrchestrationV2ThreadShell.fields.activityRunStartedAt,
   activityRunStatus: OrchestrationV2ThreadShell.fields.activityRunStatus,
+  heldWorkStartedAt: OrchestrationV2ThreadShell.fields.heldWorkStartedAt,
   blockedOnThreadWait: OrchestrationV2ThreadShell.fields.blockedOnThreadWait,
+  threadWaitStartedAt: OrchestrationV2ThreadShell.fields.threadWaitStartedAt,
   handoffBlocked: OrchestrationV2ThreadShell.fields.handoffBlocked,
   status: Schema.optionalKey(OrchestrationV2ThreadShell.fields.status),
   lastError: OrchestrationV2ThreadShell.fields.lastError,
