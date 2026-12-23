@@ -744,24 +744,28 @@ function continuesWorkByItself(
 }
 
 /**
- * The work a new message joins: a thread that works or waits keeps its clock, and one at rest
- * starts again. Follows what thread rows show as working or waiting.
+ * Whether a thread works or waits, as thread rows show it. A message to such a thread keeps its
+ * clock, and one to a thread at rest starts it again. A question left open by Stop still waits.
  */
+function threadHoldsWork(shell: OrchestrationV2ThreadShell, implementsPlan = false): boolean {
+  // A run that only drains its checkpoints is over for the user.
+  const working = shell.activityRunStatus != null && shell.activityRunStatus !== "waiting";
+  return (
+    working ||
+    (shell.status !== "failed" &&
+      ((shell.pendingRuntimeRequest !== null &&
+        shell.pendingRuntimeRequest.kind !== "auth_refresh") ||
+        (shell.hasActionableProposedPlan && (implementsPlan || shell.interactionMode === "plan")) ||
+        backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? [])))
+  );
+}
+
 function joinedWorkStart(
   shell: OrchestrationV2ThreadShell | null,
   implementsPlan: boolean,
 ): WorkStart {
-  if (shell === null) return {};
-  // A run that only drains its checkpoints is over for the user.
-  const working = shell.activityRunStatus != null && shell.activityRunStatus !== "waiting";
-  const waiting =
-    shell.status !== "failed" &&
-    ((shell.pendingRuntimeRequest !== null &&
-      shell.pendingRuntimeRequest.kind !== "auth_refresh") ||
-      (shell.hasActionableProposedPlan && (implementsPlan || shell.interactionMode === "plan")) ||
-      backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? []));
-  const startedAt =
-    working || waiting ? (shell.activityRunStartedAt ?? shell.heldWorkStartedAt) : null;
+  if (shell === null || !threadHoldsWork(shell, implementsPlan)) return {};
+  const startedAt = shell.activityRunStartedAt ?? shell.heldWorkStartedAt;
   return startedAt == null ? {} : { workStartedAt: startedAt };
 }
 
@@ -3555,6 +3559,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ))
           ? "explicit-queue"
           : "automatic-queue";
+      const shellAtStart =
+        queueDelivery === "explicit-queue" && queuedRun.workStartedAt === undefined
+          ? yield* projectionStore
+              .getThreadShell(threadId)
+              .pipe(
+                Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })),
+              )
+          : null;
+      const waitsAtExplicitStart = shellAtStart !== null && threadHoldsWork(shellAtStart);
       const startingRun: OrchestrationV2Run = {
         ...queuedRun,
         providerThreadId: queuedProviderThread.id,
@@ -3563,7 +3576,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         queuePosition: null,
         startedAt: null,
         contextHandoffId: activeHandoff?.id ?? null,
+        // Parked by Stop or started by hand, it finds the thread at rest unless that still waits.
         ...(queueDelivery === "automatic-queue" ||
+        waitsAtExplicitStart ||
         continuesWorkByItself(projection, {
           createdBy: queuedMessage.createdBy,
           creationSource: queuedMessage.creationSource,
@@ -15660,7 +15675,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         runId: run.id,
         providerInstanceId: run.providerInstanceId,
         occurredAt: input.now,
-        payload: { ...run, queueHeld: true },
+        payload: { ...run, queueHeld: true, workStartedAt: undefined },
       });
     }
     const pullRequests = thread.pullRequests ?? [];
@@ -16684,6 +16699,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       if (targetRunId === undefined) return undefined;
+      const target = projection.runs.find((run) => run.id === targetRunId);
+      const queued = projection.runs.find((run) => run.id === input.queuedRunId);
+      if (target !== undefined && queued !== undefined) {
+        // This stop only makes way, so the queued run keeps the clock a user's Stop would end.
+        yield* emit(
+          events,
+          command,
+        )({
+          type: "run.updated",
+          threadId: command.threadId,
+          runId: queued.id,
+          ...(queued.rootNodeId === null ? {} : { nodeId: queued.rootNodeId }),
+          providerInstanceId: queued.providerInstanceId,
+          occurredAt: now,
+          payload: {
+            ...queued,
+            queuePosition: 1,
+            workStartedAt: orchestrationV2RunWorkStartedAt(target),
+          },
+        });
+      }
       const interruptEvents = yield* Ref.make<Array<OrchestrationV2DomainEvent>>([]);
       const interruptEffects = yield* Ref.make<Array<PendingOrchestrationEffectV2>>([]);
       const interrupted = yield* Effect.exit(

@@ -37,7 +37,7 @@ const TIMES_ROOM = {
   /** Under the title, where the line's other details can go. */
   detail: { words: 2.25, icons: 1 },
   /** Beside the title and its light. */
-  title: { words: 6, icons: 5.25 },
+  title: { words: 10.5, icons: 5.25 },
 } as const;
 export type ThreadTimesPlace = keyof typeof TIMES_ROOM;
 
@@ -76,9 +76,9 @@ export function SidebarThreadTimes(props: {
   const label = props.label === undefined ? "" : `${props.label} `;
   const wordsFrom = `(${textWidth(label + words.join(" · "))} + ${room.words}rem)`;
   const iconsFrom = `(${textWidth(label + (working ?? "") + (waiting ?? ""))} + ${room.icons + words.length * 1.125}rem)`;
-  // Times 999, each form is as wide as it likes or not there at all.
-  const above = (from: string) => `(100cqw - ${from}) * 999`;
-  const below = (from: string) => `(${from} - 100cqw) * 999`;
+  // Multiplied up, each form is as wide as it likes or not there at all.
+  const above = (from: string) => `(100cqw - ${from}) * 99999`;
+  const below = (from: string) => `(${from} - 100cqw) * 99999`;
   const formClassName = "inline-flex items-center overflow-hidden whitespace-nowrap";
   const workingIcon =
     working === null ? null : (

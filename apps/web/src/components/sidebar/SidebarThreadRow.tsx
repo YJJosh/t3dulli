@@ -846,10 +846,13 @@ export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   thread: SidebarThreadSummary;
   place?: ThreadTimesPlace | undefined;
+  /** False when the layout hides the time: the status is still named. */
+  showsTimes?: boolean | undefined;
 }) {
   const { topStatus, thread } = props;
   const times = resolveThreadTimes(thread);
-  const timed = times.workingSince !== null || times.waitingSince !== null;
+  const timed =
+    props.showsTimes !== false && (times.workingSince !== null || times.waitingSince !== null);
   const label = timed && "timesSayIt" in topStatus && topStatus.timesSayIt ? null : topStatus.label;
   return (
     <span
@@ -1681,7 +1684,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
   ) : namesStatus && topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} thread={thread} />
+    <ThreadTopStatusLabel
+      topStatus={topStatus}
+      thread={thread}
+      showsTimes={!props.layout.hidden.some((token) => token.id === "time")}
+    />
   ) : null;
   const times = resolveThreadTimes(thread);
   const timesAt = (place: ThreadTimesPlace) =>
@@ -1725,7 +1732,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 <span className="flex h-4 min-w-0 flex-wrap overflow-hidden">
                   <span className="h-4 w-0" />
                   <span
-                    className="min-w-0 shrink grow basis-7 truncate"
+                    className="max-w-max min-w-0 shrink grow basis-7 truncate"
                     dir={textDirection(props.environmentLabel)}
                   >
                     {props.environmentLabel}
@@ -2158,7 +2165,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         : topStatus.label}
                       {titleTimes}
                     </span>
-                  ) : outline ? null : (
+                  ) : outline || detailTimes !== null ? null : (
                     <span className="text-xs">
                       {titleTimes ?? (
                         <RelativeTimeLabel

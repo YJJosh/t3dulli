@@ -569,6 +569,53 @@ describe("Spec: How long a thread has been working", () => {
     );
   });
 
+  it.effect("keeps counting when a queued message is sent now and skips a compaction", () => {
+    const t1 = Thread.ref("work-clock-compaction");
+    const since = clock(t1);
+    return story(
+      ...longTurn(t1, since),
+      Story.when(Thread.queue(t1, "/compact")),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.call(Provider.compactThread, { threadId: t1, text: "/compact" }),
+      Story.succeed(Provider.compactThread),
+      Story.emit(Provider.turnRunning(t1)),
+      ...since(0),
+      Story.when(Thread.queue(t1, "now this")),
+      Story.advance("5 minutes"),
+      Story.when(Thread.promoteQueued(t1)),
+      Story.turnInterrupts(t1),
+      Story.turnStarts(t1, "now this"),
+      ...since(0),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(null),
+    );
+  });
+
+  it.effect("keeps counting when a parked message is started while the thread waits", () => {
+    const t1 = Thread.ref("work-clock-parked");
+    const since = clock(t1);
+    const watch = { taskId: "watch", kind: "monitor" as const, awaited: true as const };
+    return story(
+      ...longTurn(t1, since),
+      Story.when(Thread.queue(t1, "parked")),
+      Story.when(Thread.stop(t1)),
+      Story.turnInterrupts(t1),
+      // Only a message from a client releases what Stop parked.
+      Story.when(Thread.send(t1, "second", { createdBy: "agent", creationSource: "mcp" })),
+      Story.turnStarts(t1, /second/),
+      ...since(10 * 60),
+      Story.emit(Provider.backgroundTasks(t1, [watch])),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.advance("5 minutes"),
+      ...since(10 * 60),
+      Story.when(Thread.startQueued(t1)),
+      Story.turnStarts(t1, "parked"),
+      ...since(10 * 60),
+      Story.emit(Provider.turnCompleted(t1)),
+      ...since(10 * 60),
+    );
+  });
+
   it.effect("counts repeated wait calls for one thread as one wait", () => {
     const t1 = Thread.ref("work-clock-thread-wait");
     const waitFor = (id: string, threadId: string, status: "completed" | "running") =>
