@@ -1501,7 +1501,7 @@ export const make = Effect.gen(function* () {
       if (targetWindow.isDestroyed()) return;
       if (Option.isNone(existingWindow) && payload === "open-settings") {
         // A new window starts listening only after this load, so its address carries the request.
-        const url = `${getDesktopUrl(environment.isDevelopment)}#/settings`;
+        const url = `${getDesktopUrl(environment.isDevelopment, environment.isDulli)}#/settings`;
         void targetWindow.loadURL(url).catch(() => undefined);
         return;
       }

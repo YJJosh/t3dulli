@@ -9,7 +9,6 @@ import type {
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { IsolatedCheckoutKind } from "@t3tools/contracts/environment";
 import type { ServerConfig } from "@t3tools/contracts/server";
-import { resolveIsolatedCheckouts } from "@t3tools/contracts/settings";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -21,6 +20,10 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
+import {
+  effectiveCheckoutKind,
+  resolveEnvironmentIsolatedCheckouts,
+} from "../isolatedCheckouts.ts";
 import { createEnvironmentRpcCommand, createEnvironmentSubscriptionAtomFamily } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -563,14 +566,14 @@ export function createWorktreeWhileTyping(
     config?.settings.fastWorktreeCheckout && config.environment.capabilities.createWorktreeAhead;
   if (!on || !project || !refName) return;
   // Only a Git worktree can be made ahead; a Workler workspace is cloned on send.
-  if ((checkoutKind ?? resolveIsolatedCheckouts(config.settings).defaultKind) !== "worktree")
-    return;
+  const checkouts = resolveEnvironmentIsolatedCheckouts(config);
+  if (effectiveCheckoutKind(checkouts, checkoutKind) !== "worktree") return;
   const input = {
     cwd: project.workspaceRoot,
     refName,
     startFromOrigin,
     path: null,
-    checkoutKind: "worktree" as const,
+    ...(checkouts.honorsKind ? { checkoutKind: "worktree" as const } : {}),
     ahead: true,
   };
   const target = { environmentId: project.environmentId, input };
