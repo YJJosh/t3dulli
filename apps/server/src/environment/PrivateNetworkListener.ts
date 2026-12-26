@@ -88,6 +88,7 @@ export const make = Effect.fn("PrivateNetworkListener.make")(function* (server: 
   return PrivateNetworkListener.of({ listen });
 });
 
+/** @public T3 Dulli leaves it unused: its T3 Connect only lets guests in, so the LAN stays closed. */
 export const layer = (server: () => NodeNet.Server) =>
   Layer.effect(
     PrivateNetworkListener,
