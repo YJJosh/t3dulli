@@ -4,7 +4,6 @@ import {
   fileAttachmentTooLargeMessage,
 } from "@t3tools/client-runtime/state/attachments";
 import {
-  IsolatedCheckoutKind,
   CommandId,
   EnvironmentId,
   IsoDateTime,
@@ -13,6 +12,7 @@ import {
   ThreadId,
   type ProjectId as ProjectIdType,
 } from "@t3tools/contracts/baseSchemas";
+import { IsolatedCheckoutKind } from "@t3tools/contracts/environment";
 import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import {
   ModelSelection,

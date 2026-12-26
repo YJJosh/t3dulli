@@ -8,7 +8,8 @@ import {
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { ProfilesEnvironmentAtoms } from "./profiles.ts";
 import { type AtomCommandResult, runAtomCommand } from "./runtime.ts";

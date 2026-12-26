@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type ModelSelection } from "@t3tools/contracts/modelSelection";

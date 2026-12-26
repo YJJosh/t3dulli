@@ -3,7 +3,7 @@ import { CLI_TOOL_NAMES, hasCliToolUpdate } from "@t3tools/client-runtime/state/
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { CliToolId } from "@t3tools/contracts/cliTools";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { View } from "nitro-ui-renderer";

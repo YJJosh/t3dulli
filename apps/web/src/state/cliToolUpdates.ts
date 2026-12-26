@@ -5,7 +5,7 @@ import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type CliToolId } from "@t3tools/contracts/cliTools";
 import * as Equal from "effect/Equal";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { cliToolsEnvironment } from "./cliTools";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";

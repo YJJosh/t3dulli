@@ -11,11 +11,11 @@ import {
   type RunVcsStackedActionInput,
 } from "@t3tools/client-runtime/state/vcs";
 import {
-  type IsolatedCheckoutKind,
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
 } from "@t3tools/contracts/auth";
+import { type IsolatedCheckoutKind } from "@t3tools/contracts/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { GitResolvePullRequestResult } from "@t3tools/contracts/git";
 import type {

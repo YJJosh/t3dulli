@@ -10,7 +10,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { getMessages, msg } from "gt-react-native";
 
 import {
-  IsolatedCheckoutKind,
   EnvironmentId as EnvironmentIdSchema,
   ForwardCompatibleArray,
   ForwardCompatibleOptional,
@@ -19,6 +18,7 @@ import {
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts/baseSchemas";
+import { IsolatedCheckoutKind } from "@t3tools/contracts/environment";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
 import {
   ComposerContextId,

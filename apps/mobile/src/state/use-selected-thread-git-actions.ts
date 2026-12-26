@@ -11,11 +11,11 @@ import {
   type VcsRef,
 } from "@t3tools/client-runtime/state/vcs";
 import {
-  type IsolatedCheckoutKind,
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
 } from "@t3tools/contracts/auth";
+import { type IsolatedCheckoutKind } from "@t3tools/contracts/environment";
 import type { GitRunStackedActionResult } from "@t3tools/contracts/git";
 import { sanitizeNewRefName } from "@t3tools/shared/git";
 import * as Cause from "effect/Cause";
