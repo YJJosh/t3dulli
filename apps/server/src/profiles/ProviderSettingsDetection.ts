@@ -2,11 +2,8 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import {
-  ProfilesError,
-  defaultInstanceIdForDriver,
-  type ProviderSettingsOptions,
-} from "@t3tools/contracts";
+import { ProfilesError, type ProviderSettingsOptions } from "@t3tools/contracts/profiles";
+import { defaultInstanceIdForDriver } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as ServerConfig from "../config.ts";

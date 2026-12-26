@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createProfilesEnvironmentAtoms } from "@t3tools/client-runtime/state/profiles";
 import { createProfilesSync } from "@t3tools/client-runtime/state/profiles-sync";
-import { AuthSettingsWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

@@ -11,7 +11,7 @@ import {
   type VcsListRefsInput,
   type VcsListRefsResult,
   type VcsRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import { parseRemoteNames, parseRemoteRefWithRemoteNames } from "../git/remoteRefs.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
@@ -652,6 +652,15 @@ export const withWorklerWorkspaceSupport = (input: {
     }
     if (!(yield* usesWorkler(createInput))) {
       return yield* input.git.createWorktree(createInput, options);
+    }
+    // A checkout made ahead while the user types is only a guess; a workspace is a full clone.
+    if (createInput.ahead) {
+      return yield* new GitCommandError({
+        operation: "GitVcsDriver.createWorktree",
+        command: "workler",
+        cwd: createInput.cwd,
+        detail: "Only a Git worktree can be made ahead; a workspace is cloned on send.",
+      });
     }
     // Workler reports the claim after cloning; submodule work follows that claim.
 

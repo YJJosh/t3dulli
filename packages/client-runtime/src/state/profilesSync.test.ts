@@ -1,4 +1,5 @@
-import { EnvironmentId, ProfilesError, type ProfilesSyncState } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProfilesError, type ProfilesSyncState } from "@t3tools/contracts/profiles";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 

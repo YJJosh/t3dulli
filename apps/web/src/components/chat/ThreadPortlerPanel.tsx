@@ -4,7 +4,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId, PortlerProject, PortlerService, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PortlerProject, PortlerService } from "@t3tools/contracts/portler";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { LayoutDashboardIcon, PlayIcon } from "lucide-react";

@@ -1,4 +1,4 @@
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
 import type { ConnectionCatalogDocument } from "@t3tools/client-runtime/platform";
 
 export function phoneConnections(document: ConnectionCatalogDocument) {

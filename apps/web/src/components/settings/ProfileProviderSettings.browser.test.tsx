@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ProviderSettingsFile } from "@t3tools/contracts";
+import type { ProviderSettingsFile } from "@t3tools/contracts/profiles";
 import { expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";

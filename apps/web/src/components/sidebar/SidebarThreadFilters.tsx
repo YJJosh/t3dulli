@@ -1,4 +1,4 @@
-import type { ThreadMarkSetting } from "@t3tools/contracts";
+import type { ThreadMarkSetting } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";

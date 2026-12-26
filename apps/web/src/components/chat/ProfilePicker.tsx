@@ -1,7 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, type ModelSelection } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import { selectProfile, supportsProfiles } from "@t3tools/shared/profiles";
 import { type ComposerThreadTarget, useComposerDraftStore } from "../../composerDraftStore";
 import { serverEnvironment } from "../../state/server";

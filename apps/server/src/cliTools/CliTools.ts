@@ -4,7 +4,7 @@ import {
   CliToolUpdateError,
   type CliToolsListInput,
   type CliToolUpdateInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/cliTools";
 import {
   normalizeCommandPath,
   npmGlobalPrefixFromCommandPath,

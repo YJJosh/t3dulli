@@ -1,4 +1,4 @@
-import type { ProfilesFile } from "@t3tools/contracts";
+import type { ProfilesFile } from "@t3tools/contracts/profiles";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

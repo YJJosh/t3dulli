@@ -15,7 +15,7 @@ import {
   ProviderSettingsFile,
   type ResolvedProviderSettings,
   type ProfileCatalog,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
 
 class ProfileLoadError extends Schema.TaggedError<ProfileLoadError>()("ProfileLoadError", {
   path: Schema.String,

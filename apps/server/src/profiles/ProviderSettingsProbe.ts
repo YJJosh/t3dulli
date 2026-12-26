@@ -3,11 +3,11 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import {
-  CodexSettings,
   ProfilesError,
   type ProviderSettingsOptions,
   type ProfileProviderSettingsDriver,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
+import { CodexSettings } from "@t3tools/contracts/settings";
 import { PiSettings } from "@t3tools/provider-pi/settings";
 import { detectPiProfileOptions } from "@t3tools/provider-pi/server";
 import { withVendorCliInstallPath } from "@t3tools/provider-core/server/instanceEnvironment";

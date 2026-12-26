@@ -4,7 +4,7 @@ import { FolderGit2Icon, FolderGitIcon, FolderIcon, FolderTreeIcon } from "lucid
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
-import type { IsolatedCheckoutKind } from "@t3tools/contracts";
+import type { IsolatedCheckoutKind } from "@t3tools/contracts/environment";
 import {
   resolveCurrentWorkspaceLabel,
   resolveLockedWorkspaceLabel,
@@ -99,9 +99,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <FolderIcon className="size-3" />
         )}
         <ComposerContextLabel>
-          {forceNewWorktree
-            ? newCheckoutLabel
-            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, checkoutKind, m)}
+          <bdi dir="ltr">
+            {forceNewWorktree
+              ? newCheckoutLabel
+              : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, checkoutKind, m)}
+          </bdi>
         </ComposerContextLabel>
       </span>
     );
@@ -110,12 +112,17 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       <SharedTooltipTrigger
         render={lockedRow}
         label={
-          forceNewWorktree
-            ? checkoutKind === "workspace"
-              ? gt`Each model starts in its own workspace.`
-              : gt`Each model starts in its own worktree.`
-            : (activeWorktreePath ??
-              resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, checkoutKind, m))
+          forceNewWorktree ? (
+            checkoutKind === "workspace" ? (
+              gt`Each model starts in its own workspace.`
+            ) : (
+              gt`Each model starts in its own worktree.`
+            )
+          ) : activeWorktreePath ? (
+            <bdi dir="ltr">{activeWorktreePath}</bdi>
+          ) : (
+            resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, checkoutKind, m)
+          )
         }
       />
     );

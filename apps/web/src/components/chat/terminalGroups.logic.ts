@@ -1,4 +1,4 @@
-import type { TerminalSummary } from "@t3tools/contracts";
+import type { TerminalSummary } from "@t3tools/contracts/terminal";
 import { msg, plural, part, mSource } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";

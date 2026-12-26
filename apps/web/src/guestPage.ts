@@ -1,4 +1,4 @@
-import { GUEST_PAGE_PATH } from "@t3tools/contracts";
+import { GUEST_PAGE_PATH } from "@t3tools/contracts/guestShare";
 
 /** Whether this is the page a guest link opens: one shared thread, with no T3 session. */
 export function isGuestPage(): boolean {

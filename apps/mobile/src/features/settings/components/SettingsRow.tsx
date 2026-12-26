@@ -8,7 +8,7 @@ import { RowPressable } from "../../../components/ui/RowPressable";
 import { cn } from "../../../lib/cn";
 import type { SettingsLegalDocumentTarget, SettingsPageTarget } from "./settings-page-targets";
 import { SettingsSidebarContext } from "./SettingsSection";
-import { openSettings } from "../settings-navigation";
+import { openSettings, pushSettingsPage } from "../settings-navigation";
 
 export function SettingsRow(props: {
   readonly disabled?: boolean;
@@ -37,11 +37,7 @@ export function SettingsRow(props: {
   const onPress = () => {
     if (props.target) {
       if (inList) openSettings(navigation, props.target);
-      // Profiles takes optional params, so React Navigation cannot type it within the union.
-      else if (props.target === "SettingsProfiles") navigation.navigate("SettingsProfiles");
-      // TypeScript matches a call against at most 25 union members.
-      else if (props.target === "SettingsServices") navigation.navigate("SettingsServices");
-      else navigation.navigate(props.target);
+      else pushSettingsPage(navigation, props.target);
     } else if (props.fullScreenTarget) {
       navigation.navigate(props.fullScreenTarget);
     } else {

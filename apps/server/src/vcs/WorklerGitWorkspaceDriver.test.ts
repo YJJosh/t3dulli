@@ -4,14 +4,14 @@ import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import type * as Path from "effect/Path";
 
+import { type IsolatedCheckoutOffer } from "@t3tools/contracts/environment";
 import {
-  DEFAULT_SERVER_SETTINGS,
   GitCommandError,
-  type IsolatedCheckoutOffer,
   type VcsCreateWorktreeResult,
   type VcsListRefsResult,
   type VcsRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import type { ServerSettingsService } from "../serverSettings.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import {
@@ -259,6 +259,17 @@ describe("WorklerGitWorkspaceDriver creation", () => {
       );
       assert.equal(workspace.worktree.path, "/repo/.worktrees/feature-work");
       assert.include(workspaceCalls, "workler.create:feature-work:feature/work:origin/main");
+    }),
+  );
+
+  it.effect("never clones a workspace for a checkout made ahead while typing", () =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const error = yield* makeDriver({ calls, enabled: true })
+        .createWorktree({ cwd: "/repo", path: null, refName: "main", ahead: true })
+        .pipe(Effect.flip);
+      assert.include(error.detail, "Only a Git worktree can be made ahead");
+      assert.notInclude(calls.join("\n"), "workler.create");
     }),
   );
 

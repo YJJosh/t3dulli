@@ -3,10 +3,10 @@ import * as Schema from "effect/Schema";
 import {
   OrchestrationV2ShellStreamItem,
   OrchestrationV2SubscribeShellInput,
-  ServerConfig,
-  WS_METHODS,
   ORCHESTRATION_V2_WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { ServerConfig } from "@t3tools/contracts/server";
 import { expect, it } from "vite-plus/test";
 
 const capabilities = Schema.Struct({

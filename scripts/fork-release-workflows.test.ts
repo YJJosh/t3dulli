@@ -161,7 +161,7 @@ describe("fork release safety", () => {
       "scripts/fork-release-workflows.test.ts",
       "packages/contracts/src/settings.test.ts",
       "packages/client-runtime/src/state/subagentRuntime.test.ts",
-      "apps/web/src/components/settings/ProviderSettingsForm.test.ts",
+      "packages/client-runtime/src/providerSettingsForm.test.ts",
       "apps/mobile/plugins/withAndroidAutolinkingExclude.test.ts",
       "apps/mobile/src/lib/modelOptions.test.ts",
     ]) {

@@ -8,7 +8,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { isCommandMissingCause } from "@t3tools/provider-core/server/snapshotProbe";
-import { ProfilesError } from "@t3tools/contracts";
+import { ProfilesError } from "@t3tools/contracts/profiles";
 
 export class ProfilesCommandRunner extends Context.Service<
   ProfilesCommandRunner,

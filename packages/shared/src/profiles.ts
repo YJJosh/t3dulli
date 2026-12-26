@@ -1,4 +1,6 @@
-import type { ModelSelection, ProfileCatalog, ServerProvider } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProfileCatalog } from "@t3tools/contracts/profiles";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 const EFFORT_OPTION_IDS: Partial<Record<string, string>> = {
   claudeAgent: "effort",

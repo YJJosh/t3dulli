@@ -1,4 +1,4 @@
-import type { ResolvedProviderSettings } from "@t3tools/contracts";
+import type { ResolvedProviderSettings } from "@t3tools/contracts/profiles";
 import type * as Schema from "effect/Schema";
 
 // These drive T3's plan/dialog, task tracking, and deferred MCP tool flows.

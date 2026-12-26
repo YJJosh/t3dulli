@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { profileNameError } from "@t3tools/client-runtime/profiles-editor";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProfilesEditorState, ProfilesSkillsInput } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProfilesEditorState, ProfilesSkillsInput } from "@t3tools/contracts/profiles";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";

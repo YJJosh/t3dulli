@@ -1,4 +1,5 @@
-import { T3_PROJECT_FILE_NAME, type ProjectMultiRepo } from "@t3tools/contracts";
+import { type ProjectMultiRepo } from "@t3tools/contracts/environment";
+import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
 import {
   isNetworkGitRemoteUrl,
   parseOriginUrlFromGitConfig,

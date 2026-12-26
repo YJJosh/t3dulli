@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isPortlerServiceUp } from "@t3tools/client-runtime/state/portler";
-import {
-  AuthPreviewOperateScope,
-  type DiscoveredLocalServer,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@t3tools/contracts/preview";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -14,11 +11,10 @@ import {
 import { useMessages, T, useGT, Var } from "gt-react";
 
 import { CableIcon, GlobeIcon, SquareIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { type MouseEvent, useState } from "react";
+import { memo, type MouseEvent, useState } from "react";
 
 import { cn, isMacPlatform } from "../../lib/utils";
 import { useThreadDiscoveredPorts } from "../../portDiscoveryState";
-import { useEnvironment } from "../../state/environments";
 import {
   findPortForward,
   forwardPort,
@@ -26,6 +22,7 @@ import {
   usePortForwards,
 } from "../../state/portForwards";
 import { useCheckoutPortlerProjects } from "../../state/portler";
+import { environmentPresentations } from "../../state/presentation";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -48,15 +45,18 @@ interface ThreadServersPanelProps {
   readonly cwd: string | null;
 }
 
-/** Local servers the thread's terminals and agent started. Hidden while none run. */
-export function ThreadServersPanel(props: ThreadServersPanelProps) {
+/**
+ * Local servers the thread's terminals and agent started. Hidden while none run. Memoized: the
+ * details card builds this element inside a render prop, so each server config push re-creates it.
+ */
+export const ThreadServersPanel = memo(function ThreadServersPanel(props: ThreadServersPanelProps) {
   return (
     // Adjacent rows share the hover delay, so the next row's tooltip opens at once.
     <TooltipProvider>
       <ThreadServersList key={`${props.environmentId}:${props.threadId}`} {...props} />
     </TooltipProvider>
   );
-}
+});
 
 function ThreadServersList(props: ThreadServersPanelProps) {
   const m = useMessages();
@@ -72,8 +72,10 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const canStop = useAtomValue(
     previewEnvironment.stopLocalServer.permissionAtom(props.environmentId),
   );
-  const environment = useEnvironment(props.environmentId);
-  const supportsStop = environment?.serverConfig?.environment.capabilities.localServerStop === true;
+  const supportsStop = useAtomValue(
+    environmentPresentations.presentationAtom(props.environmentId),
+    (presentation) => presentation?.serverConfig?.environment.capabilities.localServerStop === true,
+  );
   const forwards = usePortForwards();
   const { openExternally, locality, reportFailure } = useOpenServerExternally(props.environmentId);
   const canForward = locality === "remote";

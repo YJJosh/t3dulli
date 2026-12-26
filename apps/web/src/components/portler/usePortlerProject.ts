@@ -8,13 +8,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PortlerProject,
   PortlerRunInput,
   PortlerService,
   PortlerShareTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/portler";
 import { listensOnLoopback } from "@t3tools/shared/hostClassification";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";

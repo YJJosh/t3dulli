@@ -5,7 +5,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { CliToolId, CliToolStatus, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CliToolId, CliToolStatus } from "@t3tools/contracts/cliTools";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 

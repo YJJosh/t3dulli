@@ -1,8 +1,6 @@
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedProjectRef } from "@t3tools/contracts/environment";
 import { useEnvironmentScope } from "../state/session";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { parseMultiRepoCloneInput } from "@t3tools/client-runtime/operations/projects";

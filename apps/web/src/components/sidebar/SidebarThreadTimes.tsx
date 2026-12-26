@@ -4,22 +4,25 @@ import {
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
 import type { ThreadTimes } from "@t3tools/client-runtime/state/thread-times";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { HourglassIcon, TimerIcon } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useSyncExternalStore } from "react";
 
 import { cn } from "~/lib/utils";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { visibleClock } from "~/lib/visibleClock";
 
 // Self-ticking on the shared clock, keeping the snapshot stable until the displayed duration changes.
 function useDuration(environmentId: EnvironmentId, since: string | null): string | null {
+  const clock = visibleClock(secondTick, useOwnerWindow());
   const readShownMs = () =>
     since === null
       ? null
       : workingDurationShownMs(
-          toServerClock(environmentId, secondTick.getSnapshot()) - Date.parse(since),
+          toServerClock(environmentId, clock.getSnapshot()) - Date.parse(since),
         );
-  const shownMs = useSyncExternalStore(secondTick.subscribe, readShownMs, readShownMs);
+  const shownMs = useSyncExternalStore(clock.subscribe, readShownMs, readShownMs);
   const messages = useMessages();
   return shownMs === null ? null : formatWorkingDurationLabel(shownMs, messages);
 }

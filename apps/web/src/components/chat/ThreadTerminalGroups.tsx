@@ -1,5 +1,5 @@
 import type { KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
-import type { TerminalSummary } from "@t3tools/contracts";
+import type { TerminalSummary } from "@t3tools/contracts/terminal";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useGT, useMessages } from "gt-react";
 import { Bot, ChevronRightIcon } from "lucide-react";
