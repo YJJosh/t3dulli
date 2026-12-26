@@ -1,22 +1,19 @@
-import * as Path from "effect/Path";
-import { isNetworkGitRemoteUrl } from "@t3tools/shared/git";
-import type { GitCloneProgressLine } from "./gitCloneProgress.ts";
-import { SourceControlProviderKind } from "@t3tools/contracts";
-import type {
-  ProjectCloneSnapshot,
-  ProjectCloneStage,
-  ProjectCloneStartInput,
-  ProjectCloneStartResult,
-  ProjectId,
-  SourceControlCloneProtocol,
-  SourceControlRepositoryInfo,
-} from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
 import {
-  OrchestrationDispatchCommandError,
+  type ProjectCloneSnapshot,
+  type ProjectCloneStage,
+  type ProjectCloneStartInput,
+  type ProjectCloneStartResult,
   PROJECT_CLONE_DETAIL_MAX_LENGTH,
   PROJECT_CLONE_ERROR_MAX_LENGTH,
+} from "@t3tools/contracts/projectClone";
+import {
+  SourceControlProviderKind,
   SourceControlRepositoryError,
-} from "@t3tools/contracts";
+  type SourceControlCloneProtocol,
+  type SourceControlRepositoryInfo,
+} from "@t3tools/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -25,6 +22,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -34,8 +32,10 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
+import type { GitCloneProgressLine } from "./gitCloneProgress.ts";
 import type { ProjectConflictError } from "./ProjectService.ts";
-import { cutGraphemes } from "./WorktreeSetupTracker.ts";
+import { isNetworkGitRemoteUrl } from "@t3tools/shared/git";
+import { graphemePrefix } from "@t3tools/shared/graphemes";
 
 export class ProjectCloneTracker extends Context.Service<
   ProjectCloneTracker,
@@ -82,7 +82,7 @@ const STALL_AFTER = "20 seconds";
 
 function clampText(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
-  return `${cutGraphemes(text, maxLength - 1)}…`;
+  return `${graphemePrefix(text, maxLength - 1)}…`;
 }
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);

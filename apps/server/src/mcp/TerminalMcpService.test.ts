@@ -1,16 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  type Project,
-  ProjectId,
-  ProviderInstanceId,
-  type RuntimeMode,
-  TerminalMcpReadInput,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { type Project } from "@t3tools/contracts/project";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { TerminalMcpReadInput } from "@t3tools/contracts/terminalMcp";
 import type * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

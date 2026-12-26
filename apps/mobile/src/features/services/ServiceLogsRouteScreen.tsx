@@ -1,5 +1,5 @@
 import type { StaticScreenProps } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react-native";
 import { useRef } from "react";
 import type { ScrollViewInstance } from "react-native";

@@ -6,13 +6,14 @@ import {
   writeTextToClipboard,
 } from "../hooks/useCopyToClipboard";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { readLocalApi } from "../localApi";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, IsolatedCheckoutKind, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { IsolatedCheckoutKind } from "@t3tools/contracts/environment";
 import {
   effectiveCheckoutKind,
   resolveEnvironmentIsolatedCheckouts,
@@ -331,13 +332,21 @@ const RunContextSelector = memo(function RunContextSelector({
     <SharedTooltipTrigger
       render={<span className="inline-flex shrink-0" />}
       label={
-        isPanel
-          ? forceNewWorktree
-            ? checkoutKind === "workspace"
-              ? gt`Each model starts in its own workspace.`
-              : gt`Each model starts in its own worktree.`
-            : (workspacePath ?? workspaceLabel)
-          : workspaceLabel
+        isPanel ? (
+          forceNewWorktree ? (
+            checkoutKind === "workspace" ? (
+              gt`Each model starts in its own workspace.`
+            ) : (
+              gt`Each model starts in its own worktree.`
+            )
+          ) : workspacePath ? (
+            <bdi dir="ltr">{workspacePath}</bdi>
+          ) : (
+            workspaceLabel
+          )
+        ) : (
+          workspaceLabel
+        )
       }
     >
       <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />

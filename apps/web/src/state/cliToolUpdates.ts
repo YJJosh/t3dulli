@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { hasCliToolUpdate } from "@t3tools/client-runtime/state/cli-tools";
-import { type CliToolId, type EnvironmentId, AuthProvidersManageScope } from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type CliToolId } from "@t3tools/contracts/cliTools";
 import * as Equal from "effect/Equal";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Atom } from "effect/reactivity";

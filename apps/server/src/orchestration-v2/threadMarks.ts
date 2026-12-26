@@ -4,7 +4,7 @@ import {
   type ServerSettings,
   type ThreadMarkSetting,
 } from "@t3tools/contracts/settings";
-import { isThreadKind, type ThreadKind } from "@t3tools/contracts";
+import { isThreadKind, type ThreadKind } from "@t3tools/contracts/orchestrationV2";
 
 type MarkSettings = Pick<
   ServerSettings,

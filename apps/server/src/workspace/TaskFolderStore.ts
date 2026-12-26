@@ -1,4 +1,9 @@
-import { ProjectId, TaskFolder, TaskFolderError, TaskFolderRepository } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
+  TaskFolder,
+  TaskFolderError,
+  TaskFolderRepository,
+} from "@t3tools/contracts/workspaceFolders";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -34,10 +39,20 @@ const TaskFolderRow = Schema.Struct({
   projectIsWorktree: Schema.BooleanFromBit,
   projectWorklerName: Schema.NullOr(Schema.String),
   repositories: Schema.fromJsonString(Schema.Array(TaskFolderRepository)),
+  baseBranch: Schema.NullOr(Schema.String),
 });
 
-const fromRow = ({ projectWorklerName, ...row }: typeof TaskFolderRow.Type): TaskFolder =>
-  projectWorklerName === null ? row : { ...row, projectWorkler: { name: projectWorklerName } };
+const toTaskFolder = (row: typeof TaskFolderRow.Type): TaskFolder => ({
+  root: row.root,
+  projectId: row.projectId,
+  projectRoot: row.projectRoot,
+  anchor: row.anchor,
+  projectPath: row.projectPath,
+  projectIsWorktree: row.projectIsWorktree,
+  repositories: row.repositories,
+  ...(row.projectWorklerName === null ? {} : { projectWorkler: { name: row.projectWorklerName } }),
+  ...(row.baseBranch ? { baseBranch: row.baseBranch } : {}),
+});
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -73,7 +88,8 @@ const make = Effect.gen(function* () {
     project_path AS "projectPath",
     project_is_worktree AS "projectIsWorktree",
     dulli_project_workler_name AS "projectWorklerName",
-    repositories_json AS "repositories"
+    repositories_json AS "repositories",
+    base_branch AS "baseBranch"
   `;
 
   // Both spellings on both sides: a worktrees directory reached through a symlink is stored as
@@ -138,30 +154,33 @@ const make = Effect.gen(function* () {
     const rows = yield* (pendingWrites === 0 ? NodeSqliteClient.readOnly(query) : query).pipe(
       Effect.mapError(failed),
     );
-    return rows[0] === undefined ? null : fromRow(rows[0]);
+    const row = rows[0];
+    return row === undefined ? null : toTaskFolder(row);
   });
 
   const put: TaskFolderStore["Service"]["put"] = Effect.fn("TaskFolderStore.put")(
     function* (taskFolder) {
       const repositories = yield* encodeRepositories(taskFolder.repositories);
       const realRoot = yield* realLocation(taskFolder.root);
+      const baseBranch = taskFolder.baseBranch || null;
       const createdAt = DateTime.formatIso(yield* DateTime.now);
       yield* sql`
         INSERT INTO task_folders (
           root, real_root, project_id, project_root, anchor, project_path,
-          project_is_worktree, dulli_project_workler_name, repositories_json, created_at
+          project_is_worktree, dulli_project_workler_name, repositories_json, base_branch, created_at
         ) VALUES (
           ${taskFolder.root}, ${realRoot}, ${taskFolder.projectId}, ${taskFolder.projectRoot},
           ${taskFolder.anchor}, ${taskFolder.projectPath},
           ${taskFolder.projectIsWorktree ? 1 : 0}, ${taskFolder.projectWorkler?.name ?? null},
-          ${repositories}, ${createdAt}
+          ${repositories}, ${baseBranch}, ${createdAt}
         )
         ON CONFLICT (root) DO UPDATE SET
           real_root = excluded.real_root,
           project_path = excluded.project_path,
           project_is_worktree = excluded.project_is_worktree,
           dulli_project_workler_name = excluded.dulli_project_workler_name,
-          repositories_json = excluded.repositories_json
+          repositories_json = excluded.repositories_json,
+          base_branch = excluded.base_branch
       `;
     },
     Effect.mapError(failed),
@@ -171,7 +190,7 @@ const make = Effect.gen(function* () {
   return TaskFolderStore.of({
     findContaining,
     list: listRows(undefined).pipe(
-      Effect.map((rows) => rows.map(fromRow)),
+      Effect.map((rows) => rows.map(toTaskFolder)),
       Effect.mapError(failed),
     ),
     put,

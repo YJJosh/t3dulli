@@ -5,7 +5,7 @@ import type {
   ProfileProviderSettingsDriver,
   ProviderSettingsFile,
   ProviderSettingsOptions,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { useState } from "react";
 

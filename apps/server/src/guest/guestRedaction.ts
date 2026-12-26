@@ -1,5 +1,5 @@
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  type ModelSelection,
   ORCHESTRATION_V2_SESSION_OPEN_FAILURE_TITLE,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
@@ -14,7 +14,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 // What the guest stream leaves out of the owner's thread: the profile, local paths, links to
 // other work, and records the guest page never reads. The timeline itself is sent as is.

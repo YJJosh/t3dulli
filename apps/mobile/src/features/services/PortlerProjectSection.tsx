@@ -5,13 +5,13 @@ import {
   portlerServiceAddress,
   portlerShare,
 } from "@t3tools/client-runtime/state/portler";
+import { AuthTerminalReadScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthTerminalReadScope,
-  type EnvironmentId,
   type PortlerProject,
   type PortlerService,
   type PortlerServiceStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/portler";
 import { useGT, useMessages } from "gt-react-native";
 import type { ComponentProps } from "react";
 import { View } from "react-native";

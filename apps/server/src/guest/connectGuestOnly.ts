@@ -1,4 +1,4 @@
-import { GUEST_PAGE_PATH, GUEST_ROUTE_PREFIX } from "@t3tools/contracts";
+import { GUEST_PAGE_PATH, GUEST_ROUTE_PREFIX } from "@t3tools/contracts/guestShare";
 import * as Effect from "effect/Effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 

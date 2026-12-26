@@ -1,8 +1,9 @@
 import { createPortlerEnvironmentAtoms } from "@t3tools/client-runtime/state/portler";
-import type { EnvironmentId, PortlerProject } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PortlerProject } from "@t3tools/contracts/portler";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useEnvironment } from "./environments";
+import { useEnvironmentValue } from "./environments";
 import { useEnvironmentQuery } from "./query";
 
 export const portlerEnvironment = createPortlerEnvironmentAtoms(connectionAtomRuntime);
@@ -14,8 +15,10 @@ export function useCheckoutPortlerProjects(
   environmentId: EnvironmentId,
   cwd: string | null,
 ): ReadonlyArray<PortlerProject> {
-  const supported =
-    useEnvironment(environmentId)?.serverConfig?.environment.capabilities.portler === true;
+  const supported = useEnvironmentValue(
+    environmentId,
+    (environment) => environment?.serverConfig?.environment.capabilities.portler === true,
+  );
   const snapshot = useEnvironmentQuery(
     supported && cwd !== null
       ? portlerEnvironment.snapshot({ environmentId, input: { dir: cwd } })

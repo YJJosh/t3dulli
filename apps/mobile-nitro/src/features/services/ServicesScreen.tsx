@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { groupPortlerProjects } from "@t3tools/client-runtime/state/portler";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";

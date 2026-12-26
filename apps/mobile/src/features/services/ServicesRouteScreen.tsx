@@ -1,6 +1,6 @@
 import type { StaticScreenProps } from "@react-navigation/native";
 import { groupPortlerProjects } from "@t3tools/client-runtime/state/portler";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react-native";
 import { type ReactNode, useState } from "react";
 import { View } from "react-native";

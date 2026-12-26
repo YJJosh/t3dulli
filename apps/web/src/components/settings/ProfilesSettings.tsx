@@ -4,7 +4,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
-  type EnvironmentId,
+} from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
   type McpServersFile,
   type Profile,
   ProfilesError,
@@ -14,8 +16,8 @@ import {
   type ProfileProviderSettingsDriver,
   type ProfilesSkillsInput,
   type ProviderSettingsFile,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, Var, useMessages } from "gt-react";

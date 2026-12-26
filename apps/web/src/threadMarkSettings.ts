@@ -1,13 +1,12 @@
 import { isThreadLight, type ThreadLight } from "@t3tools/client-runtime/state/thread-light";
+import { type ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { isThreadKind, type ThreadKind } from "@t3tools/contracts/orchestrationV2";
 import {
   DEFAULT_THREAD_COLORS,
   DEFAULT_THREAD_LIGHTS,
-  type ExecutionEnvironmentDescriptor,
-  isThreadKind,
   type ServerSettings,
-  type ThreadKind,
   type ThreadMarkSetting,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   McpServersFile,
   ProfileMcpServer,
   ProfileMcpValue,
   ProfilesFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
 import {
   mcpServerError,
   mcpServerNameError,

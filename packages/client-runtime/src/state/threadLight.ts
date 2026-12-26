@@ -1,12 +1,12 @@
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   isThreadKind,
   type OrchestrationV2ThreadMark,
   type OrchestrationV2ThreadRole,
   threadIsManaged,
   type ThreadKind,
-  type ThreadMarkSetting,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type ThreadMarkSetting } from "@t3tools/contracts/settings";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";

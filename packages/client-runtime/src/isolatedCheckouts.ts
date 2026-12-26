@@ -1,10 +1,12 @@
 import {
-  resolveIsolatedCheckouts,
   type ExecutionEnvironmentCapabilities,
-  type IsolatedCheckoutChoice,
   type IsolatedCheckoutKind,
+} from "@t3tools/contracts/environment";
+import {
+  resolveIsolatedCheckouts,
+  type IsolatedCheckoutChoice,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 
 export interface EnvironmentIsolatedCheckouts extends IsolatedCheckoutChoice {
   /** False for a server that makes one kind whatever a client asks: it shows one "New worktree" and sends no kind. */

@@ -1,13 +1,13 @@
 import type { ProfilesSyncStatus } from "./state/profilesSync.ts";
+import { McpServerName } from "@t3tools/contracts/agentTools";
 import {
-  McpServerName,
   type ClaudeProviderSettings,
   type McpServersFile,
   type Profile,
   type ProfileProviderSettingsDriver,
   type ProfilesFile,
   type ProviderSettingsFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
 import * as Schema from "effect/Schema";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

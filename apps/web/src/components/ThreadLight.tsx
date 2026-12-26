@@ -1,10 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isThreadLight } from "@t3tools/client-runtime/state/thread-light";
-import {
-  type EnvironmentId,
-  type ProjectIconColor,
-  type ThreadMarkSetting,
-} from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ProjectIconColor } from "@t3tools/contracts/project";
+import { type ThreadMarkSetting } from "@t3tools/contracts/settings";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 

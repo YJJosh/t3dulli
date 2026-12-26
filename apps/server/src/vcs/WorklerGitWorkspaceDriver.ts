@@ -11,7 +11,7 @@ import {
   type VcsListRefsInput,
   type VcsListRefsResult,
   type VcsRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import { parseRemoteNames, parseRemoteRefWithRemoteNames } from "../git/remoteRefs.ts";
 import { ServerSettingsService } from "../serverSettings.ts";

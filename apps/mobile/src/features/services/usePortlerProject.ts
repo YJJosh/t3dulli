@@ -9,13 +9,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PortlerProject,
   PortlerRunInput,
   PortlerService,
   PortlerShareTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/portler";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 

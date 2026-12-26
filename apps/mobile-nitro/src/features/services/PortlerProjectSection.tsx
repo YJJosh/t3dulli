@@ -13,15 +13,15 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthTerminalReadScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthTerminalReadScope,
-  type EnvironmentId,
   type PortlerProject,
   type PortlerRunInput,
   type PortlerService,
   type PortlerServiceStatus,
   type PortlerShareTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/portler";
 import { msg } from "gt-i18n";
 import { type ReactNode, useState } from "react";
 import { useNavigation } from "nitro-ui-navigation";

@@ -1,11 +1,8 @@
-import type {
-  ContextMenuItem,
-  ExecutionEnvironmentDescriptor,
-  KeybindingCommand,
-  ThreadGroup,
-  ThreadMarkSetting,
-  ThreadRoleChange,
-} from "@t3tools/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
+import type { ThreadGroup, ThreadRoleChange } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadMarkSetting } from "@t3tools/contracts/settings";
 import {
   chosenThreadKind,
   isThreadLight,

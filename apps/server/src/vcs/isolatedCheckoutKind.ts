@@ -1,8 +1,5 @@
-import {
-  resolveIsolatedCheckouts,
-  type IsolatedCheckoutKind,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { type IsolatedCheckoutKind } from "@t3tools/contracts/environment";
+import { resolveIsolatedCheckouts, type ServerSettings } from "@t3tools/contracts/settings";
 import * as Result from "effect/Result";
 
 /** The kind a new isolated checkout gets: the requested one, else the default. Fails when Settings turned it off. */

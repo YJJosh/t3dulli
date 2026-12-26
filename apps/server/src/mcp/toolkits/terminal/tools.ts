@@ -1,5 +1,5 @@
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
-  OrchestratorMcpFailure,
   TerminalMcpCloseInput,
   TerminalMcpCloseResult,
   TerminalMcpFailure,
@@ -10,7 +10,7 @@ import {
   TerminalMcpSendResult,
   TerminalMcpStartInput,
   TerminalMcpStartResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/terminalMcp";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 

@@ -9,7 +9,7 @@ import {
   type PortlerServiceStatus,
   PortlerSnapshot,
   type PortlerSubscribeInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/portler";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";

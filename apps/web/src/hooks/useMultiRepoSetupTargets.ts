@@ -1,7 +1,8 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { MultiRepoProjectSetup } from "@t3tools/client-runtime/state/project-grouping";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 
 import type { AddProjectTarget } from "./useAddProjectTargets";
 import { listMultiRepoSetupTargets, MULTI_REPO_SETUP_SCOPES } from "../multiRepoSetupMenu";

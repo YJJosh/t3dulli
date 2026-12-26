@@ -1,13 +1,15 @@
-import {
-  type EnvironmentId,
-  type ThreadId,
-  type VcsListRefsInput,
-  type VcsListRefsResult,
-  type VcsRefreshStatusResponse,
-  type VcsStatusResult,
-  type VcsStatusSubscriptionInput,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  VcsListRefsInput,
+  VcsListRefsResult,
+  VcsRefreshStatusResponse,
+  VcsStatusResult,
+  VcsStatusSubscriptionInput,
+} from "@t3tools/contracts/git";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { IsolatedCheckoutKind } from "@t3tools/contracts/environment";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { resolveIsolatedCheckouts } from "@t3tools/contracts/settings";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -16,7 +18,8 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { createEnvironmentRpcCommand, createEnvironmentSubscriptionAtomFamily } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -454,6 +457,11 @@ export function createVcsEnvironmentAtoms<R, E>(
       concurrency: vcsCommandConcurrency,
       onSettled: invalidateRefs,
     }),
+    createWorktreeAhead: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:vcs:create-worktree-ahead",
+      tag: WS_METHODS.vcsCreateWorktree,
+      concurrency: { mode: "singleFlight", key: (target) => JSON.stringify(target) },
+    }),
     worktreeSetup: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:vcs:worktree-setup",
       subscribe: ({ threadId }: { readonly threadId: ThreadId }) =>
@@ -539,4 +547,32 @@ export async function readRefExists<E>(
     cursor = page.value.nextCursor ?? undefined;
   } while (cursor !== undefined);
   return false;
+}
+
+/** Call on each edit of a draft that will start in a new worktree, so it is ready on send. */
+export function createWorktreeWhileTyping(
+  registry: AtomRegistry.AtomRegistry,
+  vcs: Pick<ReturnType<typeof createVcsEnvironmentAtoms>, "createWorktreeAhead">,
+  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
+  project: { environmentId: EnvironmentId; workspaceRoot: string } | null | undefined,
+  refName: string | null | undefined,
+  startFromOrigin: boolean,
+  checkoutKind?: IsolatedCheckoutKind,
+): void {
+  const on =
+    config?.settings.fastWorktreeCheckout && config.environment.capabilities.createWorktreeAhead;
+  if (!on || !project || !refName) return;
+  // Only a Git worktree can be made ahead; a Workler workspace is cloned on send.
+  if ((checkoutKind ?? resolveIsolatedCheckouts(config.settings).defaultKind) !== "worktree")
+    return;
+  const input = {
+    cwd: project.workspaceRoot,
+    refName,
+    startFromOrigin,
+    path: null,
+    checkoutKind: "worktree" as const,
+    ahead: true,
+  };
+  const target = { environmentId: project.environmentId, input };
+  void runAtomCommand(registry, vcs.createWorktreeAhead, target, { reportFailure: false });
 }

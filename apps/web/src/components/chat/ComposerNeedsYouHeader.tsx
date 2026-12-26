@@ -1,4 +1,5 @@
-import { DEFAULT_THREAD_LIGHTS, type EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_THREAD_LIGHTS } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 
 import { ThreadLightMark, useThreadMarkSettings } from "../ThreadLight";

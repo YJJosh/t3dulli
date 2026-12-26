@@ -4,14 +4,14 @@ import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import type * as Path from "effect/Path";
 
+import { type IsolatedCheckoutOffer } from "@t3tools/contracts/environment";
 import {
-  DEFAULT_SERVER_SETTINGS,
   GitCommandError,
-  type IsolatedCheckoutOffer,
   type VcsCreateWorktreeResult,
   type VcsListRefsResult,
   type VcsRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import type { ServerSettingsService } from "../serverSettings.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import {

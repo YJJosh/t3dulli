@@ -2,7 +2,7 @@ import {
   ORCHESTRATION_V2_SESSION_OPEN_FAILURE_TITLE,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { assert, it } from "@effect/vitest";
 
 import { guestHistoryPage, guestStreamItem } from "./guestRedaction.ts";

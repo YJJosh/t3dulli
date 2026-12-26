@@ -1,9 +1,13 @@
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
-  OrchestratorMcpFailure,
+  type TerminalAttachStreamEvent,
+  type TerminalSessionStatus,
+  type TerminalSummary,
+} from "@t3tools/contracts/terminal";
+import {
   TERMINAL_MCP_DEFAULT_READ_BYTES,
   TERMINAL_MCP_DEFAULT_WAIT_MS,
   TerminalMcpFailure,
-  type TerminalAttachStreamEvent,
   type TerminalMcpCloseInput,
   type TerminalMcpCloseResult,
   type TerminalMcpListResult,
@@ -14,9 +18,7 @@ import {
   type TerminalMcpStartInput,
   type TerminalMcpStartResult,
   type TerminalMcpWaitOutcome,
-  type TerminalSessionStatus,
-  type TerminalSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/terminalMcp";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -1,5 +1,6 @@
 import { groupPortlerProjects } from "@t3tools/client-runtime/state/portler";
-import type { EnvironmentId, PortlerProject } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PortlerProject } from "@t3tools/contracts/portler";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { ChevronRightIcon, ServerIcon } from "lucide-react";

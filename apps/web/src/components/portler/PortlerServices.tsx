@@ -4,11 +4,8 @@ import {
   portlerServiceAddress,
   portlerShare,
 } from "@t3tools/client-runtime/state/portler";
-import {
-  AuthTerminalReadScope,
-  type PortlerService,
-  type PortlerServiceStatus,
-} from "@t3tools/contracts";
+import { AuthTerminalReadScope } from "@t3tools/contracts/auth";
+import { type PortlerService, type PortlerServiceStatus } from "@t3tools/contracts/portler";
 import { T, useGT, useMessages } from "gt-react";
 import {
   CopyIcon,

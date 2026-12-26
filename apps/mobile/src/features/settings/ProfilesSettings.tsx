@@ -15,16 +15,15 @@ import {
   withKey,
 } from "@t3tools/client-runtime/profiles-editor";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
   type Profile,
   ProfilesError,
   type ProfilesEditorState,
   type ProfilesFile,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
+import { type ServerSettingsPatch } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

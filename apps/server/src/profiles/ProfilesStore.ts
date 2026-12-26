@@ -28,7 +28,7 @@ import {
   type ProfilesSyncWriteResult,
   type ProfilesSyncMarkInput,
   type ProfilesBundleFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/profiles";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Profiles from "./Profiles.ts";

@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { listensOnLoopback } from "@t3tools/shared/hostClassification";
 import { useGT, useMessages } from "gt-react";
 
@@ -8,7 +9,7 @@ import {
   tunnelsEnvironmentLoopback,
 } from "../../browser/browserTargetResolver";
 import { readLocalApi } from "../../localApi";
-import { useEnvironment } from "../../state/environments";
+import { readEnvironment, useEnvironmentValue } from "../../state/environments";
 import {
   canForwardPorts,
   forwardedUrl,
@@ -22,12 +23,13 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 export function useOpenServerExternally(environmentId: EnvironmentId) {
   const m = useMessages();
   const gt = useGT();
-  const environment = useEnvironment(environmentId);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const forwardable =
-    canOperateTerminal &&
-    environment?.connection.phase === "connected" &&
-    canForwardPorts(environment);
+    useEnvironmentValue(
+      environmentId,
+      (environment) =>
+        environment?.connection.phase === "connected" && canForwardPorts(environment),
+    ) && canOperateTerminal;
   const locality = useForwardLocality(forwardable ? environmentId : null);
 
   const reportFailure = (title: string, error: unknown) => {
@@ -59,7 +61,7 @@ export function useOpenServerExternally(environmentId: EnvironmentId) {
     if (
       !forwarding &&
       locality !== "local" &&
-      tunnelsEnvironmentLoopback(environment?.entry.target) &&
+      tunnelsEnvironmentLoopback(readEnvironment(environmentId)?.entry.target) &&
       listensOnLoopback(new URL(url).hostname)
     ) {
       reportFailure(

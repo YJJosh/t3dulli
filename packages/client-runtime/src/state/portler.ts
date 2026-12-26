@@ -4,8 +4,8 @@ import {
   type PortlerService,
   type PortlerServiceStatus,
   type PortlerShareTarget,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/portler";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { Atom } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
 

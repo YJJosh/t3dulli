@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { CLI_TOOL_NAMES, hasCliToolUpdate } from "@t3tools/client-runtime/state/cli-tools";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { CliToolId, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CliToolId } from "@t3tools/contracts/cliTools";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useState } from "react";

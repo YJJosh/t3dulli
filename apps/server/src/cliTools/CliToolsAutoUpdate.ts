@@ -1,4 +1,4 @@
-import type { CliToolId } from "@t3tools/contracts";
+import type { CliToolId } from "@t3tools/contracts/cliTools";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
