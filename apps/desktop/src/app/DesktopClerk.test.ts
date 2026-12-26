@@ -166,6 +166,7 @@ describe("DesktopClerk", () => {
         "requestSingleInstanceLock",
         "on:second-instance",
         "on:open-url",
+        "on:open-file",
       ]);
       storageMock.mockClear();
       createClerkBridgeMock.mockClear();

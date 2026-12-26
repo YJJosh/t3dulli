@@ -55,6 +55,7 @@ const packExecutable = packBootstrap || packMode === "bundle";
 const cliAssetDir = process.env.T3CODE_CLI_ASSET_DIR ?? "";
 if (packExecutable && !cliAssetDir) throw new Error("Build the executable with build:exe.");
 const bundledOfficeEngines = new Set<string>();
+let bundlesBetterOffice = false;
 const SEA_TARGETS = {
   "darwin-arm64": { platform: "darwin", arch: "arm64" },
   "darwin-x64": { platform: "darwin", arch: "x64" },
@@ -124,6 +125,16 @@ export default mergeConfig(
           },
         },
         {
+          name: "t3code:office-engines-present",
+          transform: {
+            filter: { id: /@betteroffice/ },
+            handler: () => {
+              bundlesBetterOffice = true;
+              return null;
+            },
+          },
+        },
+        {
           // The web client beside the bundle already ships these engines.
           name: "t3code:office-engines",
           transform: {
@@ -141,7 +152,8 @@ export default mergeConfig(
             }),
           },
           buildEnd() {
-            if (!packBootstrap && bundledOfficeEngines.size !== 3)
+            // A partial pack, such as the Workler bundle test, has no BetterOffice to check.
+            if (!packBootstrap && bundlesBetterOffice && bundledOfficeEngines.size !== 3)
               this.error("BetterOffice changed how it locates its engines.");
           },
         },
