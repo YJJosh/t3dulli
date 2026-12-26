@@ -1,6 +1,8 @@
 import { GUEST_PAGE_PATH, GUEST_ROUTE_PREFIX } from "@t3tools/contracts/guestShare";
 import * as Effect from "effect/Effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 // T3 Dulli uses T3 Connect only to let guests in. Cloudflare sets these headers on requests that
 // come through the tunnel, and a client cannot remove them, so such a request reaches only the
