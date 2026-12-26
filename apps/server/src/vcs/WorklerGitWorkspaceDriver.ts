@@ -653,6 +653,15 @@ export const withWorklerWorkspaceSupport = (input: {
     if (!(yield* usesWorkler(createInput))) {
       return yield* input.git.createWorktree(createInput, options);
     }
+    // A checkout made ahead while the user types is only a guess; a workspace is a full clone.
+    if (createInput.ahead) {
+      return yield* new GitCommandError({
+        operation: "GitVcsDriver.createWorktree",
+        command: "workler",
+        cwd: createInput.cwd,
+        detail: "Only a Git worktree can be made ahead; a workspace is cloned on send.",
+      });
+    }
     // Workler reports the claim after cloning; submodule work follows that claim.
 
     const root = yield* resolveRoot(createInput.cwd);

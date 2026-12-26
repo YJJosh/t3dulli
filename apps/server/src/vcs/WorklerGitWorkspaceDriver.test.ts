@@ -262,6 +262,17 @@ describe("WorklerGitWorkspaceDriver creation", () => {
     }),
   );
 
+  it.effect("never clones a workspace for a checkout made ahead while typing", () =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const error = yield* makeDriver({ calls, enabled: true })
+        .createWorktree({ cwd: "/repo", path: null, refName: "main", ahead: true })
+        .pipe(Effect.flip);
+      assert.include(error.detail, "Only a Git worktree can be made ahead");
+      assert.notInclude(calls.join("\n"), "workler.create");
+    }),
+  );
+
   it.effect("refuses a kind Settings turned off instead of making the other one", () =>
     Effect.gen(function* () {
       const calls: Array<string> = [];

@@ -34,7 +34,13 @@ const profileError = {
 
 // Only the records the scrub reads; the rest of each record passes through untouched.
 const projection = {
-  thread: { modelSelection: { instanceId: "pi", model: "m" }, branch: null, worktreePath: null },
+  thread: {
+    modelSelection: { instanceId: "pi", model: "m" },
+    branch: null,
+    worktreePath: null,
+    launchedFrom: { threadId: "owner-private-parent", title: "Owner private parent" },
+    movedSubagentBranches: ["owner-private-branch"],
+  },
   runs: [],
   attempts: [{ id: "attempt-1", nativeThreadId: SESSION_FILE }],
   subagents: [subagent],
@@ -74,7 +80,7 @@ it("keeps profiles, native session paths and workflow files away from the guest"
   ];
   const wire = JSON.stringify(sent);
   assert.notInclude(wire, SESSION_FILE);
-  assert.notInclude(wire, "owner-private-profile");
+  assert.notInclude(wire, "owner-private");
   assert.notInclude(wire, WORKFLOW_SCRIPT);
   assert.notInclude(wire, "/home/owner/t");
   assert.include(wire, "run-1");

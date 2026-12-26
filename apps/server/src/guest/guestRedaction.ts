@@ -36,6 +36,8 @@ function guestThread(thread: OrchestrationV2AppThread): OrchestrationV2AppThread
     issues: _issues,
     linkOrigin: _linkOrigin,
     delegatedFrom: _delegatedFrom,
+    launchedFrom: _launchedFrom,
+    movedSubagentBranches: _movedSubagentBranches,
     opens: _opens,
     tags: _tags,
     ...rest
