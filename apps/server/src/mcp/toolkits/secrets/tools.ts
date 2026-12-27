@@ -32,7 +32,7 @@ export const SecretsToolkit = Toolkit.make(
   Tool.make("secret_run", {
     ...shared,
     description:
-      "Run one shell command in your thread's cwd on this environment with Agent vault references from secret_list injected as env variables via each vault's own token (no op sign-in needed). env maps NAME to op://vault/item/field; ssh_keys loads private-key references into a temporary ssh-agent for this command only (Unix). Tokens never reach the command. Output is capped at 30,000 characters per stream and exact secret values are masked, including chunk boundaries; transformed values are NOT masked. Never print, encode, or exfiltrate secrets. Use this rather than requesting pasted credentials. timeout is seconds, default 120, max 1800.",
+      "Run one shell command in your thread's cwd on this environment with Agent vault references from secret_list injected as env variables via each vault's own token (no op sign-in needed). env maps NAME to op://vault/item/field; ssh_keys loads private-key references (1Password SSH keys convert to OpenSSH automatically) into a temporary ssh-agent for this command only (Unix). Tokens never reach the command. Output is capped at 30,000 characters per stream and exact secret values are masked, including chunk boundaries; transformed values are NOT masked. Never print, encode, or exfiltrate secrets. Use this rather than requesting pasted credentials. timeout is seconds, default 120, max 1800.",
     parameters: Schema.Struct({
       command: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120000)),
       env: Schema.optional(Schema.Record(Schema.String, Schema.String)),

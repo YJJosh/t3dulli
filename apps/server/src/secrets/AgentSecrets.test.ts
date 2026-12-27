@@ -48,6 +48,7 @@ const harness = Effect.gen(function* () {
     encode(priv),
   ]).toString("base64");
   const sshKey = `-----BEGIN OPENSSH PRIVATE KEY-----\n${wire.match(/.{1,70}/g)!.join("\n")}\n-----END OPENSSH PRIVATE KEY-----\n`;
+  const pkcs8Key = key.privateKey.export({ type: "pkcs8", format: "pem" });
   const fixture = `#!${process.execPath}
 const args = process.argv.slice(2);
 const token = process.env.OP_SERVICE_ACCOUNT_TOKEN;
@@ -57,6 +58,12 @@ if (args.includes('list')) {
  process.stdout.write(JSON.stringify({ fields: [{ label: 'password', reference: 'op://vault-id/item/password', value: 'DO-NOT-RETURN' }] }));
 } else if (args.at(-1).includes('missing')) {
  process.stderr.write('authentication failed ' + token); process.exitCode = 1;
+} else if (args.at(-1).includes('sshitem') && !args.at(-1).endsWith('?ssh-format=openssh')) {
+ process.stdout.write(${JSON.stringify(pkcs8Key)});
+} else if (args.at(-1).includes('text') && args.at(-1).includes('ssh-format')) {
+ process.exitCode = 1;
+} else if (args.at(-1).includes('text_pem')) {
+ process.stdout.write(${JSON.stringify(pkcs8Key)});
 } else if (args.at(-1).includes('private')) {
  process.stdout.write(${JSON.stringify(sshKey)});
 } else {
@@ -157,14 +164,31 @@ it.live(
         });
         assert.isTrue(timed.timedOut);
         assert.notEqual(timed.code, 0);
-        const ssh = yield* service.run({
+        // 1Password returns SSH Key items as PKCS#8 unless asked for OpenSSH, and rejects
+        // ssh-format on a key kept in a text field.
+        for (const reference of [
+          "op://alpha/item/text_private_key",
+          "op://alpha/sshitem/private key",
+          "op://alpha/sshitem/private key?ssh-format=openssh",
+        ]) {
+          const ssh = yield* service.run({
+            cwd: dir,
+            command: 'ssh-add -l; printf "%s" "$SSH_AUTH_SOCK"',
+            ssh_keys: [reference],
+            timeout: 5,
+          });
+          assert.equal(ssh.code, 0, `${reference}: ${ssh.stderr}`);
+          assert.include(ssh.stdout, "ED25519");
+        }
+        const unconvertible = yield* service.run({
           cwd: dir,
-          command: 'ssh-add -l; printf "%s" "$SSH_AUTH_SOCK"',
-          ssh_keys: ["op://alpha/item/private_key"],
+          command: "ssh-add -l",
+          ssh_keys: ["op://alpha/item/text_pem"],
           timeout: 5,
         });
-        assert.equal(ssh.code, 0, ssh.stderr);
-        assert.include(ssh.stdout, "ED25519");
+        assert.equal(unconvertible.code, 125);
+        assert.match(unconvertible.stderr, /^No usable OpenSSH private key: [^\n]*\n$/);
+        assert.equal(unconvertible.stdout, "");
         yield* fs.remove(`${dir}/op`);
         assert.equal((yield* Effect.flip(service.list("alpha"))).reason, "missing_binary");
         assert.notInclude(JSON.stringify(logs), "token-alpha");

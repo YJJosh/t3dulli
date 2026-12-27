@@ -153,6 +153,16 @@ const make = Effect.gen(function* () {
     if (vault === undefined) return yield* new AgentSecretError({ reason: "invalid_reference" });
     return yield* op(yield* tokenFor(vault), ["read", "--no-newline", reference]);
   });
+  // op returns SSH Key items as PKCS#8 unless asked for OpenSSH. Retrying, rather than always
+  // asking, keeps OpenSSH keys stored in other field types working.
+  const readSshKey = Effect.fn("AgentSecrets.readSshKey")(function* (reference: string) {
+    const key = yield* read(reference);
+    if (key.includes("-----BEGIN OPENSSH PRIVATE KEY-----") || /[?&]ssh-format=/.test(reference))
+      return key;
+    return yield* read(`${reference}${reference.includes("?") ? "&" : "?"}ssh-format=openssh`).pipe(
+      Effect.orElseSucceed(() => key),
+    );
+  });
   const list = Effect.fn("AgentSecrets.list")(function* (vault?: string) {
     const vaults =
       vault === undefined
@@ -226,7 +236,7 @@ const make = Effect.gen(function* () {
       values.push(value);
     }
     const timeoutMs = Math.min(1800, Math.max(1, input.timeout ?? 120)) * 1000;
-    const keys = yield* Effect.forEach(input.ssh_keys ?? [], read);
+    const keys = yield* Effect.forEach(input.ssh_keys ?? [], readSshKey);
     values.push(...keys);
     // ssh-agent's command mode owns its lifetime; keys travel over stdin, never files or argv.
     const ssh = keys.length > 0;
@@ -252,7 +262,7 @@ while IFS= read -r line; do
     count=$((count + 1))
   fi
 done
-[ "$count" = "$2" ] && [ -z "$key" ] || { printf '%s\\n' 'Use unencrypted OpenSSH private keys.' >&2; exit 125; }
+[ "$count" = "$2" ] && [ -z "$key" ] || { printf '%s\\n' 'No usable OpenSSH private key: it is encrypted, in another format, or 1Password could not convert it (retry once).' >&2; exit 125; }
 exec /bin/sh -c "$1"
 `;
     return yield* execute({

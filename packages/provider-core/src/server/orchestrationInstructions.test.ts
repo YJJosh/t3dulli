@@ -125,7 +125,14 @@ describe("T3 device instructions", () => {
     });
     assert.include(withProxy, "including `delegate_task`");
     assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.match(withProxy, /Deferred T3 tools:.*`secret_list`, `secret_run`/);
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+  });
+
+  it("send agents to Agent vaults before they ask the user for a credential", () => {
+    const vaults = T3_CODE_ORCHESTRATION_INSTRUCTIONS.indexOf("`secret_list`, then `secret_run`");
+    assert.isAtLeast(vaults, 0);
+    assert.isBelow(vaults, T3_CODE_ORCHESTRATION_INSTRUCTIONS.indexOf("call `request_secret`"));
   });
 
   it("strips echoed T3 prompt-instruction envelopes without mangling normal prose", () => {

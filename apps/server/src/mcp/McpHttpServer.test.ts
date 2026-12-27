@@ -83,6 +83,7 @@ import { PreviewToolkit } from "./toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
+import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 
 const environmentId = EnvironmentId.make("environment-mcp-test");
 const environmentDescriptor = descriptorOf(environmentId, "MCP HTTP server test");
@@ -1899,6 +1900,10 @@ it.effect("tool_search for pull_request finds the tools that create and merge on
     expect(found.notice).toContain("6 omitted");
   }),
 );
+
+it("tool_search names the Agent vault tools", () => {
+  expect(ToolSearchToolkit.tools.tool_search.description).toContain("secret_list/secret_run");
+});
 
 // regression: #64624 Qwen Code's own tool_search answers for T3's and only finds listed tools.
 it("lists t3_submit_output to a proxying client before any search", () => {
