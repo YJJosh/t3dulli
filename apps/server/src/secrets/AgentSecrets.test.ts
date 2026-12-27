@@ -187,7 +187,7 @@ it.live(
           timeout: 5,
         });
         assert.equal(unconvertible.code, 125);
-        assert.equal(unconvertible.stderr, "Use unencrypted OpenSSH private keys.\n");
+        assert.match(unconvertible.stderr, /^No usable OpenSSH private key: [^\n]*\n$/);
         assert.equal(unconvertible.stdout, "");
         yield* fs.remove(`${dir}/op`);
         assert.equal((yield* Effect.flip(service.list("alpha"))).reason, "missing_binary");

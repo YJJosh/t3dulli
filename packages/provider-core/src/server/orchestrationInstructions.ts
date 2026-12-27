@@ -13,7 +13,7 @@ const WIDGET_ROUTING = `- A widget for the user's own phone Home Screen: \`t3_wi
 `;
 
 /** Its own constant because Claude's native subagents get it without the rest. */
-export const T3_CODE_AGENT_VAULT_INSTRUCTIONS = `- Need an SSH key, password or API token: check Agent vaults first (\`secret_list\`, then \`secret_run\`; \`ssh_keys\` for SSH), before \`request_secret\` or an SSH agent that prompts the user.`;
+export const T3_CODE_AGENT_VAULT_INSTRUCTIONS = `- Missing an SSH key, password or API token, or SSH may prompt the user (1Password agent): check Agent vaults first (\`secret_list\`, then \`secret_run\`; \`ssh_keys\` for SSH), before \`request_secret\`.`;
 
 export interface T3CodeOrchestrationOptions {
   readonly themeRouting?: boolean;

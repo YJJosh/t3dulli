@@ -262,7 +262,7 @@ while IFS= read -r line; do
     count=$((count + 1))
   fi
 done
-[ "$count" = "$2" ] && [ -z "$key" ] || { printf '%s\\n' 'Use unencrypted OpenSSH private keys.' >&2; exit 125; }
+[ "$count" = "$2" ] && [ -z "$key" ] || { printf '%s\\n' 'No usable OpenSSH private key: it is encrypted, in another format, or 1Password could not convert it (retry once).' >&2; exit 125; }
 exec /bin/sh -c "$1"
 `;
     return yield* execute({

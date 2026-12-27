@@ -108,6 +108,7 @@ import {
   makeClaudeQueryOptions,
 } from "../../apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
+import { AgentSecretError } from "../../apps/server/src/secrets/AgentSecrets.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { changeRequestsCreatedBy } from "../../apps/server/src/orchestration-v2/PullRequestSyncReactor.ts";
 import { PULL_REQUEST_ENDED_CLOSING } from "../../apps/server/src/orchestration-v2/pullRequestWatch.ts";
@@ -2045,6 +2046,8 @@ export const t3Default = (
       if (question !== undefined) sample.answered.add(question.requestId);
       return { sequence: 1 };
     }
+    case "secret_list":
+      return { items: [] };
     case "html_preview":
       return { width: 728, contentHeight: 560, capturedHeight: 560, consoleMessages: [] };
     case "html_render":
@@ -2831,6 +2834,9 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
       const seen = yield* Effect.promise(() => machine.claudeMcp(valueText(result), call.id));
       return seen.failed ? failed(seen.output) : toolResult(call.id, seen.output);
     }
+    // Unmocked, no vault is shared, so there is nothing secret_run could use.
+    if (name === "secret_run")
+      return failed(new AgentSecretError({ reason: "unshared_vault" }).message);
     const value = t3Default(sample, name, input);
     if (name === "request_secret") savedSecretFile(sample, input, value);
     recordForgeChange(sample, name, input, value);

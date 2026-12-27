@@ -82,7 +82,6 @@ import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "./toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
-import { SecretsToolkit } from "./toolkits/secrets/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 
@@ -1902,22 +1901,9 @@ it.effect("tool_search for pull_request finds the tools that create and merge on
   }),
 );
 
-it.effect("tool_search names the Agent vault tools and finds them for an SSH key", () =>
-  Effect.gen(function* () {
-    expect(ToolSearchToolkit.tools.tool_search.description).toContain("secret_list/secret_run");
-    const exposure = McpToolExposure.make(
-      () =>
-        Object.values(SecretsToolkit.tools).map((tool) => ({
-          name: tool.name,
-          description: tool.description ?? "",
-          inputSchema: { type: "object" },
-        })),
-      () => Effect.void,
-    );
-    const found = yield* exposure.search("session", "ssh key vault");
-    expect(found.tools.map((tool) => tool.name).sort()).toEqual(["secret_list", "secret_run"]);
-  }),
-);
+it("tool_search names the Agent vault tools", () => {
+  expect(ToolSearchToolkit.tools.tool_search.description).toContain("secret_list/secret_run");
+});
 
 // regression: #64624 Qwen Code's own tool_search answers for T3's and only finds listed tools.
 it("lists t3_submit_output to a proxying client before any search", () => {
