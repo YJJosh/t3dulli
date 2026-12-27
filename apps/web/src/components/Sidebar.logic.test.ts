@@ -856,6 +856,9 @@ describe("Working shelf (beta)", () => {
             order: "p1 g2 g1 u1 u2 g1b",
             wrote: ["g1", "g2"],
           });
+        expect(
+          resolveSidebarDropTarget(listWith(["g2", "u1", "u2"]), "g1", "p1")?.heir,
+        ).toBeUndefined();
       });
 
       // regression: the list holds a hidden placeholder before the first Active row. A drop on it

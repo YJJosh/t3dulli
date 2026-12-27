@@ -445,8 +445,11 @@ export function resolveSidebarDropTarget(
           item.group === active.group,
       )
     : [];
-  // A member that draws a row goes first: in Pinned, the key pins the heir.
-  const heir = heirs.find((item) => !hiddenIn(item, own!)) ?? heirs[0];
+  // In Pinned the key pins the heir, so a member that draws no row is never one there. With no
+  // other member, the group leaves Pinned with its last pinned thread.
+  const heir =
+    heirs.find((item) => !hiddenIn(item, own!)) ??
+    (active.section === "pinned" ? undefined : heirs[0]);
   let top = at;
   if (joins) while (inGroup(moved[top - 1], group)) top -= 1;
   return {
