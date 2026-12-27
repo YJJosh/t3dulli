@@ -174,6 +174,10 @@ export function createSidebarCollisionDetection(
           nearest = id;
           distance = next;
         }
+        // The loop skips a dragged running row too. Its own place still counts, or a release there
+        // would land on whatever follows the group.
+        const own = drawsInSection(source) ? rects.get(active.id) : undefined;
+        if (own && Math.abs(own.top + own.height / 2 - y) <= distance) nearest = active.id;
       }
     }
     nearest ??= closestCenter(args)[0]?.id;
