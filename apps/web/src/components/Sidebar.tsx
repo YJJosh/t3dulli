@@ -1249,6 +1249,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [dragState, setDragState] = useState<{
     readonly activeKey: string;
     readonly activeSection: SidebarSection;
+    /** The dragged row draws in its group's Working section. */
+    readonly activeHidden: boolean;
     readonly occurredAt: string;
     readonly activationY: number | null;
     readonly targetSection: SidebarSection | null;
@@ -2643,6 +2645,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDragState({
       activeKey,
       activeSection,
+      activeHidden: outlines.get(activeKey)?.rowKeySet.has(activeKey) === false,
       targetSection: activeSection,
       targetGroup: outlines.get(activeKey)?.group.id ?? null,
       contextDrag: false,
@@ -2713,7 +2716,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             key,
             section,
             group,
-            ...(outline.rowKeys.includes(key) ? {} : { hidden: true }),
+            ...(outline.rowKeySet.has(key) ? {} : { hidden: true }),
           },
           ...(outline.working && outline.members.at(-1) === thread
             ? [{ kind: "group-working" as const, key: outline.working.id, section, group }]
@@ -2777,11 +2780,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // Update the local list too; threadByKey already omits rows moved into collapsed shelves.
     sidebarListItems = sidebarListItemsFresh;
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list or its group's Working section
   useEffect(() => {
     if (
       dragState !== null &&
-      !sidebarListItems.some((item) => item.kind !== "marker" && item.key === dragState.activeKey)
+      !sidebarListItems.some(
+        (item) =>
+          item.kind !== "marker" &&
+          item.key === dragState.activeKey &&
+          (item.kind === "thread" && item.hidden === true) === dragState.activeHidden,
+      )
     ) {
       cancelThreadDrag();
     }
@@ -4306,9 +4314,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
-                      const groupWorking = outline?.working?.rowKeys.includes(threadKey)
-                        ? outline.working
-                        : null;
+                      // Only drawn rows render, so one the heading does not list is in the section.
+                      const groupWorking =
+                        outline?.working && !outline.rowKeySet.has(threadKey)
+                          ? outline.working
+                          : null;
                       const marks = marksFor(thread.environmentId);
                       const rowVariant = outline
                         ? "outline"

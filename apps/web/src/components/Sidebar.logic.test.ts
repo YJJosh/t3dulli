@@ -717,12 +717,17 @@ describe("Working shelf (beta)", () => {
           { kind: "group-working", key: "working:A", section: "active", group: "A" },
           row("below", "active"),
         ];
-        expect(resolveSidebarDropTarget(working, "run", "below")).toBeNull();
+        for (const over of ["heading:A", "one", "two", "working:A"])
+          expect(resolveSidebarDropTarget(working, "run", over)).toBeNull();
+        expect(resolveSidebarDropTarget(working, "run", "below")).toMatchObject({
+          group: null,
+          activeOrder: ["one", "two", "below", "run"],
+        });
         expect(resolveSidebarDropTarget(working, "one", "working:A")).toMatchObject({
           group: "A",
           activeOrder: ["run", "two", "one", "below"],
           bounds: { before: "two", after: null },
-          heir: "run",
+          heir: "two",
         });
         expect(resolveSidebarDropTarget(working, "below", "working:A")).toMatchObject({
           group: "A",
@@ -791,19 +796,24 @@ describe("Working shelf (beta)", () => {
         };
         const listed = listPinned(threads);
         expect(listed).toEqual(["p1", "g1", "g2", "u1", "u2", "g1b"]);
-        const member = (key: string) =>
-          ({ kind: "thread", key, section: "pinned", group: "G" }) as const;
-        const list = [
+        const listWith = (hidden: readonly string[]): readonly SidebarListItem[] => [
           marker("pinned-header"),
           row("p1", "pinned"),
-          { kind: "group", key: "heading", section: "pinned", group: "G" } as const,
-          ...listed.slice(1, -1).map(member),
+          { kind: "group", key: "heading", section: "pinned", group: "G" },
+          ...listed.slice(1, -1).map((key): SidebarListItem => ({
+            kind: "thread",
+            key,
+            section: "pinned",
+            group: "G",
+            ...(hidden.includes(key) ? { hidden: true } : {}),
+          })),
+          { kind: "group-working", key: "working", section: "pinned", group: "G" },
           row("g1b", "pinned"),
           marker("pinned-divider"),
         ];
         /** Drops `drag` on `over`, and checks that the sort lists the order the drop shows. */
-        const drop = (drag: string, over: string) => {
-          const target = resolveSidebarDropTarget(list, drag, over)!;
+        const drop = (drag: string, over: string, hidden: readonly string[] = []) => {
+          const target = resolveSidebarDropTarget(listWith(hidden), drag, over)!;
           const plan = planSidebarThreadDrop({
             activeKey: drag,
             activeSection: drag.startsWith("u") ? "active" : "pinned",
@@ -840,6 +850,12 @@ describe("Working shelf (beta)", () => {
         });
         // A drop on its own row moves nothing, so it pins nothing.
         expect(drop("u2", "u2")).toEqual({ order: "p1 g1 g2 u1 u2 g1b", wrote: [] });
+        // Members that draw no row, running or collapsed, never take a key, which would pin them.
+        for (const over of ["g2", "working"])
+          expect(drop("g1", over, ["u1", "u2"])).toEqual({
+            order: "p1 g2 g1 u1 u2 g1b",
+            wrote: ["g1", "g2"],
+          });
       });
 
       // regression: the list holds a hidden placeholder before the first Active row. A drop on it

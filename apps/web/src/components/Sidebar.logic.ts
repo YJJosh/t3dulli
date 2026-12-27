@@ -308,8 +308,14 @@ export function resolveSidebarDropTarget(
   const active = items[activeIndex];
   const over = items[overIndex];
   if (!active || !over || active.kind === "marker" || active.kind === "group-working") return null;
-  // A running thread's place is its group's Working section, whatever its order says.
-  if (active.kind === "thread" && active.hidden) return null;
+  // Inside its group, a running thread's place is the Working section, whatever its order says.
+  if (
+    active.kind === "thread" &&
+    active.hidden &&
+    active.group !== undefined &&
+    (inGroup(over, active.group) || (over.kind === "group" && over.group === active.group))
+  )
+    return null;
   let end = activeIndex + 1;
   if (active.kind === "group") while (inGroup(items[end], active.group)) end += 1;
   const block = items.slice(activeIndex, end);
@@ -335,6 +341,17 @@ export function resolveSidebarDropTarget(
   } else if (down && over.kind === "group-working" && over.group === active.group) {
     // The group's own Working section stays last in it.
     at -= 1;
+  }
+  // Members that draw no row here cannot bound a thread that joins them, nor take a key from it.
+  const above = rest[at - 1];
+  if (
+    active.kind === "thread" &&
+    overIndex !== activeIndex &&
+    above?.kind === "thread" &&
+    above.group !== undefined &&
+    (above.group === active.group || inGroup(rest[at], above.group))
+  ) {
+    while (hiddenIn(rest[at - 1], above.group)) at -= 1;
   }
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
@@ -414,21 +431,34 @@ export function resolveSidebarDropTarget(
       : lead(index + step, step);
   };
   const joins = active.kind === "thread" && group !== null;
-  const next = items[activeIndex + 1];
-  const heir =
+  const leaves =
     active.kind === "thread" &&
     active.group !== undefined &&
     items[activeIndex - 1]?.kind === "group" &&
-    next?.kind === "thread" &&
-    next.group === active.group &&
-    !(group === active.group && before?.kind === "group")
-      ? sidebarListItemId(next!)
-      : undefined;
+    !(group === active.group && before?.kind === "group");
+  const heirs = leaves
+    ? items.filter(
+        (item) =>
+          item !== active &&
+          item.kind === "thread" &&
+          item.section === active.section &&
+          item.group === active.group,
+      )
+    : [];
+  // A member that draws a row goes first: in Pinned, the key pins the heir.
+  const heir = heirs.find((item) => !hiddenIn(item, own!)) ?? heirs[0];
   let top = at;
   if (joins) while (inGroup(moved[top - 1], group)) top -= 1;
   return {
-    ...(heir === undefined ? {} : { heir }),
-    ...(joins ? { above: moved.slice(top, at).map(sidebarListItemId) } : {}),
+    ...(heir === undefined ? {} : { heir: sidebarListItemId(heir) }),
+    ...(joins
+      ? {
+          above: moved
+            .slice(top, at)
+            .filter((item) => !hiddenIn(item, group))
+            .map(sidebarListItemId),
+        }
+      : {}),
     ...(at === activeIndex && group === own ? { stays: true as const } : {}),
     section,
     pinnedOrder,

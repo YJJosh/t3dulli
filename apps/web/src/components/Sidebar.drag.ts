@@ -206,6 +206,8 @@ export function createSidebarSortingStrategy(input: {
     if (!active || active.kind === "marker" || !over || !rects[0]) return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
+    // A gap above the Working section would move the section, and the dragged row with it.
+    if (drawsInSection(active)) return [];
     // A heading drags its members with it.
     const block: Row[] = [active];
     if (active.kind === "group") {

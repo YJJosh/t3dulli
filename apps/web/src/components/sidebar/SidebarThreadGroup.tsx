@@ -102,6 +102,7 @@ interface Outline {
   readonly collapsed: boolean;
   /** The thread keys that draw a row under the heading, in order. */
   readonly rowKeys: readonly string[];
+  readonly rowKeySet: ReadonlySet<string>;
   /** The Working section at the end of the group. `rowKeys` here are the rows it draws. */
   readonly working: {
     readonly id: string;
@@ -199,6 +200,7 @@ function sidebarOutlines(
         isOpen: (thread) => keyOf(thread) === activeKey,
         isWorking,
       });
+      const rowKeys = listed.rows.map(keyOf);
       const outline = {
         id,
         group: icon ? { ...group, icon } : group,
@@ -208,7 +210,8 @@ function sidebarOutlines(
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
         collapsed: listed.collapsed,
-        rowKeys: listed.rows.map(keyOf),
+        rowKeys,
+        rowKeySet: new Set(rowKeys),
         working: listed.working && {
           id: `group-working:${section}:${groupId}`,
           count: listed.working.count,
@@ -287,11 +290,12 @@ export function useSidebarOutlines(input: {
 
 /** The elements below a group's heading that belong to the group, from its `li`. */
 export function outlineElements(heading: Element, outline: Outline): HTMLElement[] {
-  const ids = new Set([...outline.rowKeys, outline.working?.id]);
+  const ids = new Set(outline.rowKeySet);
+  if (outline.working) ids.add(outline.working.id);
   const rows: HTMLElement[] = [];
   for (
     let row = heading.nextElementSibling;
-    row instanceof HTMLElement && ids.has(row.dataset.threadItem ?? row.dataset.groupWorking);
+    row instanceof HTMLElement && ids.has(row.dataset.threadItem ?? row.dataset.groupWorking ?? "");
     row = row.nextElementSibling
   ) {
     rows.push(row);

@@ -58,6 +58,33 @@ describe("sidebar shift guard", () => {
     expect(list.pressed).toEqual(["B"]);
   });
 
+  it("guards the rows inside a group's Working section one by one", async () => {
+    await using screen = await render(null);
+    using list = mountList(screen.container, ["A", "B", "C", "D"]);
+    using clock = manualClock();
+    const section = document.createElement("li");
+    section.dataset.groupWorking = "section";
+    section.style.position = "relative";
+    const rows = document.createElement("ul");
+    rows.style.cssText = "margin: 0; padding: 0";
+    list.button("A").closest("ul")!.append(section);
+    section.append(rows);
+    for (const name of ["B", "C", "D"]) {
+      const row = list.button(name).closest("li")!;
+      row.dataset.threadItem = name;
+      rows.append(row);
+    }
+    list.guard.update();
+    await userEvent.click(list.button("A"));
+    clock.advance(1000);
+
+    // The section moves down by less than half its height, which is a full row for the rows in it.
+    list.button("A").closest("li")!.style.height = "80px";
+    list.guard.update();
+    await userEvent.click(list.button("C"));
+    expect(list.pressed).toEqual(["A"]);
+  });
+
   it("keeps rows that did not move, or barely moved, clickable", async () => {
     await using screen = await render(null);
     using list = mountList(screen.container, ["A", "B", "C"]);
