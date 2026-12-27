@@ -308,15 +308,6 @@ export function resolveSidebarDropTarget(
   const active = items[activeIndex];
   const over = items[overIndex];
   if (!active || !over || active.kind === "marker" || active.kind === "group-working") return null;
-  // Inside its group, a running thread's place is the Working section, whatever its order says.
-  if (
-    over !== active &&
-    active.kind === "thread" &&
-    active.hidden &&
-    active.group !== undefined &&
-    (inGroup(over, active.group) || (over.kind === "group" && over.group === active.group))
-  )
-    return null;
   let end = activeIndex + 1;
   if (active.kind === "group") while (inGroup(items[end], active.group)) end += 1;
   const block = items.slice(activeIndex, end);
@@ -353,6 +344,10 @@ export function resolveSidebarDropTarget(
     (above.group === active.group || inGroup(rest[at], above.group))
   ) {
     while (hiddenIn(rest[at - 1], above.group)) at -= 1;
+    // Past nothing but those members, the row keeps its place.
+    const passed = rest.slice(Math.min(at, activeIndex), Math.max(at, activeIndex));
+    if (above.group === active.group && passed.every((item) => hiddenIn(item, above.group!)))
+      at = activeIndex;
   }
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
@@ -400,7 +395,8 @@ export function resolveSidebarDropTarget(
     .find((item, index, rest) =>
       item.kind === "marker"
         ? !item.marker.endsWith("-placeholder")
-        : item.kind === "thread" || inGroup(rest[index + 1], item.group),
+        : item.kind === "thread" ||
+          (rest[index + 1]?.kind === "thread" && inGroup(rest[index + 1], item.group)),
     );
   // Active lists groups before ungrouped threads, so a row cannot land on the other side of that line.
   const crosses =
@@ -408,6 +404,15 @@ export function resolveSidebarDropTarget(
       ? below?.kind === "group" || (below?.kind === "thread" && !loose(below))
       : loose(before);
   if (section === "active" && crosses) return null;
+  // Inside its group, a running thread's place is the Working section, whatever its order says.
+  if (
+    active.kind === "thread" &&
+    active.hidden &&
+    over !== active &&
+    group === own &&
+    section === active.section
+  )
+    return null;
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
     const item = moved[index];
@@ -425,6 +430,8 @@ export function resolveSidebarDropTarget(
     let first = index;
     while (inGroup(moved[first - 1], item.group!)) first -= 1;
     if (item.kind === "group") first += 1;
+    // In Pinned a member that draws no row has no pin key, so it holds no place for its group.
+    if (section === "pinned") while (hiddenIn(moved[first], item.group!)) first += 1;
     const member = moved[first];
     // A heading that lost its only member to this drag has no unit.
     return member?.kind === "thread" && member.group === item.group
@@ -448,9 +455,7 @@ export function resolveSidebarDropTarget(
     : [];
   // In Pinned the key pins the heir, so a member that draws no row is never one there. With no
   // other member, the group leaves Pinned with its last pinned thread.
-  const heir =
-    heirs.find((item) => !hiddenIn(item, own!)) ??
-    (active.section === "pinned" ? undefined : heirs[0]);
+  const heir = active.section === "pinned" ? heirs.find((item) => !hiddenIn(item, own!)) : heirs[0];
   let top = at;
   if (joins) while (inGroup(moved[top - 1], group)) top -= 1;
   return {

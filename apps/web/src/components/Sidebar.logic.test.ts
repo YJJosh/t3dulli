@@ -732,7 +732,7 @@ describe("Working shelf (beta)", () => {
           group: "A",
           activeOrder: ["run", "two", "one", "below"],
           bounds: { before: "two", after: null },
-          heir: "two",
+          heir: "run",
         });
         expect(resolveSidebarDropTarget(working, "below", "working:A")).toMatchObject({
           group: "A",
@@ -864,6 +864,25 @@ describe("Working shelf (beta)", () => {
         expect(
           resolveSidebarDropTarget(listWith(["g2", "u1", "u2"]), "g1", "p1")?.heir,
         ).toBeUndefined();
+        // Passing only such members moves nothing, so it writes nothing.
+        expect(drop("u2", "working", ["u1"])).toEqual({
+          order: "p1 g1 g2 u1 u2 g1b",
+          wrote: [],
+        });
+        // They hold no place for the group either: the next drawn member bounds the drop.
+        expect(resolveSidebarDropTarget(listWith(["g2", "u1"]), "g1", "g1b")?.bounds).toMatchObject(
+          { before: "g1b" },
+        );
+        expect(resolveSidebarDropTarget(listWith(["g2", "u1"]), "g1b", "p1")?.bounds).toEqual({
+          before: null,
+          after: "p1",
+        });
+        // Up onto its own heading, a running thread leaves the group and is pinned above it.
+        expect(resolveSidebarDropTarget(listWith(["u1"]), "u1", "heading")).toMatchObject({
+          group: null,
+          section: "pinned",
+          bounds: { before: "p1", after: "g1" },
+        });
       });
 
       // regression: the list holds a hidden placeholder before the first Active row. A drop on it
