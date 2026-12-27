@@ -104,6 +104,7 @@ import {
   ThreadListRow,
   ThreadListSettledShelfHeader,
   ThreadListShowMoreRow,
+  ThreadListGroupWorkingHeader,
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
 } from "../threads/thread-list-items";
@@ -484,6 +485,7 @@ export function HomeScreen(props: HomeScreenProps) {
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
+    toggleGroupWorking,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
@@ -787,6 +789,15 @@ export function HomeScreen(props: HomeScreenProps) {
         onToggleShowAll: toggleProjectFolderShowAll,
         pane: sidebarSurface ? "sidebar" : "screen",
       });
+    }
+    if (item.type === "list-group-working") {
+      return (
+        <ThreadListGroupWorkingHeader
+          item={item}
+          onToggle={toggleGroupWorking}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      );
     }
     if (item.type === "list-working-shelf") {
       return (

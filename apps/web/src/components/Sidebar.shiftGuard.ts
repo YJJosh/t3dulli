@@ -25,16 +25,25 @@ function readTops(list: HTMLElement) {
   // Include list.offsetTop so hiding the empty state above the list keeps bottom-aligned rows invariant.
   const listTop = list.offsetTop;
   for (const child of list.children) {
-    if (child instanceof HTMLElement) tops.set(child, listTop + child.offsetTop);
+    if (!(child instanceof HTMLElement)) continue;
+    const top = listTop + child.offsetTop;
+    if (child.dataset.groupWorking === undefined) {
+      tops.set(child, top);
+      continue;
+    }
+    // A group's Working section is one item of the list, but its heading and rows move on their own.
+    for (const row of child.querySelectorAll<HTMLElement>(":scope > div, li[data-thread-item]")) {
+      tops.set(row, top + row.offsetTop);
+    }
   }
   return tops;
 }
 
 /**
- * Drops presses on rows that something other than the user just moved, so a
- * thread settling, waking or arriving above the pointer cannot hand its click
- * to the neighbouring row. Call `update` after each commit that can move rows.
- * The list must be positioned so every direct child's offsetTop shares its origin.
+ * Drops presses on rows that something other than the user just moved, so a thread settling or
+ * arriving above the pointer cannot hand its click to the next row. Call `update` after each commit
+ * that can move rows. The list, and a group's Working section, must be positioned: offsetTop of the
+ * rows in them is measured from there.
  */
 export function createSidebarShiftGuard(list: HTMLElement) {
   const view = list.ownerDocument.defaultView;
@@ -49,7 +58,10 @@ export function createSidebarShiftGuard(list: HTMLElement) {
 
   const rowOf = (target: EventTarget | null) => {
     let node = target instanceof Node ? target : null;
-    while (node !== null && node.parentNode !== list) node = node.parentNode;
+    while (node !== null && node.parentNode !== list) {
+      if (node instanceof HTMLElement && tops.has(node)) return node;
+      node = node.parentNode;
+    }
     return node instanceof Element ? node : null;
   };
   const swallow = (event: Event) => {

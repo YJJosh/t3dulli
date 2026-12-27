@@ -6,6 +6,7 @@ import {
   resolveThreadListSnoozePresets,
   type ProjectFolderDot,
   type ThreadListGroupHeading,
+  type ThreadListGroupWorkingListItem,
 } from "@t3tools/client-runtime/state/thread-list";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import {
@@ -33,6 +34,7 @@ import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme, type Theme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
+import { GROUP_WORKING_INSETS, ThreadGroupRail } from "./ThreadListRow.tsx";
 import {
   chooseNewThreadInGroup,
   runThreadGroupHeadingAction,
@@ -90,6 +92,58 @@ export function ShelfHeader(props: {
       </Text>
       <Icon name={props.expanded ? "chevron.down" : "chevron.right"} size={12} color={color} />
     </Pressable>
+  );
+}
+
+/** The heading of a group's Working section, on the group's rail like its rows. */
+export function GroupWorkingHeader(props: {
+  readonly item: ThreadListGroupWorkingListItem;
+  readonly onToggle: () => void;
+  readonly sidebarPane?: boolean;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const { heading, count, expanded, end } = props.item;
+  const sidebarPane = props.sidebarPane === true;
+  const color = sidebarPane ? theme.drawerForegroundMuted : theme.muted;
+  const insets = GROUP_WORKING_INSETS[sidebarPane ? "sidebar" : "screen"];
+  return (
+    <View layout={insets.layout}>
+      {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
+        <ThreadGroupTint
+          color={heading.group.icon.color}
+          end={end}
+          {...(sidebarPane ? { inset: 0 } : {})}
+        />
+      ) : null}
+      <ThreadGroupRail end={end} active={heading.active} sidebarPane={sidebarPane} theme={theme} />
+      <Pressable
+        onPress={props.onToggle}
+        layout={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          minHeight: GROUP_HEADER_MIN_HEIGHT,
+          paddingLeft: insets.paddingLeft,
+          paddingRight: sidebarPane ? 12 : 20,
+        }}
+      >
+        <Text
+          fontSize={13}
+          fontWeight="medium"
+          color={color}
+          numberOfLines={1}
+          iosRenderer="core-text"
+          layout={{ flex: 1 }}
+        >
+          {m(SHELF_LABELS.working)}
+        </Text>
+        <Text fontSize={13} color={color}>
+          {String(count)}
+        </Text>
+        <Icon name={expanded ? "chevron.down" : "chevron.right"} size={12} color={color} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -349,11 +403,7 @@ export function ThreadGroupHeader(props: {
       }}
     >
       {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
-        <ThreadGroupTint
-          color={heading.group.icon.color}
-          heading
-          end={heading.collapsed && !heading.active}
-        />
+        <ThreadGroupTint color={heading.group.icon.color} heading end={!heading.listsRows} />
       ) : null}
       <ContextMenu items={contextMenuItems} onSelect={handleMenuAction} layout={GROUP_TITLE_LAYOUT}>
         <Pressable onPress={props.onToggle} layout={GROUP_PRESSABLE_LAYOUT}>

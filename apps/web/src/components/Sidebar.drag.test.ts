@@ -46,7 +46,7 @@ function layout(
           ? (item.section === "pinned" || item.section === "active" ? cardHeight : 36) * scale
           : boundary
             ? 24 * scale
-            : (item.marker.endsWith("placeholder") ? 0 : 32) * scale;
+            : (item.kind === "marker" && item.marker.endsWith("placeholder") ? 0 : 32) * scale;
     const rect = { top, height, bottom: top + height, left: 0, right: 260, width: 260 };
     top += height + (boundary || height === 0 ? 0 : 1);
     return rect;
@@ -162,6 +162,75 @@ describe("sidebar collision detection", () => {
     // The bottom edge passes the middle of the row below the last member.
     expect(over(home.top + 42)).toBe("c");
     expect(checked).not.toContain("g1");
+  });
+
+  // The Working section is one tall item, so its middle is farther from its last row than whatever
+  // follows the group.
+  it("keeps a running row in its group when it is released where it was picked up", () => {
+    const member = (key: string, group: string, hidden?: true): SidebarListItem => ({
+      kind: "thread",
+      key,
+      section: "active",
+      group,
+      ...(hidden && { hidden }),
+    });
+    const heading = (group: string): SidebarListItem => ({
+      kind: "group",
+      key: `heading:${group}`,
+      section: "active",
+      group,
+    });
+    const running = ["r1", "r2", "r3"];
+    const items: SidebarListItem[] = [
+      pinnedHeader,
+      divider,
+      heading("G"),
+      ...running.map((key) => member(key, "G", true)),
+      { kind: "group-working", key: "working", section: "active", group: "G" },
+      heading("H"),
+      member("h1", "H"),
+      settledHeader,
+    ];
+    const rect = (top: number, height: number) =>
+      ({ top, height, bottom: top + height, left: 0, right: 260, width: 260 }) as const;
+    const rects = new Map([
+      [sidebarListItemId(pinnedHeader), rect(100, 24)],
+      [sidebarListItemId(divider), rect(124, 24)],
+      ["heading:G", rect(148, 36)],
+      ["working", rect(185, 143)],
+      ...running.map((key, index) => [key, rect(218 + index * 37, 36)] as const),
+      ["heading:H", rect(329, 36)],
+      ["h1", rect(366, 36)],
+      [sidebarListItemId(settledHeader), rect(403, 32)],
+    ]);
+    const node = (id: string) => {
+      const box = { getBoundingClientRect: () => rects.get(id)! };
+      return { ...box, querySelector: () => box } as unknown as HTMLElement;
+    };
+    const over = (key: string, moved: number) => {
+      const home = rects.get(key)!;
+      const collisionRect = rect(home.top + moved, home.height);
+      return createSidebarCollisionDetection(() => true, { items, activationY: home.top })({
+        active: {
+          id: key,
+          data: { current: {} },
+          rect: { current: { initial: home, translated: collisionRect } },
+        },
+        collisionRect,
+        pointerCoordinates: { x: 130, y: collisionRect.top + 18 },
+        droppableRects: rects,
+        droppableContainers: [...rects].map(([id, box]) => ({
+          id,
+          key: id,
+          disabled: false,
+          data: { current: {} },
+          node: { current: node(id) },
+          rect: { current: box },
+        })),
+      })[0]?.id;
+    };
+    for (const key of running) for (const moved of [0, 6]) expect(over(key, moved)).toBe(key);
+    expect(over("r3", 40)).toBe("heading:H");
   });
 
   it.each([

@@ -1,3 +1,4 @@
+import { toggleThreadGroupWorking } from "@t3tools/client-runtime/state/thread-groups";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import {
   areAllVisibleThreadsSelected,
@@ -1298,7 +1299,7 @@ describe("Working section beta", () => {
   const ids = (layout: ReturnType<typeof buildThreadListItems>) =>
     layout.items.map((item) => item.thread.id);
 
-  it("keeps a group and its rows in place while a member works and new members join", () => {
+  it("keeps a group in place while a member works, and lists the running member in its Working section", () => {
     const group = { id: "g", name: "Group" };
     const modelSelection = makeRawThreadShell({}).modelSelection;
     const member = (id: string, createdAt: string, input: Partial<EnvironmentThreadShell> = {}) =>
@@ -1336,8 +1337,21 @@ describe("Working section beta", () => {
     for (const phase of phases) {
       const layout = build({ threads: [older, { ...child, ...phase }, newer, remote, origin] });
       expect(layout.workingCount).toBe(0);
-      expect(ids(layout)).toEqual(["origin", "child", "remote", "newer", "older"]);
+      const works = phase.latestRun.status === "running" && !("hasPendingApprovals" in phase);
+      expect(ids(layout)).toEqual([
+        "origin",
+        ...(works ? ["remote", "child"] : ["child", "remote"]),
+        "newer",
+        "older",
+      ]);
+      expect(layout.groupHeadings?.[0]?.working?.count).toBe(works ? 1 : undefined);
     }
+    const runningChild = { ...child, runtime: running, latestRun: run("running") };
+    const closedWorking = build({
+      threads: [older, runningChild, newer, remote, origin],
+      toggledGroupKeys: new Set(toggleThreadGroupWorking([], "g")),
+    });
+    expect(ids(closedWorking)).toEqual(["origin", "remote", "newer", "older"]);
     const listed = build({
       threads: [older, child, newer, remote, origin, member("latest", NOW)],
     });
@@ -1356,6 +1370,14 @@ describe("Working section beta", () => {
       ["newer", false],
       ["older", false],
     ]);
+    // A pinned thread stays listed while it works, also when its group is collapsed.
+    for (const toggled of [toggleThreadGroupWorking([], "g"), ["g"]]) {
+      const pinnedRunning = build({
+        threads: [remote, { ...runningChild, pinnedAt: NOW }],
+        toggledGroupKeys: new Set(toggled),
+      });
+      expect(ids(pinnedRunning)[0]).toBe("child");
+    }
   });
 
   it("folds unpinned working threads into a collapsed shelf", () => {

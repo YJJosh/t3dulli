@@ -282,8 +282,10 @@ import {
   useSetThreadGroups,
 } from "./ThreadGroupDialog";
 import {
+  outlineElements,
   outlineGroupId,
   outlineSection,
+  SidebarGroupWorkingSection,
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
@@ -913,6 +915,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     visibleThreads: partition.visibleThreads,
     searchableThreads: partition.searchableThreads,
     snoozeNow: preciseNow,
+    isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
   };
 }
@@ -1246,6 +1249,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [dragState, setDragState] = useState<{
     readonly activeKey: string;
     readonly activeSection: SidebarSection;
+    /** The dragged row draws in its group's Working section. */
+    readonly activeHidden: boolean;
     readonly occurredAt: string;
     readonly activationY: number | null;
     readonly targetSection: SidebarSection | null;
@@ -1344,12 +1349,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   // A manager can sit on a machine the list hides, so the index reads every thread.
   const threadManagers = indexThreadManagers(allThreads);
-  // Search looks through every thread. The open thread always stays.
+  // Search looks through every thread. The open thread and pinned threads always stay.
   const isHiddenByFilter =
     !hasThreadFilter || isSearchingThreads
       ? null
       : (thread: EnvironmentThreadShell) => {
-          if (threadShellKey(thread) === routeRowThreadKey) return false;
+          if (thread.pinnedAt != null || threadShellKey(thread) === routeRowThreadKey) return false;
           const settings = marksFor(thread.environmentId);
           if (hidesThreadColor && settings.threadColorsEnabled) {
             const color = resolveThreadColor(thread, threadManagers, settings.threadColors);
@@ -1637,6 +1642,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedThreads,
     settledThreads,
     visibleThreads,
+    isWorking,
     inboxReturnAt,
     workingShelfEnabled,
     snoozeNow,
@@ -1688,20 +1694,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
 
   const setThreadGroups = useSetThreadGroups();
-  const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
-    useSidebarOutlines({
-      sections: [
-        ["pinned", pinnedThreads],
-        ["active", projectFolders === null ? activeThreads : []],
-        ["working", workingShelfExpanded ? visibleWorkingThreads : []],
-        ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
-        ["settled", settledShelfExpanded ? renderedSettledThreads : []],
-      ],
-      routeKey: routeRowThreadKey,
-      threadKeys: allOrderedThreadKeys,
-      settledThreads,
-      loadedThreads: threads,
-    });
+  const {
+    outlines,
+    groupOutlines,
+    groupOutlinesByGroup,
+    toggleGroup,
+    toggleGroupWorking,
+    orderedThreadKeys,
+  } = useSidebarOutlines({
+    sections: [
+      ["pinned", pinnedThreads],
+      ["active", projectFolders === null ? activeThreads : []],
+      ["working", workingShelfExpanded ? visibleWorkingThreads : []],
+      ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
+      ["settled", settledShelfExpanded ? renderedSettledThreads : []],
+    ],
+    routeKey: routeRowThreadKey,
+    threadKeys: allOrderedThreadKeys,
+    isWorking,
+    settledThreads,
+    loadedThreads: threads,
+  });
   const pinnedByGroup = pinnedThreadsByGroup(threads);
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
     threadGroupPinTargets(
@@ -2601,15 +2614,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null;
     let carried = null;
     if (heading && viewport) {
-      const members = new Set(groupOutlines.get(activeKey)!.members.map(threadShellKey));
-      let last: Element = heading;
-      for (
-        let row = heading.nextElementSibling;
-        row instanceof HTMLElement && members.has(row.dataset.threadItem ?? "");
-        row = row.nextElementSibling
-      ) {
-        last = row;
-      }
+      const last = outlineElements(heading, groupOutlines.get(activeKey)!).at(-1) ?? heading;
       carried = {
         height: last.getBoundingClientRect().bottom - heading.getBoundingClientRect().bottom,
         contentHeight: viewport.scrollHeight,
@@ -2640,6 +2645,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDragState({
       activeKey,
       activeSection,
+      activeHidden: outlines.get(activeKey)?.rowKeySet.has(activeKey) === false,
       targetSection: activeSection,
       targetGroup: outlines.get(activeKey)?.group.id ?? null,
       contextDrag: false,
@@ -2710,9 +2716,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             key,
             section,
             group,
-            // A collapsed group keeps the open thread's row, so the user can see where they are.
-            ...(outline.collapsed && key !== routeRowThreadKey ? { hidden: true } : {}),
+            ...(outline.rowKeySet.has(key) ? {} : { hidden: true }),
           },
+          ...(outline.working && outline.members.at(-1) === thread
+            ? [{ kind: "group-working" as const, key: outline.working.id, section, group }]
+            : []),
         ];
       });
     // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
@@ -2772,11 +2780,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // Update the local list too; threadByKey already omits rows moved into collapsed shelves.
     sidebarListItems = sidebarListItemsFresh;
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list or its group's Working section
   useEffect(() => {
     if (
       dragState !== null &&
-      !sidebarListItems.some((item) => item.kind !== "marker" && item.key === dragState.activeKey)
+      !sidebarListItems.some(
+        (item) =>
+          item.kind !== "marker" &&
+          item.key === dragState.activeKey &&
+          (item.kind === "thread" && item.hidden === true) === dragState.activeHidden,
+      )
     ) {
       cancelThreadDrag();
     }
@@ -2791,6 +2804,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       )
       .join("\n") ?? "",
     draftIds.join("\n"),
+    // The list holds a group's Working section as one item, so its rows need their own part.
+    [...groupOutlines.values()]
+      .flatMap(({ working }) => (working ? [`${working.id}:${working.rowKeys.join(",")}`] : []))
+      .join("\n"),
   ].join("\0");
   const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
@@ -4301,6 +4318,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
+                      // Only drawn rows render, so one the heading does not list is in the section.
+                      const groupWorking =
+                        outline?.working && !outline.rowKeySet.has(threadKey)
+                          ? outline.working
+                          : null;
                       const marks = marksFor(thread.environmentId);
                       const rowVariant = outline
                         ? "outline"
@@ -4324,9 +4346,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           thread={thread}
                           variant={rowVariant}
                           lastInGroup={
-                            outline?.collapsed === true || outline?.members.at(-1) === thread
+                            groupWorking
+                              ? groupWorking.rowKeys.at(-1) === threadKey
+                              : !outline?.working && outline?.rowKeys.at(-1) === threadKey
                           }
-                          followsGroupDrag={outline !== undefined && outline === draggedOutline}
+                          // A Working section moves as one block and takes its rows along.
+                          followsGroupDrag={
+                            outline !== undefined &&
+                            outline === draggedOutline &&
+                            groupWorking === null
+                          }
                           dragInGroup={
                             dragState?.activeKey === threadKey && !isContextDrag
                               ? dragState.targetSection !== "settled" &&
@@ -4347,6 +4376,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           layout={rowLayout}
                           section={section}
                           navigationParent={
+                            groupWorking?.id ??
                             outline?.id ??
                             folderRow ??
                             (section === "working" || section === "snoozed" || section === "settled"
@@ -4528,6 +4558,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 });
                             }}
                           />,
+                        );
+                        continue;
+                      }
+                      if (item.kind === "group-working") {
+                        const outline = groupOutlines.get(`group:${item.section}:${item.group}`);
+                        if (!outline?.working) continue;
+                        items.push(
+                          <SidebarGroupWorkingSection
+                            key={item.key}
+                            outline={outline}
+                            working={outline.working}
+                            tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
+                            followsGroupDrag={outline === draggedOutline}
+                            contextDrag={isContextDrag}
+                            onToggle={() => toggleGroupWorking(outline.group.id)}
+                          >
+                            {outline.working.rowKeys.map((key) =>
+                              renderThreadRow(threadByKey.get(key)!, item.section),
+                            )}
+                          </SidebarGroupWorkingSection>,
                         );
                         continue;
                       }

@@ -105,6 +105,7 @@ import {
   ThreadListRow,
   ThreadListSettledShelfHeader,
   ThreadListShowMoreRow,
+  ThreadListGroupWorkingHeader,
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
 } from "./thread-list-items";
@@ -330,6 +331,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
+    toggleGroupWorking,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
@@ -760,6 +762,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           onToggleShowAll: toggleProjectFolderShowAll,
           pane: "sidebar",
         });
+      case "list-group-working":
+        return (
+          <ThreadListGroupWorkingHeader item={item} onToggle={toggleGroupWorking} pane="sidebar" />
+        );
       case "list-working-shelf":
         return (
           <ThreadListWorkingShelfHeader

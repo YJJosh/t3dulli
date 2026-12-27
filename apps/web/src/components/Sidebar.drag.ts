@@ -1,6 +1,7 @@
 import { closestCenter, type CollisionDetection, type Modifier } from "@dnd-kit/core";
 import type { SortingStrategy } from "@dnd-kit/sortable";
 import {
+  inGroup,
   resolveSidebarDropTarget,
   sidebarListItemId,
   sidebarMarkerId,
@@ -30,6 +31,9 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
     item.marker === "snoozed-header" ||
     item.marker === "settled-header");
 
+// A running member draws inside its group's Working section, out of the list's order.
+const drawsInSection = (item: SidebarListItem) => item.kind === "thread" && item.hidden === true;
+
 const endsSection = (item: SidebarListItem) =>
   item.kind === "marker" && (item.marker === "pinned-divider" || isShelfHeader(item));
 
@@ -50,9 +54,9 @@ function groupDragOver(
   const start = items.indexOf(heading);
   let end = start + 1;
   let height = home.height;
-  for (let item = items[end]; item?.kind === "thread" && item.group === heading.group;) {
-    height = Math.max(height, (rects.get(item.key)?.bottom ?? home.bottom) - home.top);
-    item = items[++end];
+  for (; inGroup(items[end], heading.group); end += 1) {
+    const bottom = rects.get(sidebarListItemId(items[end]!))?.bottom ?? home.bottom;
+    height = Math.max(height, bottom - home.top);
   }
   const up = collisionRect.top < home.top;
   const edge = collisionRect.top + (up ? 0 : height);
@@ -61,6 +65,7 @@ function groupDragOver(
   for (let index = up ? start - 1 : end; index >= 0 && index < items.length; index += up ? -1 : 1) {
     const item = items[index]!;
     if (endsSection(item)) break;
+    if (drawsInSection(item)) continue;
     const id = sidebarListItemId(item);
     const rect = rects.get(id);
     if (!rect) continue;
@@ -160,6 +165,7 @@ export function createSidebarCollisionDetection(
         const y = collisionRect.top + collisionRect.height / 2;
         let distance = Infinity;
         for (let i = from; i < to; i++) {
+          if (drawsInSection(items[i]!)) continue;
           const id = sidebarListItemId(items[i]!);
           const rect = rects.get(id);
           if (!rect) continue;
@@ -168,6 +174,10 @@ export function createSidebarCollisionDetection(
           nearest = id;
           distance = next;
         }
+        // The loop skips a dragged running row too. Its own place still counts, or a release there
+        // would land on whatever follows the group.
+        const own = drawsInSection(source) ? rects.get(active.id) : undefined;
+        if (own && Math.abs(own.top + own.height / 2 - y) <= distance) nearest = active.id;
       }
     }
     nearest ??= closestCenter(args)[0]?.id;
@@ -200,11 +210,13 @@ export function createSidebarSortingStrategy(input: {
     if (!active || active.kind === "marker" || !over || !rects[0]) return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
+    // A gap above the Working section would move the section, and the dragged row with it.
+    if (drawsInSection(active)) return [];
     // A heading drags its members with it.
     const block: Row[] = [active];
     if (active.kind === "group") {
       for (const item of items.slice(activeIndex + 1)) {
-        if (item.kind !== "thread" || item.group !== active.group) break;
+        if (item.kind === "marker" || !inGroup(item, active.group)) break;
         block.push(item);
       }
     }
@@ -235,7 +247,7 @@ export function createSidebarSortingStrategy(input: {
       }
       // A heading whose last listed member is leaving has no row after the drop.
       const emptied =
-        item.kind === "group" &&
+        item.kind !== "thread" &&
         active.kind === "thread" &&
         active.group === item.group &&
         active.section === item.section &&
@@ -349,7 +361,8 @@ export function createSidebarSortingStrategy(input: {
             lastRect.bottom - rects[0].top - heights.reduce((sum, height) => sum + height + 1, -1),
           )
         : 0;
-    const result = items.map(() => hidden);
+    // A Working section carries its rows.
+    const result = items.map((item) => (drawsInSection(item) ? stationary : hidden));
     let top = rects[0].top;
     for (const [projectedIndex, item] of projected.entries()) {
       if (isShelfHeader(item)) {
