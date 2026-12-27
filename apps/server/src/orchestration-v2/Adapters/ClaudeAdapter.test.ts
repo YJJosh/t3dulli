@@ -58,6 +58,7 @@ import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEve
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import {
+  T3_CODE_AGENT_VAULT_INSTRUCTIONS,
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
@@ -1132,7 +1133,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.notInclude(encodeJsonString(logged), "secret-settings-key");
   });
 
-  it("gives native subagents browser and device blocks only with the corresponding access", async () => {
+  it("gives native subagents vault guidance with T3 tools, and browser and device blocks only with that access", async () => {
     const NOT_INSTALLED_BROWSER_RULE =
       "A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.";
     const subagentContext = (input: {
@@ -1180,7 +1181,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       {
         hookSpecificOutput: {
           hookEventName: "SubagentStart",
-          additionalContext: T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
+          additionalContext: `${T3_CODE_AGENT_VAULT_INSTRUCTIONS}\n\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}`,
         },
       },
     ]);
@@ -1192,6 +1193,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
             hookSpecificOutput: {
               hookEventName: "SubagentStart",
               additionalContext: [
+                T3_CODE_AGENT_VAULT_INSTRUCTIONS,
                 `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} ${NOT_INSTALLED_BROWSER_RULE}`,
                 ...(deviceToolsAvailable
                   ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH]
@@ -1202,7 +1204,14 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         ],
       );
     }
-    assert.deepEqual(await subagentContext({ mcp: true, deviceToolsAvailable: false }), []);
+    assert.deepEqual(await subagentContext({ mcp: true, deviceToolsAvailable: false }), [
+      {
+        hookSpecificOutput: {
+          hookEventName: "SubagentStart",
+          additionalContext: T3_CODE_AGENT_VAULT_INSTRUCTIONS,
+        },
+      },
+    ]);
     assert.deepEqual(
       await subagentContext({
         mcp: false,

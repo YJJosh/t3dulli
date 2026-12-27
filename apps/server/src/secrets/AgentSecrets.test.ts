@@ -60,8 +60,10 @@ if (args.includes('list')) {
  process.stderr.write('authentication failed ' + token); process.exitCode = 1;
 } else if (args.at(-1).includes('sshitem') && !args.at(-1).endsWith('?ssh-format=openssh')) {
  process.stdout.write(${JSON.stringify(pkcs8Key)});
-} else if (args.at(-1).includes('text_private') && args.at(-1).includes('ssh-format')) {
+} else if (args.at(-1).includes('text') && args.at(-1).includes('ssh-format')) {
  process.exitCode = 1;
+} else if (args.at(-1).includes('text_pem')) {
+ process.stdout.write(${JSON.stringify(pkcs8Key)});
 } else if (args.at(-1).includes('private')) {
  process.stdout.write(${JSON.stringify(sshKey)});
 } else {
@@ -178,6 +180,15 @@ it.live(
           assert.equal(ssh.code, 0, `${reference}: ${ssh.stderr}`);
           assert.include(ssh.stdout, "ED25519");
         }
+        const unconvertible = yield* service.run({
+          cwd: dir,
+          command: "ssh-add -l",
+          ssh_keys: ["op://alpha/item/text_pem"],
+          timeout: 5,
+        });
+        assert.equal(unconvertible.code, 125);
+        assert.equal(unconvertible.stderr, "Use unencrypted OpenSSH private keys.\n");
+        assert.equal(unconvertible.stdout, "");
         yield* fs.remove(`${dir}/op`);
         assert.equal((yield* Effect.flip(service.list("alpha"))).reason, "missing_binary");
         assert.notInclude(JSON.stringify(logs), "token-alpha");
