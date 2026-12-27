@@ -706,6 +706,34 @@ describe("Working shelf (beta)", () => {
         });
       });
 
+      it("keeps the saved order around a group's Working section", () => {
+        // "run" works, so it draws in the section and keeps its place between the other two.
+        const working: readonly SidebarListItem[] = [
+          marker("pinned-divider"),
+          heading("A"),
+          member("one", "A"),
+          member("run", "A", true),
+          member("two", "A"),
+          { kind: "group-working", key: "working:A", section: "active", group: "A" },
+          row("below", "active"),
+        ];
+        expect(resolveSidebarDropTarget(working, "run", "below")).toBeNull();
+        expect(resolveSidebarDropTarget(working, "one", "working:A")).toMatchObject({
+          group: "A",
+          activeOrder: ["run", "two", "one", "below"],
+          bounds: { before: "two", after: null },
+          heir: "run",
+        });
+        expect(resolveSidebarDropTarget(working, "below", "working:A")).toMatchObject({
+          group: "A",
+          activeOrder: ["one", "run", "two", "below"],
+        });
+        expect(resolveSidebarDropTarget(working, "two", "below")).toMatchObject({
+          group: null,
+          activeOrder: ["one", "run", "below", "two"],
+        });
+      });
+
       it("moves a group as one block, past another group and never into it", () => {
         expect(resolveSidebarDropTarget(grouped, "heading:G", "s1")).toBeNull();
         expect(resolveSidebarDropTarget(grouped, "heading:G", "b")).toBeNull();

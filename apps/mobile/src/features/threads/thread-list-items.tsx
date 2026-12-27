@@ -96,6 +96,7 @@ import { groupIconFallbacks, sameProjects } from "@t3tools/client-runtime/state/
 import type {
   ProjectFolderDot,
   ThreadListGroupHeading,
+  ThreadListGroupWorkingListItem,
   ThreadListProjectFolderListItem,
   ThreadListProjectFolderMoreListItem,
   ThreadListVariant,
@@ -592,6 +593,61 @@ export const ThreadListSettledShelfHeader = memo(function ThreadListSettledShelf
   return <ThreadListShelfHeader {...props} kind="settled" />;
 });
 
+/** The heading of a group's Working section, on the group's rail like its rows. */
+export const ThreadListGroupWorkingHeader = memo(function ThreadListGroupWorkingHeader(props: {
+  readonly item: ThreadListGroupWorkingListItem;
+  readonly onToggle: (heading: ThreadListGroupHeading) => void;
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const m = useMessages();
+  const { projectIconSize } = useThreadRowMetrics();
+  const { heading, count, expanded, end } = props.item;
+  const sidebarPane = props.pane === "sidebar";
+  const copy = SHELF_COPY.working;
+  const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
+  return (
+    <Pressable
+      accessibilityHint={m(expanded ? copy.collapse : copy.expand)}
+      accessibilityLabel={`${heading.group.name}, ${m(copy.count({ count }))}`}
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      className={cn(
+        "min-h-[44px] flex-row items-center gap-2 android:min-h-[48px]",
+        sidebarPane ? "pr-3" : THREAD_LIST_GROUP_INSETS.headingClassName,
+        !sidebarPane && "pr-5",
+      )}
+      onPress={() => props.onToggle(heading)}
+      style={({ pressed }) => ({
+        opacity: pressed ? 0.6 : 1,
+        marginLeft: THREAD_LIST_GROUP_INSETS.marginLeft,
+        ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
+      })}
+    >
+      {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
+        <ThreadGroupTint color={heading.group.icon.color} end={end} />
+      ) : null}
+      <ThreadGroupRail end={end} active={heading.active} sidebarPane={sidebarPane} />
+      <Text
+        className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName)}
+        style={{ paddingLeft: projectIconSize + 8 }}
+        numberOfLines={1}
+      >
+        {m(copy.label)}
+      </Text>
+      <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName)}>{count}</Text>
+      <SymbolView
+        name="chevron.down"
+        size={12}
+        tintColorClassName={
+          sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+        }
+        type="monochrome"
+        style={{ transform: [{ rotate: expanded ? "0deg" : "-90deg" }] }}
+      />
+    </Pressable>
+  );
+});
+
 const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
   attention: "bg-warning-foreground",
   failed: "bg-danger-foreground",
@@ -962,11 +1018,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       }}
     >
       {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
-        <ThreadGroupTint
-          color={heading.group.icon.color}
-          heading
-          end={heading.collapsed && !heading.active}
-        />
+        <ThreadGroupTint color={heading.group.icon.color} heading end={!heading.listsRows} />
       ) : null}
       <Menu
         accessibilityLabel={accessibilityLabel}

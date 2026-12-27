@@ -281,7 +281,7 @@ function threadGroupCollapseKey(section: ThreadListSection, groupId: string) {
   return threadGroupStartsCollapsed(section) ? `${section}:${groupId}` : groupId;
 }
 
-export function threadGroupCollapsed(
+function threadGroupCollapsed(
   section: ThreadListSection,
   groupId: string,
   toggled: ReadonlySet<string> | undefined,
@@ -292,6 +292,54 @@ export function threadGroupCollapsed(
   );
 }
 
+/**
+ * What a group lists under its heading. In Pinned and Active its running threads list last, in a
+ * Working section that closes on its own; `rows` leaves them out. A pinned thread never goes there,
+ * and stays listed when its group collapses. The open thread is always listed.
+ */
+export function listThreadGroupMembers<T extends Pinnable>(input: {
+  readonly section: ThreadListSection;
+  readonly groupId: string;
+  readonly members: readonly T[];
+  readonly toggled: ReadonlySet<string> | undefined;
+  readonly isOpen: (thread: T) => boolean;
+  readonly isWorking: (thread: T) => boolean;
+}): {
+  readonly collapsed: boolean;
+  readonly rows: readonly T[];
+  readonly working: {
+    readonly count: number;
+    readonly expanded: boolean;
+    readonly rows: readonly T[];
+  } | null;
+} {
+  const { section, groupId, members, toggled, isOpen, isWorking } = input;
+  if (threadGroupCollapsed(section, groupId, toggled)) {
+    // A pin on a snoozed or settled thread does not count: the user set that thread aside.
+    const rows = members.filter(
+      (thread) => isOpen(thread) || (section === "pinned" && thread.pinnedAt != null),
+    );
+    return { collapsed: true, rows, working: null };
+  }
+  const inWorking = (thread: T) => thread.pinnedAt == null && isWorking(thread);
+  const working = section === "pinned" || section === "active" ? members.filter(inWorking) : [];
+  if (working.length === 0) return { collapsed: false, rows: members, working: null };
+  const expanded = toggled?.has(threadGroupWorkingKey(groupId)) !== true;
+  return {
+    collapsed: false,
+    rows: members.filter((thread) => !inWorking(thread)),
+    working: {
+      count: working.length,
+      expanded,
+      rows: expanded ? working : working.filter(isOpen),
+    },
+  };
+}
+
+// Saved with the collapse keys while the group's Working section is closed. Grouped threads never
+// list in the Working shelf, so no collapse key has this prefix.
+const threadGroupWorkingKey = (groupId: string) => `working:${groupId}`;
+
 const MAX_TOGGLED_THREAD_GROUPS = 200;
 
 /** Flips a group's saved toggle. Ids the list does not show stay saved; the cap bounds storage. */
@@ -300,7 +348,15 @@ export function toggleThreadGroupCollapse(
   section: ThreadListSection,
   groupId: string,
 ): string[] {
-  const key = threadGroupCollapseKey(section, groupId);
+  return toggleKey(toggled, threadGroupCollapseKey(section, groupId));
+}
+
+/** Opens or closes the Working section inside a group. */
+export function toggleThreadGroupWorking(toggled: readonly string[], groupId: string): string[] {
+  return toggleKey(toggled, threadGroupWorkingKey(groupId));
+}
+
+function toggleKey(toggled: readonly string[], key: string): string[] {
   return toggled.includes(key)
     ? toggled.filter((id) => id !== key)
     : [...toggled, key].slice(-MAX_TOGGLED_THREAD_GROUPS);

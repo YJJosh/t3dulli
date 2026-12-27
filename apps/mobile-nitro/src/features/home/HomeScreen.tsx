@@ -15,6 +15,7 @@ import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadGroupHeadingPermissions,
   threadGroupHeadingsEqual,
+  threadListRowsAreEqual,
   threadListInboxReturns,
   threadListLayoutTime,
   type ProjectFolderDot,
@@ -25,6 +26,7 @@ import {
 import {
   createThreadGroupDestinationsCache,
   toggleThreadGroupCollapse,
+  toggleThreadGroupWorking,
 } from "@t3tools/client-runtime/state/thread-groups";
 import { threadJumpHintLabels } from "@t3tools/client-runtime/thread-jump-hints";
 import { computeThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
@@ -90,6 +92,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
 } from "react";
 import { Platform } from "nitro-ui-core";
 import { useNavigation } from "nitro-ui-navigation";
@@ -184,6 +187,7 @@ import {
 import { openPendingTask, PendingTaskRow } from "./PendingTaskRow.tsx";
 import { useScreenSize } from "../thread/embedWidth.ts";
 import {
+  GroupWorkingHeader,
   HomeEmptyState,
   ListEmptyCard,
   ProjectFolderHeader,
@@ -255,6 +259,7 @@ type Rows = {
     readonly onToggle: () => void;
     readonly sidebarPane: boolean;
   };
+  groupWorking: ComponentProps<typeof GroupWorkingHeader>;
   showMore: {
     readonly hiddenCount: number;
     readonly state: "loading" | "failed" | undefined;
@@ -276,6 +281,7 @@ const chatRenderers: ListRenderers<Rows> = {
   shelfGap: ({ item }) => <View layout={{ height: item.height }} />,
   chips: ({ item }) => <MenuChips groups={item.data.groups} inset={20} />,
   group: ({ item }) => <ThreadGroupHeader {...item.data} />,
+  groupWorking: ({ item }) => <GroupWorkingHeader {...item.data} />,
   thread: ({ item }) => <ThreadListRow {...item.data} />,
   threadGroup: ({ item }) => <ThreadListRow {...item.data} />,
   threadSlim: ({ item }) => <ThreadListRow {...item.data} />,
@@ -373,6 +379,7 @@ function measureChatRows(
     projectFolder: measured("projectFolder"),
     projectFolderMore: measured("projectFolderMore"),
     shelf: measured("shelf"),
+    groupWorking: measured("groupWorking"),
     showMore: measured("showMore"),
   };
   function subscribe() {
@@ -437,6 +444,9 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   shelf: (left, right) =>
     left.data.count === right.data.count &&
     left.data.expanded === right.data.expanded &&
+    left.data.sidebarPane === right.data.sidebarPane,
+  groupWorking: (left, right) =>
+    threadListRowsAreEqual(left.data.item, right.data.item) &&
     left.data.sidebarPane === right.data.sidebarPane,
   showMore: (left, right) =>
     left.data.hiddenCount === right.data.hiddenCount &&
@@ -1368,6 +1378,14 @@ function ChatsContent() {
       ),
     });
   }, []);
+  const toggleGroupWorking = useCallback((heading: ThreadListGroupHeading) => {
+    void savePreferences({
+      threadListToggledGroups: toggleThreadGroupWorking(
+        readPreferences().threadListToggledGroups,
+        heading.group.id,
+      ),
+    });
+  }, []);
   const toggleProjectFolderShowAll = useCallback((folderKey: string) => {
     setShowAllFolderKeys((current) => {
       const next = new Set(current);
@@ -1550,6 +1568,16 @@ function ChatsContent() {
             onToggle: () => toggleThreadGroup(entry.heading),
           },
         });
+      } else if (entry.type === "list-group-working") {
+        listRows.push({
+          type: "groupWorking",
+          key: entry.key,
+          data: {
+            item: entry,
+            sidebarPane: inSidebar,
+            onToggle: () => toggleGroupWorking(entry.heading),
+          },
+        });
       } else if (entry.type === "list-pending") {
         const environmentId = entry.pendingTask.environmentId;
         listRows.push({
@@ -1692,6 +1720,7 @@ function ChatsContent() {
     preferredFolderProjectRef,
     toggleProjectFolder,
     toggleThreadGroup,
+    toggleGroupWorking,
     groupDestinationsOf,
     toggleProjectFolderShowAll,
     startNewThreadInProject,

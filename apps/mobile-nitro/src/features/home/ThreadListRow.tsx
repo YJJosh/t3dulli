@@ -156,6 +156,14 @@ const SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT = {
   justifyContent: "center" as const,
 };
 const GROUP_CONTENT_LAYOUT = { paddingLeft: TITLE_INSET } as const;
+/** A group's Working heading lines up with the titles of its rows. */
+export const GROUP_WORKING_INSETS = {
+  screen: { layout: {}, paddingLeft: CARD_CONTAINER_LAYOUT.paddingLeft + TITLE_INSET },
+  sidebar: {
+    layout: SIDEBAR_ROW_LAYOUT,
+    paddingLeft: SIDEBAR_CARD_CONTAINER_LAYOUT.paddingLeft + TITLE_INSET,
+  },
+} as const;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
 const GROUP_RAIL_STROKE = 1;
@@ -1224,7 +1232,7 @@ function defaultThreadCard(
 const GROUP_RAIL_OPACITY = { idle: 0.2, active: 0.4 } as const;
 const GROUP_RAIL_ANDROID_LIGHT_OPACITY = { idle: 0.3, active: 0.5 } as const;
 
-function ThreadGroupRail(props: {
+export function ThreadGroupRail(props: {
   readonly end: boolean;
   readonly active: boolean;
   readonly sidebarPane: boolean;
