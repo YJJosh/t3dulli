@@ -82,7 +82,9 @@ import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "./toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
+import { SecretsToolkit } from "./toolkits/secrets/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
+import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 
 const environmentId = EnvironmentId.make("environment-mcp-test");
 const environmentDescriptor = descriptorOf(environmentId, "MCP HTTP server test");
@@ -1897,6 +1899,23 @@ it.effect("tool_search for pull_request finds the tools that create and merge on
       expect.arrayContaining(["pull_request_create", "pull_request_merge"]),
     );
     expect(found.notice).toContain("6 omitted");
+  }),
+);
+
+it.effect("tool_search names the Agent vault tools and finds them for an SSH key", () =>
+  Effect.gen(function* () {
+    expect(ToolSearchToolkit.tools.tool_search.description).toContain("secret_list/secret_run");
+    const exposure = McpToolExposure.make(
+      () =>
+        Object.values(SecretsToolkit.tools).map((tool) => ({
+          name: tool.name,
+          description: tool.description ?? "",
+          inputSchema: { type: "object" },
+        })),
+      () => Effect.void,
+    );
+    const found = yield* exposure.search("session", "ssh key vault");
+    expect(found.tools.map((tool) => tool.name).sort()).toEqual(["secret_list", "secret_run"]);
   }),
 );
 
