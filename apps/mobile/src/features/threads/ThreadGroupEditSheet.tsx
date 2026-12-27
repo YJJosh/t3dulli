@@ -29,6 +29,8 @@ import { editThreadGroup, threadGroupDraft } from "./threadGroupActions";
 export function ThreadGroupTint(props: {
   readonly color: ProjectIconColor;
   readonly heading?: boolean;
+  /** The row has no margin at its end, so the tint leaves that space itself. */
+  readonly insetEnd?: boolean;
   readonly end: boolean;
 }) {
   const { colorScheme } = useControlTheme();
@@ -43,7 +45,7 @@ export function ThreadGroupTint(props: {
       style={{
         opacity: colorScheme === "dark" ? 0.1 : 0.08,
         left: 8 - THREAD_LIST_GROUP_INSETS.marginLeft,
-        right: props.heading ? 8 : 8 - THREAD_LIST_GROUP_INSETS.marginLeft,
+        right: props.heading || props.insetEnd ? 8 : 8 - THREAD_LIST_GROUP_INSETS.marginLeft,
         backgroundColor: PROJECT_ICON_COLORS[props.color],
         borderTopLeftRadius: props.heading ? 10 : 0,
         borderTopRightRadius: props.heading ? 10 : 0,

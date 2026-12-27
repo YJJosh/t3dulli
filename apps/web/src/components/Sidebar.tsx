@@ -2804,6 +2804,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       )
       .join("\n") ?? "",
     draftIds.join("\n"),
+    // The list holds a group's Working section as one item, so its rows need their own part.
+    [...groupOutlines.values()]
+      .flatMap(({ working }) => (working ? [`${working.id}:${working.rowKeys.join(",")}`] : []))
+      .join("\n"),
   ].join("\0");
   const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.

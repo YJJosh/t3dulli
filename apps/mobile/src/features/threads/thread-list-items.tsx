@@ -624,7 +624,7 @@ export const ThreadListGroupWorkingHeader = memo(function ThreadListGroupWorking
       })}
     >
       {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
-        <ThreadGroupTint color={heading.group.icon.color} end={end} />
+        <ThreadGroupTint color={heading.group.icon.color} insetEnd end={end} />
       ) : null}
       <ThreadGroupRail end={end} active={heading.active} sidebarPane={sidebarPane} />
       <Text

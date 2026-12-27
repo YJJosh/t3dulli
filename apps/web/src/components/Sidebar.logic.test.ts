@@ -719,6 +719,11 @@ describe("Working shelf (beta)", () => {
         ];
         for (const over of ["heading:A", "one", "two", "working:A"])
           expect(resolveSidebarDropTarget(working, "run", over)).toBeNull();
+        // Held over its own place, it still shows as part of the group.
+        expect(resolveSidebarDropTarget(working, "run", "run")).toMatchObject({
+          group: "A",
+          stays: true,
+        });
         expect(resolveSidebarDropTarget(working, "run", "below")).toMatchObject({
           group: null,
           activeOrder: ["one", "two", "below", "run"],

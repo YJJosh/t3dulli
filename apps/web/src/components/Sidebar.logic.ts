@@ -310,6 +310,7 @@ export function resolveSidebarDropTarget(
   if (!active || !over || active.kind === "marker" || active.kind === "group-working") return null;
   // Inside its group, a running thread's place is the Working section, whatever its order says.
   if (
+    over !== active &&
     active.kind === "thread" &&
     active.hidden &&
     active.group !== undefined &&
